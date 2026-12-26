@@ -18,19 +18,31 @@ public struct TypingMemory: Codable, Hashable, Sendable {
         return (left + 3.6) / (held + left + 4)
     }
 
-    /// Ours: how much of what is typed is in each language, Romanian first. Old words count less and less.
+    /// Ours: how much of what is typed is in each language. Old words count less and less. Saved first was only a list, of Romanian and English.
     private var languages: [Double]?
-    static let usualLanguages = [6.0, 4.0]
+    private var written: [String: Double]?
+    private static let usual = ["ro": 6.0, "en": 4.0]
 
-    var languageShares: [Double] {
-        let now = languages ?? Self.usualLanguages
+    private func written(in language: String) -> Double? {
+        written?[language] ?? languages.flatMap { language == "ro" ? $0.first : language == "en" ? $0.last : nil }
+    }
+
+    func languageShares(of names: [String]) -> [Double] {
+        guard names.count > 1 else { return [1] }
+        // One that was just added begins like the others, however long those have been written.
+        let most = names.compactMap(written).max()
+        let now = names.map { written(in: $0) ?? most ?? Self.usual[$0] ?? 5 }
         // Whoever writes one language still writes a word of the other now and then.
         let total = now.reduce(0, +)
         return now.map { 0.05 + 0.9 * $0 / total }
     }
 
-    mutating func recordLanguage(_ shares: [Double]) {
-        languages = zip(languages ?? Self.usualLanguages, shares).map { $0 * 0.995 + $1 }
+    mutating func recordLanguage(_ shares: [Double], of names: [String]) {
+        guard names.count > 1 else { return }
+        let most = names.compactMap(written).max()
+        var written = written ?? [:]
+        for (name, share) in zip(names, shares) { written[name] = (self.written(in: name) ?? most ?? Self.usual[name] ?? 5) * 0.995 + share }
+        self.written = written
     }
 
     public mutating func recordAccents(held: Bool) {

@@ -188,7 +188,8 @@ struct TypingEngineTests {
             return document.text
         }
         let typedOnApple = "\"a\" 'b' c'd x\"e\""
-        #expect(typed("de", typedOnApple) == "„a“ ‚b‘ c‘d x“e“")
+        // Ours: Apple writes "geht‘s", and we the apostrophe.
+        #expect(typed("de", typedOnApple) == "„a“ ‚b‘ c’d x“e“")
         #expect(typed("fr", typedOnApple) == "«\u{A0}a\u{A0}» ‘b’ c’d x\u{A0}»e\u{A0}»")
         #expect(typed("sv", typedOnApple) == "”a” ’b’ c’d x”e”")
         for language in ["en", "es", "pt", "it"] {

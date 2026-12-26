@@ -1,7 +1,7 @@
 import Foundation
 import KeyboardCore
 
-/// The words of Romanian and English, and what usually follows what in each.
+/// The words of Romanian and English, which come with the keyboard, and what usually follows what in each.
 public struct WordLists: Sendable {
     public let lexicon: Lexicon
     public let pairs: WordPairs

@@ -87,4 +87,10 @@ For everybody:
 - `TypingMemory.unwanted`, `refuse(_:)`, `offerAgain(_:)`: words somebody removed from the suggestions. `Corrector.mayOffer` leaves them out, also when the
   sentence model or a missing hyphen would put them in.
 - `Corrector.namedLogOdds` is 5: a capital inside a sentence is a name.
+- `Correction/JoinedWords.swift` (new): takes single languages out of files of words and pairs and makes one file of one or two of them.
+- `WordPairs.languages`: which language each table is of. `TypingMemory.languageShares(of:)` keeps how much is written in each by name, and reads
+  what was saved before as Romanian and English. "l'homme" is looked up as "homme" where it stands before another word.
+- `Corrector.spelledOut`: "heisst" reads as "heißt" and "vaere" as "være".
+- One letter before a hyphen gets no accent ("a-t-il").
+- An apostrophe is ’ in every language: German had its closing quotation mark there ("geht‘s"). One test follows this.
 - `NetworkTests.swift`: two casts, since `expected(after:)` now gives either kind of prediction.

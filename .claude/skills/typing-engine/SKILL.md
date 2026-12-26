@@ -88,6 +88,13 @@ first. Never offer a word they deleted from their dictionary, nor an offensive o
 - A word only one language knows is never "corrected" into the other.
 - Test mixed sentences from the start. They are how bilingual people write.
 
+## More languages
+
+`Tools/words/pack.py` counts a language, builds its pack and writes the checksums (`sums`). `LANGUAGES=de+ro Tools/bench "real de" "real de ro"` types with
+packs from `build/packs`. A new pack needs a new release name, or older apps refuse it. For a language nobody here reads, look at the words that are
+*known*, not only at the score: thousands of bare spellings ("etre", "sie", "byc") counted as words, and the score only looked a bit low. Always run
+Romanian and English beside it, with ten thousand words or more: 9 against 13 broken in 4,500 was chance.
+
 ## Hyphens left out
 
 "nam", "sa dus", "intrun": `Hyphens.swift` reads what was typed as two words with a hyphen, only pairs that are often seen so, and weighs them like

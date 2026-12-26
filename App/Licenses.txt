@@ -79,14 +79,16 @@ carry these notices.
 
 How often words are used, and what follows what:
 
-  FineWeb-2 (ron_Latn) and FineWeb (sample 100BT) by Hugging Face, https://huggingface.co/datasets/HuggingFaceFW
+  FineWeb-2 (ron_Latn, and one file for each language that can be downloaded) and FineWeb (sample 100BT) by Hugging Face, https://huggingface.co/datasets/HuggingFaceFW
   Open Data Commons Attribution License 1.0, https://opendatacommons.org/licenses/by/1-0/
   Made from Common Crawl's web pages, https://commoncrawl.org/terms-of-use
   Contains only words, pairs of words and numbers made from their counts. No text.
 
 Which English words there are: en.lexicon of iikb, whose notices are in Vendor/iikb/Sources/KeyboardEnglish/Resources/LEXICON-LICENSE.
 
-Which Romanian words there are: ro_wordlist.combined of Android's LatinIME, changed here: words only, some left out, cedillas made commas.
+Which Romanian words there are, and which German, French, Spanish, Italian, Portuguese, Dutch, Polish, Swedish, Danish, Norwegian and Czech ones in the
+languages that can be downloaded: the *_wordlist.combined files of Android's LatinIME, changed here: words only, some left out and others added,
+Romanian cedillas made commas.
 
   Copyright (C) The Android Open Source Project
   Licensed under the Apache License, Version 2.0, which follows.

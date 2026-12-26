@@ -450,6 +450,46 @@ With the last step of the training, on the reporting half, simulated typing with
   made of signs did nothing. One's own come first when both have the same signs.
 - Looking for one of 300 after each letter takes 3 to 12 µs (Mac).
 
+## Languages
+
+- **One or two at a time.** More take each other's words for slips, and nobody could tell which one is being written. Romanian and English come with the
+  keyboard. German, French, Spanish, Italian, Portuguese, Dutch, Polish, Swedish, Danish, Norwegian and Czech are downloads of 7 to 11 MB, which can
+  be removed.
+- **The app downloads, the keyboard never does.** The files lie in this repository's release `words-1`, and the app takes only one with the
+  exact size and SHA-256 it knows. For the chosen languages it makes one file in the shared folder (`JoinedWords`), and the keyboard reads that in place.
+  Without Full Access too, since it only reads.
+- **When the words aren't there, nothing is corrected.** A new phone gets the settings from the backup but not the downloads, and the words of Romanian and
+  English would take every German one for a slip. The app fetches them when it is opened, and so it does after an update that has new ones.
+- **What was learned stays**: the words, where the thumbs land, and how much of each language is written.
+- **Not in them:** other places for the letters (they stay QWERTY; a held key has the accents), and the sentence model, which only learned Romanian and
+  English. Emoji are found by Romanian and English words. Hungarian is missing because Android has no open list of it.
+- **Accents can be spelled out.** "heisst" is "heißt" and "vaere" is "være": many learned to type so on keyboards without the letters.
+- **A bare spelling is no word.** Pages leave accents out so often that "etre", "sie" and "piu" counted as words, and stayed as they were typed. Such a word
+  is left out when the one with accents is in Android's list and at least twice as common.
+- **A word that both languages have is written as the one does that has it ten times as often**, else small. "haus" is a rare name in the Romanian list, and
+  took the capital from the German one.
+- **One letter before a hyphen gets no accent**: "a-t-il" had become "à-t-il", because of all the "c'est-à-dire".
+
+Words right in percent, on 1,000 sentences of Tatoeba that were not used for tuning (500 for the last column). Taps are simulated from real people's misses, and
+accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polish, Norwegian and Czech.
+
+| | nearest key | with Apple's checker | ours | right words changed, in 1,000 | mixed with English |
+|---|---|---|---|---|---|
+| German | 56.6 | 74.3 | 91.3 | 6.4 | 90.4 |
+| French | 55.0 | 72.9 | 90.7 | 5.8 | 90.0 |
+| Spanish | 57.4 | 73.7 | 91.1 | 5.4 | 90.6 |
+| Italian | 60.4 | 75.4 | 91.0 | 4.2 | 91.5 |
+| Portuguese | 54.5 | 70.1 | 91.9 | 2.6 | 91.4 |
+| Dutch | 63.6 | 73.7 | 92.8 | 4.1 | 91.3 |
+| Polish | 40.6 | none | 89.2 | 9.9 | 90.3 |
+| Swedish | 48.6 | 58.3 | 90.8 | 7.4 | 90.6 |
+| Danish | 57.9 | 68.8 | 91.0 | 4.7 | 90.4 |
+| Norwegian | 56.8 | none | 91.3 | 6.5 | 92.0 |
+| Czech | 36.3 | none | 88.8 | 12.6 | 89.4 |
+
+`Tools/words/build.py` now also adds rare words that are no slips (`with_rare`), for the packs. The Romanian and English files were not made anew with it: a first try
+was worse on mixed sentences (91.7 instead of 92.1 %, tuning half), and has to beat the old ones first.
+
 ## The app
 
 - **Three tabs, after three questions:** how it looks, how it types, what it learned. Each has its own picture: the keyboards side by side,

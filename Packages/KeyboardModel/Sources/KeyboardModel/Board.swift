@@ -145,6 +145,8 @@ public final class Board {
 
     /// The words arrive after the keys: reading them must not keep the keyboard from showing.
     public func use(_ corrector: Corrector) {
+        // Other words, the same keys: the taps of the word in progress still mean what they meant.
+        if let old = engine.corrector { corrector.grid = old.grid }
         engine.corrector = corrector
         if !grid.rows.isEmpty { engine.use(grid) }
         engine.suggestionsChanged()
@@ -285,15 +287,20 @@ public final class Board {
         }
     }
 
+    /// The words are not of the languages that are written: nothing is corrected.
+    public var lacksWords = false { didSet { if lacksWords != oldValue { apply() } } }
+
     private func apply() {
         var own = KeyboardSettings()
         own.autoCapitalization = settings.capitalizes
         own.periodShortcut = settings.doubleSpacePeriod
         own.smartPunctuation = settings.smartPunctuation
-        own.autoCorrection = settings.corrects
+        own.autoCorrection = settings.corrects && !lacksWords
         own.predictiveText = settings.suggests
         own.slideToType = false
         own.snippetPrefix = ""
+        // For the quotes. Romanian has none there, and gets English ones, as it always did.
+        own.languages = [Language.named(settings.languages[0])]
         if engine.settings != own { engine.settings = own }
         let all = settings.shortcuts + (settings.usesSystemShortcuts ? systemShortcuts : [])
         if all != shortcuts { (shortcuts, _) = (all, engine.use(all)) }
@@ -342,7 +349,7 @@ public final class Board {
             showsGlobe: place.showsGlobe, isSplit: split,
             tools: settings.tools(in: posture),
             hasNumberRow: settings.showsNumberRow, hasNumbersOnLetters: settings.showsNumbersOnLetters,
-            panel: place.pad == nil ? panel : nil, mark: calculator.mark)
+            panel: place.pad == nil ? panel : nil, mark: calculator.mark, languages: settings.languages)
         metrics = Metrics(posture, split: split, compact: settings.compact, spacing: spacing, width: place.width, shortRows: request.shortRows)
         let shown = Shown(request: request, metrics: metrics, width: place.width)
         guard shown != self.shown else { return changed() }

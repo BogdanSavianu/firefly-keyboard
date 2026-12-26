@@ -9,13 +9,24 @@ extension Corrector {
     /// Somebody who held a key for one accent of the word would have for the others.
     static let halfAccentedLogProbability = Math.log(0.05)
 
-    /// Whether two words are spelled on the same keys, one letter each.
+    /// Letters that many spell with two others when their keyboard hasn't got them: "heisst" is "heißt", "vaere" is "være".
+    static let spelledOut: [Character: String] = ["ß": "ss", "ä": "ae", "ö": "oe", "ü": "ue", "æ": "ae", "œ": "oe", "ø": "oe", "å": "aa"]
+
+    /// Whether two words are spelled on the same keys, one letter each or spelled out.
     func isForm(_ word: String, of typed: String, on keys: LetterKeys) -> Bool {
-        word.count == typed.count
-            && zip(word.lowercased(), typed.lowercased()).allSatisfy { $0 == $1 || keys.key(of: $0) == keys.key(of: $1) }
+        func matches(_ word: Substring, _ typed: Substring) -> Bool {
+            var (word, typed) = (word, typed)
+            while let letter = word.popFirst() {
+                // Danish "koen" is "køen": the letter may be spelled out, or have its neighbor beside it.
+                if let spelled = Self.spelledOut[letter], typed.hasPrefix(spelled), matches(word, typed.dropFirst(2)) { return true }
+                guard let first = typed.popFirst(), letter == first || keys.key(of: letter) == keys.key(of: first) else { return false }
+            }
+            return typed.isEmpty
+        }
+        return matches(word.lowercased()[...], typed.lowercased()[...])
     }
 
-    /// The lexicon's words on the keys of `typed`, an accent already there kept.
+    /// The lexicon's words on the keys of `typed`, an accent already there kept. Those spelled out have fewer letters than what was typed.
     func forms(of typed: String, in lexicon: Lexicon) -> [String] {
         let keys = letters(lexicon)
         let letters = Array(typed.lowercased())
@@ -25,14 +36,18 @@ extension Corrector {
             guard isPlain(letter, on: keys) else { return [place] }
             return lexicon.letters.indices.filter { keys.keys[$0] == keys.keys[Int(place)] }.map(UInt8.init)
         }
-        var found = [(node: lexicon.root, word: "")]
-        for choice in choices {
-            guard !choice.isEmpty else { return [] }
-            found = found.flatMap { entry in
-                choice.compactMap { letter in
-                    lexicon.child(entry.node, letter).map { ($0, entry.word + lexicon.letters[Int(letter)]) }
-                }
+        guard choices.allSatisfy({ !$0.isEmpty }) else { return [] }
+        let spelled = Self.spelledOut.compactMap { letter, both in lexicon.index(of: letter).map { (letter: $0, both: Array(both)) } }
+        typealias Entry = (node: Lexicon.Node, word: String)
+        func going(_ entries: [Entry], on letters: [UInt8]) -> [Entry] {
+            entries.flatMap { entry in
+                letters.compactMap { letter in lexicon.child(entry.node, letter).map { ($0, entry.word + lexicon.letters[Int(letter)]) } }
             }
+        }
+        var (found, before): ([Entry], [Entry]) = ([(lexicon.root, "")], [])
+        for (at, choice) in choices.enumerated() {
+            let both = at == 0 || spelled.isEmpty ? [] : spelled.filter { $0.both.elementsEqual(letters[at - 1...at]) }.map(\.letter)
+            (found, before) = (going(found, on: choice) + going(before, on: both), found)
         }
         return found.filter { lexicon.logWord($0.node) != nil }.map(\.word)
     }
@@ -250,7 +265,7 @@ extension Corrector {
             typed: typed.text, written: written,
             readings: readings.map {
                 .init(word: $0.word, logPosterior: $0.logPosterior, isForm: isForm($0.word, of: typed.text, on: keys))
-            } + missed.map { .init(word: $0.word, logPosterior: $0.logPosterior, isForm: true, last: $0.last) }, pairs: pairs, context: WordPairs.context(of: context), usual: memory.languageShares)
+            } + missed.map { .init(word: $0.word, logPosterior: $0.logPosterior, isForm: true, last: $0.last) }, pairs: pairs, context: WordPairs.context(of: context), usual: memory.languageShares(of: pairs.languages))
     }
 
     /// Another word than the one written has to be this much likelier once the next one is known, and further behind it than

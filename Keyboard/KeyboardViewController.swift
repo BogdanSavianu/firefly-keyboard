@@ -66,11 +66,8 @@ final class KeyboardViewController: UIInputViewController {
             keyboard.openedEmoji = { [speed] in speed.say("emoji opened in", $0) }
         #endif
         SettingsWatch.start { [weak self] in self?.readSettings() }
-        learning.ready { [weak self] in
-            guard let self, let corrector = learning.corrector else { return }
-            keyboard.board.use(corrector)
-            health.note(.words)
-        }
+        learning.choose(keyboard.board.settings)
+        takeWords()
         // iOS answers on a thread of its own: without `@Sendable` that ends the keyboard, and Apple's takes its place.
         requestSupplementaryLexicon { @Sendable [weak self] lexicon in
             let entries = lexicon.entries.map { Shortcut(typed: $0.userInput, text: $0.documentText) }
@@ -131,7 +128,7 @@ final class KeyboardViewController: UIInputViewController {
         wasPrivate = false
         sync()
         watchClipboard()
-        if keyboard.board.engine.corrector != nil { learning.ready {} }
+        if keyboard.board.engine.corrector != nil { takeWords() }
         // iOS can end a keyboard at any time without a word: not much may be lost.
         saving = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.save(last: false) }
@@ -251,6 +248,15 @@ final class KeyboardViewController: UIInputViewController {
         keyboard.board.sync(field.traits)
     }
 
+    private func takeWords() {
+        learning.ready { [weak self] in
+            guard let self, let corrector = learning.corrector, keyboard.board.engine.corrector !== corrector else { return }
+            keyboard.board.lacksWords = learning.lacksWords
+            keyboard.board.use(corrector)
+            health.note(.words)
+        }
+    }
+
     private func readSettings() {
         guard isShown, let settings = Shared.settings.read() else { return }
         let before = keyboard.board.settings
@@ -264,6 +270,10 @@ final class KeyboardViewController: UIInputViewController {
         if before.clipboard != settings.clipboard, saving != nil { watchClipboard() }
         if feel != (settings.feel, settings.feelStrength) { startHaptics() }
         learning.obey(settings)
+        if (before.languages, before.languageFile) != (settings.languages, settings.languageFile) {
+            learning.choose(settings)
+            takeWords()
+        }
         if memory.forgetsLog(settings) {
             // What was not written yet goes too.
             health.typed(keyboard.board.takeLog().tally, last: false)

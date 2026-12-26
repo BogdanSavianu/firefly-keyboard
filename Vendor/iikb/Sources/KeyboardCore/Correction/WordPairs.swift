@@ -13,6 +13,8 @@
 /// Likelihoods are `-ln p` in tenths, 0 for never; what is left to others in fiftieths.
 public final class WordPairs: Sendable {
     let lexicon: Lexicon
+    /// Which language each table is of.
+    public let languages: [String]
     private let bytes: Bytes
     let words: Int
     private let hyphened: Int
@@ -32,7 +34,7 @@ public final class WordPairs: Sendable {
         var rests: Int
     }
 
-    public init?(bytes: Bytes, lexicon: Lexicon) {
+    public init?(bytes: Bytes, lexicon: Lexicon, languages: [String] = ["ro", "en"]) {
         guard bytes.count >= 20, Array(bytes[0..<4]) == Array("KWP2".utf8) else { return nil }
         self.bytes = bytes
         self.lexicon = lexicon
@@ -59,7 +61,39 @@ public final class WordPairs: Sendable {
         letters = at + words
         places = lexicon.letters.count + 1
         guard (letters + places * places * places + 3) / 4 * 4 == bytes.count else { return nil }
+        guard tables.count == languages.count else { return nil }
         self.tables = tables
+        self.languages = languages
+    }
+
+    // What `JoinedWords` reads to make other files of this one.
+    var file: Bytes { bytes }
+    func alone(_ number: Int, in table: Int) -> Double { Self.tenths[Int(bytes[tables[table].alone + number])] }
+    func link(_ number: Int) -> Double { Double(bytes[links + number]) / 255 }
+    var startPlace: Int { words + hyphened }
+
+    func list(at place: Int, in table: Int) -> (list: [UInt32], rest: UInt8) {
+        let table = tables[table]
+        let list = u32(table.starts + place * 4)..<u32(table.starts + place * 4 + 4)
+        return (list.map { UInt32(u32(table.list + $0 * 4)) }, bytes[table.rests + place])
+    }
+
+    /// The words something is known to follow after a hyphen.
+    func hyphenedWords(in table: Int) -> [Int] {
+        (0..<hyphened).compactMap { at in
+            let (list, rest) = list(at: words + at, in: table)
+            return list.isEmpty && rest == 0 ? nil : u32(hyphens + at * 4)
+        }
+    }
+
+    func place(ofNumber number: Int, hyphened isHyphened: Bool) -> Int? {
+        guard isHyphened else { return number }
+        var (low, high) = (0, hyphened)
+        while low < high {
+            let middle = (low + high) / 2
+            if u32(hyphens + middle * 4) < number { low = middle + 1 } else { high = middle }
+        }
+        return low < hyphened && u32(hyphens + low * 4) == number ? words + low : nil
     }
 
     private static func u32(_ bytes: Bytes, _ at: Int) -> Int {
@@ -120,13 +154,7 @@ public final class WordPairs: Sendable {
     private func place(_ word: String) -> Int? {
         if word.isEmpty { return words + hyphened }
         guard word.last == "-" else { return number(of: word) }
-        guard let number = number(of: word.dropLast()) else { return nil }
-        var (low, high) = (0, hyphened)
-        while low < high {
-            let middle = (low + high) / 2
-            if u32(hyphens + middle * 4) < number { low = middle + 1 } else { high = middle }
-        }
-        return low < hyphened && u32(hyphens + low * 4) == number ? words + low : nil
+        return number(of: word.dropLast()).flatMap { place(ofNumber: $0, hyphened: true) }
     }
 
     private static let tenths: [Double] = (0..<256).map { $0 == 0 ? 0 : Math.exp(-Double($0) / 10) }
@@ -191,6 +219,9 @@ public final class WordPairs: Sendable {
             let change = word.isEmpty ? Self.changeAtStart : Self.change
             let total = shares.reduce(0, +)
             shares = zip(shares, usual).map { (1 - change) * $0 / total + change * $1 }
+            var word = word
+            // "l'homme" is "homme" for what stands beside it, and is counted so.
+            if let cut = word.firstIndex(of: "'"), number(of: word) == nil, number(of: word[...cut]) != nil { word = String(word[word.index(after: cut)...]) }
             if !word.isEmpty, let number = number(of: word.last == "-" ? word.dropLast() : word[...]) {
                 let place = last.flatMap(place)
                 for (at, table) in tables.enumerated() {

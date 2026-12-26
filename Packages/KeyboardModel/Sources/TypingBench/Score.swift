@@ -29,7 +29,7 @@ struct Score {
         }.filter { !$0.isEmpty }
     }
 
-    static func plain(_ word: String) -> String { String(word.lowercased().map { Typist.plain[$0] ?? $0 }) }
+    static func plain(_ word: String) -> String { word.lowercased().map(Typist.plain).joined() }
 
     /// Counts a finished text against what was meant, lined up word by word. `hit` is each word before it was corrected, if that is known.
     mutating func add(_ text: String, meant: [String], hit: [String]?, isExact: Bool) {

@@ -79,6 +79,7 @@ struct Typist {
         var settings = Settings()
         settings.smartPunctuation = false
         settings.split = .never
+        settings.languages = languages
         // `ROWS=none` has only the four usual rows, `ROWS=numbers` a number row too.
         let rows = ProcessInfo.processInfo.environment["ROWS"]
         settings.showsTools = rows != "none"
@@ -105,7 +106,11 @@ struct Typist {
         InputTraits(autocapitalization: .sentences, smartPunctuation: false, isPrivate: sentences > Self.elsewhere)
     }
 
-    static let plain: [Character: Character] = ["ă": "a", "â": "a", "î": "i", "ș": "s", "ț": "t"]
+    /// The keys somebody taps for a letter with an accent who leaves the accent out.
+    static func plain(_ letter: Character) -> String {
+        guard !letter.isASCII else { return String(letter) }
+        return ["ß": "ss", "æ": "ae", "œ": "oe", "ø": "o", "ł": "l"][letter] ?? String(letter).folding(options: .diacriticInsensitive, locale: nil)
+    }
 
     mutating func tap(x: Double, y: Double) {
         time += 0.4
@@ -145,7 +150,11 @@ struct Typist {
             return tap(x: at.x, y: at.y)
         }
         let lower = Character(character.lowercased())
-        let base = Self.plain[lower] ?? lower
+        let keys = Self.plain(lower), base = keys.first!
+        if !holds, keys.count > 1 {
+            for (place, key) in keys.enumerated() { type(place == 0 && character != lower ? Character(key.uppercased()) : key) }
+            return
+        }
         guard let frame = letters[base] else { return other(character) }
         if board.engine.layer != .letters { _ = press { $0 == .layer(.letters) } }
         if board.engine.shift.isUppercase != (character != lower) { _ = press { $0 == .shift } }

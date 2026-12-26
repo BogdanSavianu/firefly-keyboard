@@ -44,6 +44,8 @@ TALK = 1
 LISTED = 0.2
 # How much casual sentences count beside all others.
 CASUAL = 0.3
+# A rare word is in from so many sightings and letters, and so many times what slips would make of it.
+RARE, RARE_COUNT, RARE_LENGTH = (int(n) for n in os.environ.get("RARE", "50,8,5").split(","))
 ROWS = ("qwertyuiop", "asdfghjkl", "zxcvbnm")
 KEYS = {letter: (x + (0, 0.5, 1.5)[y], y) for y, row in enumerate(ROWS) for x, letter in enumerate(row)}
 CAPITAL, SHOUTED, QUIET, JOINED, NAME = 2, 4, 8, 16, 32
@@ -222,6 +224,56 @@ def slips(word):
     return found
 
 
+def is_other_sound(word, other):
+    """Whether they differ in one consonant that nobody writes for the other: "gunter" and "hunter"."""
+    differ = [pair for pair in zip(word, other) if pair[0] != pair[1]]
+    if len(word) != len(other) or len(differ) != 1 or {*"aeiouy"} & {*differ[0]}:
+        return False
+    return not any({*differ[0]} <= {*alike} for alike in ("csktqxz", "gjc", "fvpbh", "mn", "td", "lr", "vw"))
+
+
+def with_rare(language, words, known, elsewhere):
+    """Adds words that are in no list and rare, but seen far more often than slips on the words around them would make them: "seitan",
+    "shakings", "Gunter". Without them the keyboard takes each for a slip."""
+    counts, sums, rude = merged(counted(language)), collections.Counter(), quiet("en", language)
+    for word, c in counts.items():
+        sums[word.translate(BARE)] += c[0]
+    # "wasnt" is known too, as a slip, but "bonsais" is not one on "bonsai's".
+    known = {word.translate(BARE) for word in known} | {
+        bare for word in known if "'" in word and sums[bare := word.translate(BARE).replace("'", "")] < 3 * sums[word.translate(BARE)]
+    }
+    total, ways, near, rate = sum(sums.values()), {"swapped": 1, "doubled": 1, "beside": 5, "other": 20, "missing": 1, "extra": 26}, {}, collections.Counter()
+    for word, c in counts.items():
+        if c[0] >= RARE_COUNT and len(word) >= RARE_LENGTH and (bare := word.translate(BARE)) not in known and SPELLED.fullmatch(word) and "'" not in word and not (rude.search(word) or re.search(r"(.)\1\1", word)):
+            near[word] = {other: (sums[other], kind) for other, kind in slips(bare).items() if other in known}
+            if len(word) >= 7 and near[word]:
+                rate[max(near[word].values())[1]] += c[0]
+    letters = sum(n * len(word) for word, n in sums.items() if len(word) >= 7 and word in known)
+    rate = {kind: rate[kind] / letters / ways[kind] for kind in ways}
+    # Two words that lost what was between them, as pages often have it: "dintrecele", "aratămi".
+    apart = collections.Counter()
+    with open(f"{BUILD}/{language}-pairs.tsv") as file:
+        for line in file:
+            before, word, n = line.rstrip("\n").split("\t")
+            if (glued := before.rstrip("-") + word.rstrip("-")) in near:
+                apart[glued] += int(n)
+
+    def is_meant(word):
+        n, others = counts[word][0], near[word]
+        if n / total <= 0.05 * elsewhere.get(word, 0) or n < 3 * (sums[word.translate(BARE)] - n):
+            return False
+        if apart[word] > n:
+            return False
+        # Many people spell a word wrong the same way: "definately". But that is no ending, nor another sound: "dowdy", "rowdy".
+        return n / (0.3 + sum(rate[kind] * other for other, kind in others.values())) > RARE and all(
+            other < 5 * n or word.translate(BARE).startswith(name) or is_other_sound(word.translate(BARE), name) for name, (other, _) in others.items()
+        )
+
+    meant = {word: (counts[word][0], style(counts[word])) for word in near if is_meant(word)}
+    print(f"{language}: {len(meant)} rare words, like", ", ".join(sorted(meant)[:: max(len(meant) // 40, 1)]))
+    return words | meant
+
+
 def with_casual(language, words, known):
     """Adds how often casual sentences have each word, and the words that only they have."""
     counts, looks, low = collections.Counter(), {}, set()
@@ -378,7 +430,7 @@ def tenths(p):
     return 0 if p <= 0 else min(max(round(-math.log(p) * 10), 1), 255)
 
 
-def write_lexicon(words, letters):
+def write_lexicon(words, letters, out):
     """Level by level, the children of a node side by side. Returns each word's node."""
     place = {letter: i for i, letter in enumerate(letters)}
     root = [{}, 0.0, 0.0, 0]
@@ -400,7 +452,7 @@ def write_lexicon(words, letters):
     data += bytes(-len(data) % 8)
     for (node, letter, last), child in zip(order, first):
         data += struct.pack("<BBBBI", letter, tenths(node[1]), tenths(min(node[2], 1)), last | node[3], child)
-    with open(f"{OUT}/words.lexicon", "wb") as file:
+    with open(f"{out}/words.lexicon", "wb") as file:
         file.write(data)
     return len(order), [i for i, (node, _, _) in enumerate(order) if node[1]], {id(n): i for i, (n, _, _) in enumerate(order)}, root
 
@@ -410,34 +462,31 @@ def is_name(counts):
     return counts[1] >= 5 and counts[2] > 0.8 * counts[1]
 
 
-def quiet():
+def quiet(*languages):
+    chosen, stems = False, []
     with open(f"{HERE}/quiet.txt") as file:
-        stems = [line.strip() for line in file if line.strip() and not line.startswith("#")]
+        for line in map(str.strip, file):
+            if line.startswith("= "):
+                chosen = line[2:] in languages
+            elif chosen and line and not line.startswith("#"):
+                stems.append(line)
     return re.compile("|".join(f"(?:{stem})" for stem in stems))
 
 
-def main():
-    least = float(sys.argv[1]) if len(sys.argv) > 1 else 10
-    os.makedirs(OUT, exist_ok=True)
-    en = english()
-    ro = romanian(shared(en))
-    known = {*ro, *en}
-    # "boston" is written small often enough that nobody is corrected, and is a name all the same.
-    names = {word for language, words in (("ro", ro), ("en", en)) for word, c in counted(language).items() if word in words and is_name(c)}
-    ro, en = with_casual("ro", ro, known), with_casual("en", en, known)
-    p_ro, p_en = shared(ro), shared(en)
-    rude, letters = quiet(), sorted(set("".join(ro) + "".join(en)))
-    endings = joined() - {*en}
+def write(lists, out, least, names=(), rude=(), endings=()):
+    """The two files with the words of these languages, each word with its count and how it is written."""
+    shares, letters = {language: shared(words) for language, words in lists.items()}, sorted(set("".join("".join(words) for words in lists.values())))
     every = {}
-    for word in {*ro, *en}:
-        looks = [words[word][1] for words in (ro, en) if word in words]
+    for word in set().union(*lists.values()):
+        looks = [words[word][1] for words in lists.values() if word in words]
         look = looks[0] if len(set(looks)) == 1 else 0
-        every[word] = (p_ro.get(word, 0) + p_en.get(word, 0)) / 2, look | (QUIET if rude.fullmatch(word) else 0) | (JOINED if word in endings else 0) | (NAME if word in names else 0)
+        p = sum(share.get(word, 0) for share in shares.values()) / len(lists)
+        every[word] = p, look | (QUIET if word in rude else 0) | (JOINED if word in endings else 0) | (NAME if word in names else 0)
     place = {letter: i for i, letter in enumerate(letters)}
     ordered = sorted(every, key=lambda word: [place[c] for c in word])
     order = {word: i for i, word in enumerate(ordered)}
-    nodes, ends, index, root = write_lexicon(every, letters)
-    print(f"{len(ro)} Romanian and {len(en)} English words, {len(every)} together, {nodes} nodes, letters {''.join(letters)}")
+    nodes, ends, index, root = write_lexicon(every, letters, out)
+    print(", ".join(f"{len(words)} {language}" for language, words in lists.items()), f"words, {len(every)} together, {nodes} nodes, letters {''.join(letters)}")
 
     # Each word's node, by walking the finished tree.
     node_of = {}
@@ -451,7 +500,7 @@ def main():
 
     # A word with its hyphen is a word before of its own: "s-" is followed by "a", "s" by nothing much.
     before = {*every, "^"} | {word + "-" for word in every}
-    tables = [pairs("ro", ro, order, before, p_ro, least), pairs("en", en, order, before, p_en, least)]
+    tables = [pairs(language, words, order, before, shares[language], least) for language, words in lists.items()]
     hyphened = sorted({order[word[:-1]] for table in tables for word in table if word.endswith("-")})
     lines = [*ordered, *(ordered[i] + "-" for i in hyphened), "^"]
     ranks, seen = [], 0
@@ -464,7 +513,7 @@ def main():
     data += struct.pack(f"<{len(ends)}I", *(order[word_at[node]] for node in ends))
     data += struct.pack(f"<{len(ordered)}I", *(node_of[word] for word in ordered))
     data += struct.pack(f"<{len(hyphened)}I", *hyphened)
-    for table, p in zip(tables, (p_ro, p_en)):
+    for table, p in zip(tables, shares.values()):
         starts, rests, flat = [0], bytearray(), []
         for name in lines:
             rest, follows = table.get(name, (1, []))
@@ -476,14 +525,30 @@ def main():
         data += bytes(tenths(p.get(word, 0)) for word in ordered)
         data += rests
         data += bytes(-len(data) % 4)
-    share = linked({"ro": p_ro, "en": p_en})
+    share = linked(shares)
     data += bytes(round(255 * share(word)) for word in ordered)
     data += spelled(every, letters)
     data += bytes(-len(data) % 4)
-    with open(f"{OUT}/words.pairs", "wb") as file:
+    with open(f"{out}/words.pairs", "wb") as file:
         file.write(data)
     for name in ("words.lexicon", "words.pairs"):
-        print(name, round(os.path.getsize(f"{OUT}/{name}") / 1e6, 1), "MB")
+        print(name, round(os.path.getsize(f"{out}/{name}") / 1e6, 1), "MB")
+
+
+def main():
+    least = float(sys.argv[1]) if len(sys.argv) > 1 else 10
+    os.makedirs(OUT, exist_ok=True)
+    en = english()
+    ro = romanian(shared(en))
+    known = {*ro, *en}
+    # "boston" is written small often enough that nobody is corrected, and is a name all the same.
+    names = {word for language, words in (("ro", ro), ("en", en)) for word, c in counted(language).items() if word in words and is_name(c)}
+    ro, en = with_rare("ro", ro, known, shared(en)), with_rare("en", en, {*en}, {})
+    known = {*ro, *en}
+    ro, en = with_casual("ro", ro, known), with_casual("en", en, known)
+    lists = {"ro": ro, "en": en}
+    rude, endings = quiet("ro", "en"), joined() - {*en}
+    write(lists, OUT, least, names, {word for word in known | {*ro, *en} if rude.fullmatch(word)}, endings)
 
 
 if __name__ == "__main__":

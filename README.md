@@ -3,7 +3,7 @@
 An open source iPhone keyboard for people who write Romanian and English in the same sentence.
 
 - **Lit keys.** A press sends a ring of color over the keys around it. More effects, colors, dark and light, solid or see-through keys.
-- **Romanian and English at once.** No switching, and accents put in for you.
+- **Romanian and English at once.** No switching, and accents put in for you. Eleven more languages can be downloaded, two at a time.
 - **Learns your thumbs.** The keys stay where they are, their invisible borders move to where you really tap.
 - **Private.** The keyboard has no networking code. What you type stays on the phone.
 - **Learns nothing on web pages.** iOS doesn't tell a keyboard that a window is private, so none of them teach it.

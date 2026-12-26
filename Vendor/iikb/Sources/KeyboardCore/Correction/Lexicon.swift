@@ -101,6 +101,10 @@ public final class Lexicon: Sendable {
     func isShouted(_ node: Node) -> Bool { bytes[node.offset + 3] & 4 != 0 }
     func isQuiet(_ node: Node) -> Bool { bytes[node.offset + 3] & 8 != 0 }
 
+    /// The bits that say how a word is written, and the one of an ending. The rest say what kind of word it is.
+    static let (looks, endings): (UInt8, UInt8) = (2 | 4, 16)
+    func flags(_ node: Node) -> UInt8 { bytes[node.offset + 3] & ~1 }
+
     /// Romanian endings that only stand after a hyphen ("croissant-ului").
     func isJoined(_ word: some StringProtocol) -> Bool { node(for: word).map { bytes[$0.offset + 3] & 16 != 0 } ?? false }
     func isQuiet(_ word: some StringProtocol) -> Bool { node(for: word).map(isQuiet) ?? false }

@@ -41,7 +41,7 @@ public struct KeyUses: Hashable, Sendable {
         case .character(let value):
             number = key.secondary
             held = key.held(isLetters: true, isCapital: false, hotkey: settings.hotkey(on: value))
-            accents = Accents.printed(on: value)
+            accents = Accents.printed(on: value, in: settings.languages)
         case .space: (hold, twice) = (.cursor, settings.doubleSpacePeriod ? .period : nil)
         case .shift: (hold, twice) = (.capitals, .capsLock)
         case .delete: hold = .erases
@@ -55,7 +55,7 @@ public struct KeyUses: Hashable, Sendable {
 extension Settings {
     /// What each key of the letters' page does, by its name in a look (`Theme.name(of:on:)`).
     public var keyUses: [String: KeyUses] {
-        let request = KeyLayoutRequest(tools: showsTools ? tools : [], hasNumberRow: showsNumberRow, hasNumbersOnLetters: showsNumbersOnLetters)
+        let request = KeyLayoutRequest(tools: showsTools ? tools : [], hasNumberRow: showsNumberRow, hasNumbersOnLetters: showsNumbersOnLetters, languages: languages)
         var uses: [String: KeyUses] = [:]
         for case .key(let key) in KeyLayouts.layout(request).rows.joined() { uses[Theme.name(of: key)] = KeyUses(key, self) }
         for shortcut in shortcuts.sorted(by: { ($0.typed.count, $0.id) < ($1.typed.count, $1.id) }) {

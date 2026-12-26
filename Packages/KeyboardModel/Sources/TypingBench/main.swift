@@ -14,7 +14,9 @@ let count = arguments.compactMap { Int($0) }.first ?? 800
 /// `why` says for each word that came out wrong which stage lost it. Only on the half for tuning.
 let explains = arguments.contains("why") && half == "tune"
 let folder = ProcessInfo.processInfo.environment["WORDS"] ?? "build/words"
-let lists = WordLists()
+/// `LANGUAGES=de+ro` types with those, from `build/packs`. Its suites are "real de", "alone real de", "apple real de" and "real de ro".
+let languages = ProcessInfo.processInfo.environment["LANGUAGES"]?.split(separator: "+").map(String.init) ?? KeyboardLanguage.builtIn
+let lists = LanguageWords.chosen(languages)
 // To try other numbers: TUNE="missing=-4.5,reach=4"
 for part in (ProcessInfo.processInfo.environment["TUNE"] ?? "").split(separator: ",") {
     let (name, value) = (String(part.split(separator: "=")[0]), Double(part.split(separator: "=")[1])!)
@@ -74,9 +76,10 @@ func contracted(_ sentences: [Sentence]) -> [Sentence] {
     sentences.filter { $0.text.contains("'") || $0.text.contains(/\p{L}-\p{L}/) }
 }
 
-/// The first half of a Romanian sentence and the second of an English one, or the other way round.
-func mixed() -> [Sentence] {
-    zip(sentences("ro"), sentences("en")).enumerated().map { place, pair in
+/// The first half of a sentence in one language and the second half of one in the other, or the other way round.
+func mixed() -> [Sentence] { mixed("ro", "en") }
+func mixed(_ one: String, _ other: String) -> [Sentence] {
+    zip(sentences(one), sentences(other)).enumerated().map { place, pair in
         let (one, two) = place.isMultiple(of: 2) ? (pair.0, pair.1) : (pair.1, pair.0)
         let (head, tail) = (one.text.split(separator: " "), two.text.split(separator: " "))
         return Sentence(text: (head.prefix((head.count + 1) / 2) + tail.suffix((tail.count + 1) / 2)).joined(separator: " "))
@@ -205,7 +208,16 @@ let suites = [
     Suite(name: "apple real en", sentences: { sentences("en") }, corrects: false, apple: "en", isReal: true),
     Suite(name: "apple google", sentences: { people("google") }, corrects: false, apple: "en"),
     Suite(name: "apple vertanen", sentences: { people("vertanen") }, corrects: false, apple: "en"),
-]
+] + languages.filter { !KeyboardLanguage.builtIn.contains($0) }.flatMap { language in
+    [
+        Suite(name: "\(language) exact") { sentences(language) },
+        Suite(name: "real \(language)", sentences: { sentences(language) }, learns: true, isReal: true),
+        Suite(name: "alone real \(language)", sentences: { sentences(language) }, corrects: false, isReal: true),
+        Suite(name: "apple real \(language)", sentences: { sentences(language) }, corrects: false, apple: language == "pt" ? "pt_BR" : language, isReal: true),
+    ] + languages.filter { $0 != language }.map { other in
+        Suite(name: "real \(language) \(other)", sentences: { mixed(language, other) }, learns: true, isReal: true)
+    }
+}
 
 /// Types words one letter at a time and looks each time whether the word is offered.
 func suggest(_ words: [String], typist: inout Typist, score: inout Score) {

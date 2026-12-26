@@ -1,4 +1,6 @@
-# Words the keyboard knows and leaves alone, but never offers. One pattern a line, for the whole word, in both languages:
+# Words the keyboard knows and leaves alone, but never offers. One pattern a line, for the whole word. A line like "= ro" says whose the next
+# ones are: "fut" is an everyday word in French. Android's lists mark such words in most other languages, not in the last three here.
+= ro
 # "cum", "fag" and "spic" are everyday Romanian, so they are not here.
 pul(a|ă|e|ii|i)
 pizd(a|ă|e|ei|ele|elor)
@@ -11,6 +13,7 @@ poponar(ul|i|ii)?
 țig[aă]n(cio.*)
 jidan(ul|i|ii|ca)?
 bozgor(ul|i|ii)?
+= en
 .*fuck.*
 (bull|horse|dip)?shit(s|ty|ting|ted|head|heads|hole)?
 cunts?
@@ -31,3 +34,29 @@ cumming
 (retard|retards|retarded)
 (spics|kike|kikes|chink|chinks|gook|gooks|wetback|wetbacks|coon|coons|tranny|trannies)
 (rape|rapes|raped|raping|rapist|rapists)
+= da
+(fisse|kusse)(n|r|rne)?
+pik(ken|ke)?
+luder(e|en|ne)?
+knepp(e|er|et|ede)
+perker(e|en|ne)?
+neger(en|e)?
+røvhul(ler|let)?
+= nb
+fitt(e|a|en|er)
+kuk(en|er)?
+pikk(en|er)?
+hor(e|a|en|er)
+knull(e|er|et|a)?
+neger(en|e)?
+r[aæ]ssh[øu]l(let|l)?
+= cs
+kurv(a|y|o|u|ě|ou|ám|ami)
+píč(a|o|i|u|e|ou|ami|us|usi)
+kund(a|o|u|y|ou)
+čurá(k|ku|ci|kem|ků)
+kokot(i|e|a|em|ů)?
+zmrd(i|e|a|em|ů)?
+(za|vy|o)?(mrd|jeb|šuk)(at|ám|áš|á|al|ala|ali|aný|aná|ej)
+buzerant(i|e|a|em|ů)?
+negr(i|e|a|em|ů)?

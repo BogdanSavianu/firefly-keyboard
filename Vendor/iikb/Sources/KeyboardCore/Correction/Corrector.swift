@@ -191,7 +191,7 @@ public final class Corrector {
     /// Ours: a word was kept after `context`: which language is this?
     func recordLanguage(after context: String) {
         guard let next = expected(after: context) as? WordPairs.Next else { return }
-        memory.recordLanguage(next.shares)
+        memory.recordLanguage(next.shares, of: next.pairs.languages)
     }
 
     /// Ours: a word was kept with an accent, held for or put in by us.
@@ -275,7 +275,11 @@ public final class Corrector {
         }
         guard !Words.isNumberLed(word.text) else { return nil }
         if let lexicon {
-            let ranked = inContext(ranked(word), word, context: context, lexicon, hyphened: hyphened)
+            var ranked = inContext(ranked(word), word, context: context, lexicon, hyphened: hyphened)
+            // Ours: one letter that begins a word with a hyphen gets no accent: "a-t-il" is never "à-t-il", though "c'est-à-dire" has one.
+            if pairs != nil, hyphened, lower.count == 1, isKnown(word), context?.last != "-" {
+                ranked.removeAll { !$0.isLiteral && isForm($0.word, of: lower, on: letters(lexicon)) }
+            }
             guard let best = ranked.first(where: { !$0.isCompletion }) else { return nil }
             if pairs != nil, !hyphened, let missed = missedHyphen(word, context: context, among: ranked) {
                 return Words.matchCase(missed, to: text)
@@ -323,7 +327,9 @@ public final class Corrector {
                     && !word.text.dropFirst().contains(where: \.isUppercase) ? text : nil
             }
             guard let literal else { return text }
-            return form.logPosterior - literal.logPosterior >= Self.formLogOdds ? text : nil
+            // "Massen" is a word beside "Maßen", and whoever types it hit every key.
+            let isSpelledOut = form.word.count != literal.word.count && self.isKnown(word)
+            return form.logPosterior - literal.logPosterior >= Self.formLogOdds + (isSpelledOut ? Self.tuning["spelledOut"] : 0) ? text : nil
         }
         guard let form, !isForm(best.word, of: word.text, on: keys) else { return own() }
         // "getName", "iPhone": shift was pressed inside it on purpose.
@@ -462,7 +468,7 @@ public final class Corrector {
         if let pairs {
             let context = WordPairs.context(of: text)
             if let paired, paired.context == context { return paired.next }
-            let next = pairs.next(after: context, usual: memory.languageShares)
+            let next = pairs.next(after: context, usual: memory.languageShares(of: pairs.languages))
             paired = (context, next)
             return next
         }
@@ -567,7 +573,9 @@ extension Corrector {
         }
         if pairs != nil, !alone {
             for form in forms(of: literal, in: lexicon) {
-                consider(lexicon.canonical(form) ?? form, logLikelihood: likelihood(form), isCompletion: false)
+                // Spelled out, it was typed as well as the letters that are there.
+                let typedAs = form.count == literal.count ? form : literal
+                consider(lexicon.canonical(form) ?? form, logLikelihood: likelihood(typedAs), isCompletion: false)
             }
         }
         let count = pairs == nil || alone ? 4 : Self.readings
@@ -1204,7 +1212,7 @@ extension Corrector {
                     (earlier, previous) = (previous, word.lowercased())
                 }
                 if Words.isNumberLed(word) { return total + unit(String(word.drop(while: \.isNumber))) }
-                let next = pairs.next(after: before, usual: memory.languageShares)
+                let next = pairs.next(after: before, usual: memory.languageShares(of: pairs.languages))
                 return total + model.predictor(after: previous, earlier: earlier, expected: next)(word)
             }
         }
@@ -1249,7 +1257,7 @@ extension Corrector {
     nonisolated(unsafe) static var tuning = Tuning()
     struct Tuning {
         var slips = Slips(missing: -4.5, extra: -5, swapped: -5.5)
-        var values: [String: Double] = ["reach": 3.5, "unknown": 1.5, "border": 6, "borderEdit": 3, "known": 1, "knownEdit": 1, "named": namedLogOdds, "bounce": 0.15, "smallName": 1, "sentence": 3, "sentenceTyped": 0, "sentenceKeepsApostrophes": 1, "sentenceHyphens": 1, "habit": 10, "hyphenLeftOut": -1.2, "hyphen": 1, "hyphenKnown": 4, "hyphenLater": 2, "digitShort": -11, "digitLong": -12]
+        var values: [String: Double] = ["reach": 3.5, "unknown": 1.5, "border": 6, "borderEdit": 3, "known": 1, "knownEdit": 1, "named": namedLogOdds, "bounce": 0.15, "smallName": 1, "sentence": 3, "sentenceTyped": 0, "sentenceKeepsApostrophes": 1, "sentenceHyphens": 1, "habit": 10, "hyphenLeftOut": -1.2, "hyphen": 1, "hyphenKnown": 4, "hyphenLater": 2, "spelledOut": 0.7, "digitShort": -11, "digitLong": -12]
         subscript(_ name: String) -> Double { values[name]! }
     }
     /// How much likelier a split must be than the run read as one word for the space to apply it, rather than only offer it.

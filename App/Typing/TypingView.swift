@@ -39,6 +39,7 @@ struct TypingView: View {
                         KeyCard(key: shown, uses: use) { edited = $0 } close: { choose(nil) }
                     }
                     Plate {
+                        KeyLink(title: "Languages", symbol: "globe", value: languages, isLow: true) { LanguagesView() }.wholeRow()
                         KeyLink(title: "Shortcuts", symbol: "text.insert", value: model.settings.shortcuts.count.formatted()) { ShortcutsView() }
                         KeyLink(title: "Hotkeys", symbol: "command", value: model.settings.hotkeys.count.formatted()) { HotkeysView() }
                         KeyLink(
@@ -69,6 +70,8 @@ struct TypingView: View {
     }
 
     private func choose(_ key: String?) { withAnimation(reducesMotion ? nil : .smooth(duration: 0.3)) { chosen = key } }
+
+    private var languages: String { model.settings.languages.compactMap { KeyboardLanguage.named($0)?.name }.joined(separator: ", ") }
 
     /// What autocorrect does, in the bar.
     private var words: [Suggestion] {

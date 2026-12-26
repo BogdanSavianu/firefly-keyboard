@@ -58,7 +58,7 @@ public struct TapMap: Sendable {
         let tools = rows.contains(.tools) ? (settings.tools.isEmpty ? KeyTool.usual : settings.tools) : []
         let request = KeyLayoutRequest(
             layer: .letters, kind: .text, showsGlobe: showsGlobe, isSplit: split, tools: tools, hasNumberRow: rows.contains(.numbers),
-            hasNumbersOnLetters: settings.showsNumbersOnLetters)
+            hasNumbersOnLetters: settings.showsNumbersOnLetters, languages: settings.languages)
         // As it is now, where that is how it was. Otherwise the knob was turned since.
         let compact = settings.isCompact == place.isCompact ? settings.compact : place.isCompact ? 1 : 0
         let metrics = Metrics(posture, split: split, compact: compact, spacing: spacing, width: width, shortRows: request.shortRows)

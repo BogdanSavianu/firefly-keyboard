@@ -1000,7 +1000,11 @@ extension TypingEngine {
     static func smartQuote(_ text: String, after before: String?, in language: Language) -> String {
         let opens = Words.startsWord(after: before?.last)
         switch text {
-        case "'": return language.quotes[opens ? 2 : 3]
+        case "'":
+            // Ours: after a letter it is an apostrophe, in every language, unless a quotation is open.
+            let (open, close) = (before?.lastIndex(of: Character(language.quotes[2])), before?.lastIndex(of: Character(language.quotes[3])))
+            let isInside = open.map { open in close.map { $0 < open } ?? true } ?? false
+            return !isInside && before?.last?.isLetter == true ? "’" : language.quotes[opens ? 2 : 3]
         case "\"": return language.quotes[opens ? 0 : 1]
         default: return text
         }

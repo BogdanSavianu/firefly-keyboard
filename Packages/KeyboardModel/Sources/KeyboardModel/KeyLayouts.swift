@@ -22,12 +22,15 @@ public struct KeyLayoutRequest: Hashable, Sendable {
     public var panel: ToolPanel?
     /// Before a number's fraction, on the calculator.
     public var mark: Character
+    /// What the letters hold, and what an address ends with.
+    public var languages: [String]
 
     public init(
         layer: KeyboardLayer = .letters, kind: InputKind = .text, pad: Pad? = nil, showsGlobe: Bool = true,
         isSplit: Bool = false, tools: [KeyTool] = [], hasNumberRow: Bool = false, hasNumbersOnLetters: Bool = false,
-        panel: ToolPanel? = nil, mark: Character = "."
+        panel: ToolPanel? = nil, mark: Character = ".", languages: [String] = KeyboardLanguage.builtIn
     ) {
+        self.languages = languages
         (self.tools, self.hasNumberRow, self.hasNumbersOnLetters) = (tools, hasNumberRow, hasNumbersOnLetters)
         (self.panel, self.mark) = (panel, mark)
         self.layer = layer
@@ -66,6 +69,23 @@ public struct UpperRows: OptionSet, Hashable, Sendable {
 
 public enum KeyLayouts {
     public static func layout(_ request: KeyLayoutRequest) -> KeyboardLayout {
+        var layout = usual(request)
+        guard Set(request.languages) != Set(KeyboardLanguage.builtIn), request.panel == nil, request.pad == nil else { return layout }
+        let domains = KeyboardLanguage.domains(of: request.languages)
+        layout.rows = layout.rows.map { $0.map { item in
+            guard case .key(var key) = item, case .character(let value) = key.action else { return item }
+            if let at = key.alternates.firstIndex(of: ".ro") {
+                key.alternates.replaceSubrange(at...at, with: domains)
+            } else if value.count == 1, value.first?.isLetter == true {
+                key.alternates = Accents.held(by: value, in: request.languages)
+            }
+            return .key(key)
+        } }
+        return layout
+    }
+
+    /// As it is for Romanian and English.
+    private static func usual(_ request: KeyLayoutRequest) -> KeyboardLayout {
         if let pad = request.pad { return self.pad(pad, showsGlobe: request.showsGlobe) }
         var above: [[RowItem]] = request.tools.isEmpty ? [] : [request.tools.map { .key($0.key) }]
         switch request.panel {

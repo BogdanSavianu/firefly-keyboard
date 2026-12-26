@@ -55,6 +55,10 @@ public struct Settings: Codable, Hashable, Sendable {
     /// A word of one's own, small on the space bar.
     public var spaceText = ""
     public static let spaceTextLength = 10
+    /// One or two, by `KeyboardLanguage.id`.
+    public var languages = KeyboardLanguage.builtIn
+    /// The file with their words, which the app made: nil for those that come with the keyboard.
+    public var languageFile: String?
     public var split = Split.turned
     /// How close together the letters of each half are, from 0 to 1, so that thumbs reach less far.
     public var compact = 0.0
@@ -119,6 +123,9 @@ public struct Settings: Codable, Hashable, Sendable {
         }
         isCircus = read(.isCircus, standard.isCircus)
         spaceText = String(read(.spaceText, standard.spaceText).prefix(Self.spaceTextLength))
+        let known = read(.languages, standard.languages).filter { KeyboardLanguage.named($0) != nil }.prefix(KeyboardLanguage.mostAtOnce)
+        languages = known.isEmpty ? standard.languages : Array(known)
+        languageFile = read(.languageFile, nil)
         split = read(.split, standard.split)
         compact = min(max(read(.compact, standard.compact), 0), 1)
         sound = read(.sound, standard.sound)

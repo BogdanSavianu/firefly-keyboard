@@ -96,6 +96,11 @@ extension Board {
     }
 
     func type(_ text: String, at time: inout Double) {
-        for character in text { tap(character == " " ? "space" : String(character), at: &time) }
+        for character in text {
+            let name = character == " " ? "space" : String(character)
+            // An apostrophe and a hyphen are on the page of numbers.
+            if !grid.rows.joined().contains(where: { Theme.name(of: $0.key) == name }) { tap("layer", at: &time) }
+            tap(name, at: &time)
+        }
     }
 }

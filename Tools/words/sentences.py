@@ -4,6 +4,7 @@
 """The sentences typing is measured on. They are never counted for the word lists, and never committed.
 
     uv run Tools/words/sentences.py      needs build/words/<language>-words.tsv; writes build/words/<ro|en>-<tune|report>.txt
+    uv run Tools/words/sentences.py de…  the same for a language that can be downloaded, from Tatoeba alone
 
 Half from Mozilla Common Voice (CC0), stiff, much of it from parliament; half from Tatoeba (CC BY 2.0), short and everyday.
 Each sentence falls in one half by its own spelling, so the halves stay the same when a source grows. Tune with `tune`;
@@ -17,6 +18,7 @@ import hashlib
 import os
 import random
 import re
+import sys
 import unicodedata
 import urllib.request
 
@@ -86,5 +88,24 @@ def main():
         print(language, left_out, "left out for missing accents")
 
 
+def more(language):
+    import pack
+
+    code, _, letters, _ = pack.LANGUAGES[language]
+    allowed = re.compile(f"^[a-zA-Z{letters}{letters.upper()}' ,.?!-]+$")
+    path = f"{BUILD}/tatoeba-{language}.bz2"
+    lines = bz2.decompress(fetch(TATOEBA.format(code), f"tatoeba-{language}.bz2")).decode("utf-8").splitlines()
+    os.remove(path)
+    for part in ("tune", "report"):
+        found = {unicodedata.normalize("NFC", line.split("\t")[2].strip()).replace("’", "'") for line in lines}
+        found = sorted(line for line in found if 3 <= len(line.split()) <= 14 and allowed.match(line) and half(line) == part)
+        with open(f"{BUILD}/{language}-{part}.txt", "w") as file:
+            file.write("\n".join(random.Random(7).sample(found, min(EACH, len(found)))) + "\n")
+        print(language, part, min(EACH, len(found)), "of", len(found), "sentences")
+
+
 if __name__ == "__main__":
-    main()
+    for language in sys.argv[1:]:
+        more(language)
+    if not sys.argv[1:]:
+        main()
