@@ -207,7 +207,7 @@ Which recognizer, measured on the Mac with one clip of each sentence of FLEURS' 
 
 | | Romanian | English | Size |
 |---|---|---|---|
-| Parakeet Ultra (CC BY 4.0) | 10.4 % | 6.0 % | 613 MB |
+| Parakeet Ultra (CC BY 4.0) | 10.4 % | 6.0 % | 633 MB |
 | Parakeet Redux | 11.0 % | 7.2 % | 214 MB |
 | Parakeet v3 | 13.6 % | 7.0 % | 469 MB |
 | Apple's `DictationTranscriber`, told the language | 19.5 % | 14.8 % | in iOS |

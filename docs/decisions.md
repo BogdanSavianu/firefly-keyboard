@@ -605,3 +605,4 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
   the case.
 - **What was said is fitted to its sentence**: a space where one is missing, a small letter inside a sentence, no period where the sentence goes on. At the end of a line a
   space follows, as after a picked word: typing on gave "găsi.zd". It is written as pasted text is, so nothing is learned from it. In a private field there is no microphone.
+  Whoever leaves the field before it is written gets nothing: better than words in another place.

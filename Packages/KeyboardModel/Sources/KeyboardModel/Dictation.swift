@@ -67,6 +67,8 @@ public struct Dictation: Sendable {
     private var loudest: Int16 = 0
     private var model = Model.none
     private var isReading = false
+    /// iOS was short of memory while the words were written.
+    private var mustGo = false
 
     /// Of the sound, a second.
     public static let rate = 16_000
@@ -86,7 +88,7 @@ public struct Dictation: Sendable {
             guard stage == .off else { return [] }
             if let problem { return [.tell(problem)] }
             round += 1
-            (stage, self.field, sound, loudest) = (.opening, field, [], 0)
+            (stage, self.field, sound, loudest, mustGo) = (.opening, field, [], 0, false)
             // While one speaks, so that the words are there sooner.
             return [.openMicrophone(round: round)] + openModel()
 
@@ -97,9 +99,11 @@ public struct Dictation: Sendable {
 
         case .microphoneFailed(let round):
             guard round == self.round, stage.isOn, stage != .writing else { return [] }
-            // Whatever went wrong there, the next time begins anew.
+            // Whatever went wrong there, the next time begins anew. What was said until then is written.
+            if hasVoice { return [.dropMicrophone] + write() }
+            let isNew = stage == .opening
             _ = stop()
-            return [.dropMicrophone, .tell(.noMicrophone)]
+            return [.dropMicrophone, .tell(isNew ? .noMicrophone : .notWritten)]
 
         case .heard(let part, let round):
             guard round == self.round, stage.isOn, stage != .writing else { return [] }
@@ -120,10 +124,7 @@ public struct Dictation: Sendable {
 
         case .microphoneClosed(let round):
             guard round == self.round, stage.isOn, stage != .writing else { return [] }
-            guard sound.count >= Self.shortest, loudest >= Self.quietest else { return stop() + [.tell(.nothingHeard)] }
-            stage = .writing
-            // A warning may have taken it meanwhile.
-            return model == .open ? read() : openModel()
+            return hasVoice ? write() : stop() + [.tell(.nothingHeard)]
 
         case .modelOpened:
             guard model == .opening else { return [] }
@@ -138,8 +139,8 @@ public struct Dictation: Sendable {
         case .read(let text, let round):
             guard round == self.round, isReading else { return [] }
             (isReading, stage) = (false, .off)
-            guard let text else { return [.tell(.notWritten)] }
-            return [text.isEmpty ? .tell(.nothingHeard) : .write(text)]
+            let end: Effect = text.map { $0.isEmpty ? .tell(.nothingHeard) : .write($0) } ?? .tell(.notWritten)
+            return [end] + (mustGo ? dropModel() : [])
 
         case .cancelled: return stop()
 
@@ -149,7 +150,9 @@ public struct Dictation: Sendable {
         case .left: return stop() + [.dropMicrophone] + dropModel()
 
         case .warned:
-            return dropModel()
+            // Without it what was said would be lost, and it is needed only a moment longer.
+            mustGo = stage == .writing
+            return mustGo ? [] : dropModel()
         }
     }
 
@@ -160,10 +163,17 @@ public struct Dictation: Sendable {
     }
 
     private mutating func dropModel() -> [Effect] {
-        // Without it what was said would be lost, and it is needed only a moment longer.
-        guard model != .none, stage != .writing else { return [] }
+        guard model != .none else { return [] }
         model = .none
         return [.dropModel]
+    }
+
+    private var hasVoice: Bool { sound.count >= Self.shortest && loudest >= Self.quietest }
+
+    private mutating func write() -> [Effect] {
+        stage = .writing
+        // A warning may have taken it meanwhile.
+        return model == .open ? read() : openModel()
     }
 
     private mutating func read() -> [Effect] {
@@ -177,6 +187,6 @@ public struct Dictation: Sendable {
         guard stage.isOn else { return [] }
         let (before, wasReading) = (stage, isReading)
         (stage, isReading, sound, field) = (.off, false, [], nil)
-        return (before == .writing ? [] : [.closeMicrophone(round: round)]) + (wasReading ? [.stopReading] : [])
+        return (before == .writing ? [] : [.closeMicrophone(round: round)]) + (wasReading ? [.stopReading] : []) + (mustGo ? dropModel() : [])
     }
 }

@@ -11,10 +11,19 @@ final class Microphone: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
     private var page: WKWebView?
     /// It has begun to listen, or will once the page is there.
     private var wanted: Int?
+    /// Its last sound is on the way.
+    private var closing: Int?
+    private var (opened, closed) = (0, 0)
     private var isReady = false
 
     func open(_ round: Int) {
         wanted = round
+        later(8) { [weak self] in
+            // The page never came, or iOS doesn't give the microphone away.
+            guard let self, wanted == round, opened < round else { return }
+            drop()
+            tell(.microphoneFailed(round: round))
+        }
         if let page {
             if isReady { page.evaluateJavaScript("begin(\(round))") }
             return
@@ -32,17 +41,16 @@ final class Microphone: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
         // A page has a microphone only at a secure address, so it gets a made-up one.
         page.loadHTMLString(Self.source, baseURL: URL(string: "https://microphone.invalid/"))
         self.page = page
-        later(8) { [weak self] in
-            // It never came.
-            if let self, wanted == round, self.page === page, !isReady { tell(.microphoneFailed(round: round)) }
-        }
     }
 
     /// The last word is still on its way.
     func close(_ round: Int) {
         guard wanted == round else { return }
-        wanted = nil
-        guard let page, isReady else { return drop() }
+        (wanted, closing) = (nil, round)
+        guard let page, isReady else {
+            drop()
+            return tell(.microphoneClosed(round: round))
+        }
         page.evaluateJavaScript("end(\(round))")
         later(2) { [weak self] in
             // The page hangs. Without it the microphone is off.
@@ -54,10 +62,8 @@ final class Microphone: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
         }
     }
 
-    private var closed = 0
-
     func drop() {
-        (wanted, isReady) = (nil, false)
+        (wanted, closing, isReady) = (nil, nil, false)
         page?.configuration.userContentController.removeAllScriptMessageHandlers()
         page?.stopLoading()
         page?.removeFromSuperview()
@@ -79,9 +85,10 @@ final class Microphone: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
 
     func webViewWebContentProcessDidTerminate(_ page: WKWebView) {
         guard page === self.page else { return }
-        let round = wanted
+        let (wanted, closing) = (wanted, closing)
         drop()
-        if let round { tell(.microphoneFailed(round: round)) }
+        if let closing { tell(.microphoneClosed(round: closing)) }
+        if let wanted { tell(.microphoneFailed(round: wanted)) }
     }
 
     func webView(
@@ -92,9 +99,13 @@ final class Microphone: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let told = message.body as? [String: Any], let round = told["round"] as? Int else { return }
         if told["failed"] != nil { return tell(.microphoneFailed(round: round)) }
-        if told["opened"] != nil { return tell(.microphoneOpened(round: round)) }
+        if told["opened"] != nil {
+            opened = max(opened, round)
+            return tell(.microphoneOpened(round: round))
+        }
         if told["closed"] != nil {
             closed = max(closed, round)
+            if closing == round { closing = nil }
             return tell(.microphoneClosed(round: round))
         }
         guard let text = told["sound"] as? String, let data = Data(base64Encoded: text) else { return }
@@ -115,16 +126,22 @@ final class Microphone: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
         let now = 0, open = null;
         const tell = (what) => webkit.messageHandlers.sound.postMessage(what);
         const stop = async (one) => {
+          if (open === one) open = null;
+          if (one.stopped) return;
+          one.stopped = true;
           if (one.node) one.node.disconnect();
           if (one.stream) one.stream.getTracks().forEach((track) => track.stop());
           if (one.context) await one.context.close();
         };
         async function begin(round) {
           now = round;
+          if (open) stop(open);
           const one = { round };
           try {
             one.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
             if (now !== round) return stop(one);
+            // From here on the microphone is on, and `end` can switch it off.
+            open = one;
             one.context = new AudioContext({ sampleRate: \(Dictation.rate) });
             await one.context.resume();
             if (now !== round) return stop(one);
@@ -138,7 +155,6 @@ final class Microphone: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
             };
             one.context.createMediaStreamSource(one.stream).connect(one.node);
             one.node.connect(one.context.destination);
-            open = one;
             tell({ round, opened: true });
           } catch (error) { await stop(one); if (now === round) tell({ round, failed: true }); }
         }
@@ -146,8 +162,7 @@ final class Microphone: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
           if (now === round) now = 0;
           const one = open;
           if (one && one.round === round) {
-            open = null;
-            await new Promise((done) => setTimeout(done, 300));
+            if (one.node) await new Promise((done) => setTimeout(done, 300));
             await stop(one);
           }
           tell({ round, closed: true });

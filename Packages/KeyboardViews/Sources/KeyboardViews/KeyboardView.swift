@@ -82,6 +82,8 @@ public final class KeyboardView: UIView {
     /// While somebody speaks, and until the words are there.
     private(set) var dictationStage: DictationStage?
     private let note = SuggestionBar.Slot()
+    /// The blocks and the cross are where two keys have their signs.
+    private var hidesPrints = false
     private var noted: Task<Void, Never>?
     /// What the keyboard hears and does. Whoever has the microphone says it.
     public var dictation = Dictation.Stage.off { didSet { if dictation != oldValue { dictationChanged(from: oldValue) } } }
@@ -451,6 +453,10 @@ public final class KeyboardView: UIView {
         }
         let knob = knob ?? KnobView()
         if self.knob == nil {
+            if movesVolume {
+                knob.turn(to: SystemVolume.last)
+                Task { [weak self] in await self?.readVolume() }
+            }
             knob.turned = { [weak self] in self?.turn(to: $0, isDone: $1) }
             knob.asks = { [weak self] in self?.volume?.level }
             knob.ticks = { [weak self] in self?.haptics?.press(.character("")) }
@@ -521,12 +527,27 @@ public final class KeyboardView: UIView {
         volume = SystemVolume(in: self)
         // It may learn the volume a little later than it is there.
         try? await Task.sleep(for: .milliseconds(200))
-        if let level = volume?.level, let knob, !knob.isHeld { knob.turn(to: level) }
+        if let level = volume?.level { show(volume: level) }
+    }
+
+    /// As soon as the keyboard comes, so that the knob is right before anybody looks at it.
+    private func readVolume() async {
+        guard movesVolume, knob != nil else { return }
+        show(volume: await SystemVolume.now())
+        // While a keyboard is away its sound system may sleep: Apple's view knows better, where there is one already.
+        if let level = volume?.level { show(volume: level) } else if SystemVolume.isMade { await findVolume() }
+    }
+
+    private func show(volume level: Double) {
+        guard let knob, !knob.isHeld else { return }
+        SystemVolume.last = level
+        knob.turn(to: level)
     }
 
     private func turn(to level: Double, isDone: Bool) {
         guard isActive else { return }
         volume?.set(level, isDone: isDone)
+        if isDone { SystemVolume.last = level }
         guard litHoles != nil, let knob else { return }
         // The holes show how loud it is, where the words were.
         light.show(level: level, end: knob.frame.minX)
@@ -573,12 +594,14 @@ public final class KeyboardView: UIView {
 
     /// Where all is while somebody speaks. Without suggestions the blocks are in the key for it, and the first other tool is the cross.
     private func showDictation(from above: Double, to end: Double, over plate: Case.Plate) {
+        guard dictation.isOn || hidesPrints else { return }
         let items = Array(board.grid.rows.joined())
         let key = items.firstIndex { KeyTool($0.key) == .dictation }
         let isInKey = bar.isHidden
-        let isOn = dictation.isOn && !board.showsEmoji && (!isInKey || key != nil)
-        let first = isInKey ? items.firstIndex { KeyTool($0.key) != nil && KeyTool($0.key) != .dictation } : nil
-        for (place, key) in keys.enumerated() { key.print.opacity = isOn && isInKey && (place == first || items.indices.contains(place) && KeyTool(items[place].key) == .dictation) ? 0 : 1 }
+        let isOn = dictation.isOn && !board.showsEmoji
+        hidesPrints = isOn && isInKey && key != nil
+        let first = hidesPrints ? items.firstIndex { KeyTool($0.key) != nil && KeyTool($0.key) != .dictation } : nil
+        for (place, key) in keys.enumerated() { key.print.opacity = hidesPrints && (place == first || items.indices.contains(place) && KeyTool(items[place].key) == .dictation) ? 0 : 1 }
         guard let stage = dictationStage, isOn else { return }
         func frame(_ place: Int) -> CGRect { keys[place].layer.frame.offsetBy(dx: 0, dy: keysTop) }
         var sharp = [key].compactMap { $0 }.map(frame)
@@ -599,6 +622,13 @@ public final class KeyboardView: UIView {
                 (place.cross, place.area) = (CGPoint(x: middle.minX + 24, y: middle.midY), CGRect(x: 0, y: middle.minY - 6, width: 72, height: middle.height + 12))
             }
             place.colors = Blocks.colors(self.board.settings.dictation.stops(in: theme.style.light), count: BlocksView.Size.key.columns, ink: colors.legend, on: colors.cap)
+        } else if isInKey {
+            // The phone was turned, and the key is gone: they are over the letters, until all was said.
+            place.isInKey = false
+            place.blocks = CGPoint(x: place.plate.midX, y: place.plate.midY)
+            place.cross = CGPoint(x: place.plate.minX + 24, y: place.plate.minY + 24)
+            place.area = CGRect(x: 0, y: 0, width: place.cross.x + 34, height: place.cross.y + 34)
+            place.colors = Blocks.colors(self.board.settings.dictation.stops(in: theme.style.light), count: BlocksView.Size.bar.columns, ink: place.ink, on: board)
         } else {
             let middle = (above + end) / 2
             place.blocks = CGPoint(x: bounds.midX, y: middle)
@@ -655,14 +685,18 @@ public final class KeyboardView: UIView {
     /// The sound, for the blocks.
     public func hear(_ sound: [Int16]) { dictationStage?.blocks.hear(sound) }
 
-    /// Says why nothing was written, where the words are.
+    /// Says why nothing was written, where the words are. Without them, on a key as long as all the actions together.
     public func tell(_ problem: Dictation.Problem) {
         UIAccessibility.post(notification: .announcement, argument: problem.title)
-        guard !bar.isHidden else { return }
+        let tools = zip(board.grid.rows.joined(), keys).filter { KeyTool($0.0.key) != nil }.map { $0.1.layer.frame.offsetBy(dx: 0, dy: keysTop) }
+        let isOnKeys = bar.isHidden
+        guard !isOnKeys || !tools.isEmpty else { return }
         bar.stepsAside = true
         let end = pierced.map { Double($0.holes.plate.minY) } ?? barHeight
-        note.frame = CGRect(x: 0, y: (bar.slots.first?.frame.minY ?? 4), width: bounds.width - (microphone.map { bounds.width - $0.frame.minX } ?? 0), height: bar.slots.first?.frame.height ?? barHeight - 8)
-        note.use(reads, size: board.metrics.labelSize, cover: wordCover(to: end))
+        note.frame = isOnKeys ? tools.reduce(tools[0]) { $0.union($1) } : CGRect(x: 0, y: (bar.slots.first?.frame.minY ?? 4), width: bounds.width - (microphone.map { bounds.width - $0.frame.minX } ?? 0), height: bar.slots.first?.frame.height ?? barHeight - 8)
+        note.use(reads, size: board.metrics.labelSize, cover: isOnKeys ? nil : wordCover(to: end))
+        (note.layer.backgroundColor, note.layer.cornerRadius) = (isOnKeys ? reads.sides.cap.cg : nil, keys.first?.cap?.radius ?? 6)
+        bringSubviewToFront(note)
         note.choice = .note(problem.title)
         note.isHidden = false
         note.alpha = 0
@@ -674,6 +708,8 @@ public final class KeyboardView: UIView {
             self?.wordsReturn()
         }
     }
+
+    var noteFrame: CGRect { note.frame }
 
     private func quiet() {
         noted?.cancel()
@@ -1419,6 +1455,7 @@ public final class KeyboardView: UIView {
         restOthers()
         setNeedsLayout()
         light.keepMoving()
+        if knob != nil { Task { [weak self] in await self?.readVolume() } }
     }
 
     /// iOS may not say that a keyboard went. When little memory is left, those that came before this one rest too, a moment later, as they

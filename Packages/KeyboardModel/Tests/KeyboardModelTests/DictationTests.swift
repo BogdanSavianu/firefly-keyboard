@@ -117,6 +117,33 @@ import Testing
         #expect(phone.told == before && !phone.listens)
     }
 
+    /// iOS ended the page with the microphone. What was said until then is written.
+    @Test func aLostMicrophoneLosesNoWords() {
+        for finishes in [false, true] {
+            var phone = Phone()
+            phone.speak()
+            phone.take(.modelOpened)
+            if finishes { phone.take(.finished) }
+            #expect(phone.take(.microphoneFailed(round: 1)) == [.dropMicrophone, .read(Self.voice, round: 1)])
+            phone.take(.microphoneClosed(round: 1))
+            phone.take(.read("Da.", round: 1))
+            #expect(phone.written == ["Da."] && phone.told.isEmpty && phone.dictation.stage == .off)
+        }
+    }
+
+    /// The model goes as soon as nobody waits for it.
+    @Test func aWarningIsRemembered() {
+        for end in [Dictation.Event.read("Da.", round: 1), .cancelled] {
+            var phone = Phone()
+            phone.speak()
+            phone.take(.modelOpened)
+            phone.take(.finished)
+            phone.take(.microphoneClosed(round: 1))
+            #expect(phone.take(.warned).isEmpty && phone.hasModel)
+            #expect(phone.take(end).last == .dropModel && !phone.dictation.hasModel)
+        }
+    }
+
     @Test func itEndsByItselfAfterFiveMinutes() {
         var phone = Phone()
         phone.take(.began(field: phone.field, problem: nil))

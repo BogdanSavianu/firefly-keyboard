@@ -137,6 +137,7 @@ final class KeyboardViewController: UIInputViewController {
         readSettings()
         keyboard.chooseLook()
         keyboard.come()
+        dictator.come()
         startHaptics()
         wasPrivate = false
         sync()

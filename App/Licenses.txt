@@ -31,6 +31,7 @@ SOFTWARE.
 What you dictate is written by Parakeet Ultra, by Moondream, made from parakeet-tdt-0.6b-v3 by NVIDIA and converted for
 iPhone by FluidInference. Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Not changed.
 https://huggingface.co/FluidInference/parakeet-ultra-coreml
+How its parts work together is rewritten from Mobile Dive. Licensed under Apache 2.0, https://www.apache.org/licenses/LICENSE-2.0.
 
 ----------------------------------------
 

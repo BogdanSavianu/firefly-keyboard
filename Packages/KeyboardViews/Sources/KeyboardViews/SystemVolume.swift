@@ -1,3 +1,4 @@
+import AVFAudio
 import UIKit
 
 /// The phone's volume. Only a slider of Apple's may change it (`MPVolumeView`), so one is here, out of sight, and is moved by the knob. Apple
@@ -14,6 +15,18 @@ final class SystemVolume {
 
     /// MediaPlayer is large, and few keyboards have a knob: it is loaded for those only, and a letter never waits for it.
     @concurrent nonisolated static func load() async { Bundle(path: "/System/Library/Frameworks/MediaPlayer.framework")?.load() }
+
+    /// How loud it was when a keyboard last knew, also in another app or after a restart: where a new knob begins.
+    static var last: Double {
+        get { UserDefaults.standard.object(forKey: "volume") as? Double ?? 0.45 }
+        set { if abs(newValue - last) > 0.001 { UserDefaults.standard.set(newValue, forKey: "volume") } }
+    }
+
+    /// How loud it is now, long before Apple's view is there. Off the main thread, as the sound system may take its time.
+    @concurrent nonisolated static func now() async -> Double { Double(AVAudioSession.sharedInstance().outputVolume) }
+
+    /// It was made before, and takes no time.
+    static var isMade: Bool { made != nil }
 
     /// Nil where there is no such slider, or before it was loaded.
     /// - Parameter host: it does nothing outside a window, and iOS may show no sign for the volume while there is one in it.

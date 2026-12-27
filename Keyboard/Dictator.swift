@@ -15,7 +15,9 @@ final class Dictator {
     private let microphone = Microphone()
     private var dictation = Dictation()
     private var reader: SpeechReader?
-    /// One for the whole process: two models at once would be too much.
+    /// The one that was used last. iOS may not say that its keyboard went, and two microphones or models at once would be too much.
+    private static weak var current: Dictator?
+    /// One for the whole process.
     private static var loading: Task<SpeechReader, any Error>?
     private var reading: Task<Void, Never>?
     private var resting: Task<Void, Never>?
@@ -36,7 +38,13 @@ final class Dictator {
         keyboard.cancelDictation = { [weak self] in self?.take(.cancelled) }
     }
 
-    func begin() { take(.began(field: field(), problem: problem)) }
+    /// Its keyboard is seen now: another's has gone.
+    func come() { if Self.current !== self { Self.current?.leave() } }
+    func begin() {
+        come()
+        Self.current = self
+        take(.began(field: field(), problem: problem))
+    }
     func fieldChanged(isPrivate: Bool) { if dictation.stage.isOn { take(.field(field(), isPrivate: isPrivate)) } }
     /// The microphone and the model go with the keyboard.
     func leave() { take(.left) }
@@ -130,6 +138,8 @@ final class Dictator {
             guard !Task.isCancelled, let self else { return }
             health.writing = CACurrentMediaTime() - start
             reading = nil
+            // Another field would have been told of. If it wasn't, the words still don't go there.
+            if dictation.stage.isOn { take(.field(field(), isPrivate: false)) }
             take(.read(text, round: round))
         }
     }

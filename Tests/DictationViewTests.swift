@@ -200,6 +200,30 @@ extension ViewTests {
             window.isHidden = true
         }
 
+        /// Without suggestions there are only the action keys to say it on.
+        @Test func problemsAreSaidOnTheActionKeys() throws {
+            let (window, view) = Self.show(.key)
+            view.tell(.noAccess)
+            let note = view.noteFrame
+            #expect(view.shownNote == Dictation.Problem.noAccess.title && note.height > 20 && note.width > 300 && view.bounds.contains(note))
+            window.isHidden = true
+        }
+
+        /// The key for it is gone, as when the phone is turned: what covers the keys still does, and can be ended.
+        @Test func theKeyMayGoWhileOneSpeaks() throws {
+            let (window, view) = Self.show(.key)
+            view.dictation = .listening
+            let stage = try #require(view.dictationStage)
+            #expect(stage.place?.isInKey == true)
+            view.board.settings.tools.removeAll { $0 == .dictation }
+            view.frame.size.width = 669
+            view.layoutIfNeeded()
+            let place = try #require(stage.place)
+            #expect(!place.isInKey && stage.frame == view.bounds && place.plate.contains(place.blocks) && place.area.contains(place.cross))
+            #expect(view.bounds.contains(place.area))
+            window.isHidden = true
+        }
+
         @Test func aPrivateFieldHasNoMicrophone() throws {
             let (window, view) = Self.show(.beside)
             view.board.sync(InputTraits(isPrivate: true))
