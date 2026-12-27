@@ -191,8 +191,10 @@ teach, and no test of ours would see it.
 - **Everything important must work without it.** Check `hasFullAccess` each time the keyboard appears; it can change.
 - The container of an App Group can be nil (wrong signing). Every read on the way to showing keys has a fallback.
 - The extension's only networking code is `ElevenLabs.swift`. That is a promise to the user that anybody can check in the source, and `PromiseTests`
-  does. It gets sound, a key and the names of the languages, and nothing that was typed. A key that begins with `sk-or-` goes to OpenRouter with the sound, any other to
+  does. It gets sound, a key, the names of the languages, and to clean them up the words that came back for that sound. Nothing that was typed. A key that begins with `sk-or-` goes to OpenRouter with the sound, any other to
   ElevenLabs, never both, and what is no key of either to nobody.
+- What a language model gives back is checked before it is written (`CleanUp.keeps`): it may answer, translate or stop halfway, whatever it was told. If in doubt, or if it takes too
+  long, the words stay as they were heard. No check finds every wrong answer, so what was heard is one tap away (`EditHistory.divide`). In one line: a new line sends the message in some fields.
 - A key for a service is in the Keychain (`ServiceKey`), never in the settings: those are a plain file that goes into backups. The App Group's name works as the
   Keychain's access group, so the app writes it and the keyboard reads it, with no entitlement of its own [ours, simulator 27.3; on the phone: check].
 - A cloud that refuses or doesn't answer: the model on the phone writes the words, if it was downloaded and 60 MB are free, and a refused key is told after them. Otherwise the

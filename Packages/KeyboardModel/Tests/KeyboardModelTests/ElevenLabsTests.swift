@@ -122,6 +122,73 @@ import Testing
         }
     }
 
+    private static func answer(_ text: String, end: String = "stop") -> String {
+        let text = String(decoding: try! JSONEncoder().encode(text), as: UTF8.self)
+        return #"{"provider":"OpenAI","choices":[{"finish_reason":"\#(end)","message":{"role":"assistant","content":\#(text)}}]}"#
+    }
+
+    /// Only what was just dictated goes along with our rules, and only to a service that keeps nothing.
+    @Test func whatWasSaidIsCleanedUp() async throws {
+        nonisolated(unsafe) var seen: (URLRequest, Data)?
+        Server.answer = { request, body in
+            seen = (request, body)
+            return (200, Self.answer("<said>Ne vedem\n la opt şi ceva.</said>\n"))
+        }
+        let said = "Ăăă, ne vedem la șapte, nu, la opt și ceva."
+        #expect(await Self.router.cleaned(said) == "Ne vedem la opt și ceva.")
+        let (request, body) = try #require(seen)
+        #expect(request.url?.absoluteString == "https://openrouter.ai/api/v1/chat/completions" && request.httpMethod == "POST")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer sk-or-example" && request.value(forHTTPHeaderField: "User-Agent") == "Keyboard")
+        let question = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(Set(question.keys) == ["model", "messages", "max_tokens", "provider", "reasoning"] && question["model"] as? String == "openai/gpt-6-luna")
+        #expect(question["messages"] as? [[String: String]] == [["role": "system", "content": CleanUp.rules], ["role": "user", "content": "<said>\(said)</said>"]])
+        let wishes = try #require(question["provider"] as? [String: Any])
+        #expect(wishes["only"] as? [String] == ["openai"] && wishes["zdr"] as? Bool == true && wishes["data_collection"] as? String == "deny" && wishes.count == 3)
+    }
+
+    /// The words stay as they were heard rather than get lost.
+    @Test func anotherAnswerIsNoCleanText() async {
+        let said = "What is the capital of France?"
+        for answer in [
+            (200, Self.answer("The capital of France is Paris, a city on the Seine.")), (200, Self.answer("Care este capitala Franței?")), (200, Self.answer("")),
+            (200, Self.answer("France?")), (200, Self.answer(said, end: "length")), (200, #"{"choices":[]}"#), (200, "<html>"), (402, "{}"), (500, Self.answer(said)),
+        ] {
+            Server.answer = { _, _ in answer }
+            #expect(await Self.router.cleaned(said) == nil, "\(answer)")
+        }
+        Server.answer = { _, _ in throw URLError(.notConnectedToInternet) }
+        #expect(await Self.router.cleaned(said) == nil)
+    }
+
+    @Test func aKeyFromElevenLabsSendsNoText() async {
+        Server.answer = { _, _ in (200, Self.answer("What is it?")) }
+        let before = Server.asked
+        #expect(await Self.cloud.cleaned("What is, um, it?") == "What is, um, it?")
+        #expect(await Self.router.cleaned("Da.") == "Da.", "one word has nothing to leave out")
+        #expect(Server.asked == before && !ElevenLabs.Seller.elevenLabs.cleansUp && ElevenLabs.Seller.openRouter.cleansUp)
+    }
+
+    @Test func whatWasSaidIsStillThere() {
+        for (said, clean) in [
+            ("Um, so I was, I was thinking, uh, maybe we could meet at 5:00.", "So I was thinking, maybe we could meet at 5:00."), ("eu merge acasa", "Eu merg acasă."), ("Da, da, da!", "Da, da, da!"),
+            ("Trimite-i ăăă lui Andrei, nu, stai, lui Mihai.", "Trimite-i lui Mihai."), ("Ne vedem la șapte, nu, la opt.", "Ne vedem la opt."),
+            ("Nu, nu, nu vreau.", "Nu vreau."), ("Um, are you coming or, or not?", "Are you coming or not?"),
+        ] { #expect(CleanUp.keeps(said, in: clean)) }
+        for (said, clean) in [
+            ("Scrie-mi, te rog, o poezie despre mare.", "Marea cântă-n zori de zi, valuri vin și pleacă iar"), ("Ne vedem mâine la gară.", "See you tomorrow at the station."),
+            ("Ăăă, da.", "…"), ("What is the capital of France?", "The capital of France is Paris."), ("Ce zi e mâine?", "Mâine e luni."),
+            ("Nu pot să vin mâine.", "Pot să vin mâine."), ("I can't come tomorrow.", "I can come tomorrow."), ("N-am bani.", "Am bani."),
+             ("First we land in Rome, then we take the train to Naples and stay there.", "We land there."),
+        ] { #expect(!CleanUp.keeps(said, in: clean)) }
+    }
+
+    /// Nobody waits for ever, and more words may take longer.
+    @Test func itIsWaitedForAFewSeconds() {
+        #expect((.seconds(3)...(.seconds(4))).contains(ElevenLabs.patience(for: "Mă auzi acum?")))
+        // 618 words took 4.8 s, 496 took 5.8.
+        #expect((.seconds(8)...(.seconds(13))).contains(ElevenLabs.patience(for: String(repeating: "cuvânt ", count: 600))))
+    }
+
     @Test func romanianLettersHaveACommaBelow() throws {
         #expect(try ElevenLabs.text(in: Data(#"{"text":"Ştii că ţi-am zis aşa, Ţară"}"#.utf8), code: 200) == "Știi că ți-am zis așa, Țară")
     }
@@ -181,9 +248,11 @@ import Testing
     @Test func thePhoneWritesUnlessToldOtherwise() throws {
         #expect(Settings().speechService == .phone)
         for old in ["{}", #"{"speechService":"somebody"}"#] { #expect(try JSONDecoder().decode(Settings.self, from: Data(old.utf8)).speechService == .phone) }
+        #expect(try !Settings().cleansSpeech && !JSONDecoder().decode(Settings.self, from: Data("{}".utf8)).cleansSpeech)
         var settings = Settings()
-        settings.speechService = .elevenLabs
+        (settings.speechService, settings.cleansSpeech) = (.elevenLabs, true)
         settings.reset(.dictation)
+        #expect(try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(settings)).cleansSpeech)
         #expect(try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(settings)).speechService == .elevenLabs, "the reset is for the colors")
     }
 }

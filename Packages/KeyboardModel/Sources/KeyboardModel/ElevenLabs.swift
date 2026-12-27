@@ -1,7 +1,7 @@
 import Foundation
 
-/// Writes down what is said, in the cloud: Scribe by ElevenLabs. The only code of the keyboard that goes online, and only for somebody who
-/// chose it in the app and gave it a key of their own.
+/// Writes down what is said, in the cloud: Scribe by ElevenLabs, and GPT-6 Luna by OpenAI to clean that up. The only code of the keyboard that goes
+/// online, and only for somebody who chose it in the app and gave it a key of their own.
 public final class ElevenLabs: Sendable {
     public enum Failure: Error, Equatable, Sendable { case offline, refused, noCredit, busy, failed }
 
@@ -22,6 +22,10 @@ public final class ElevenLabs: Sendable {
             case .openRouter: URL(string: "https://openrouter.ai/api/v1/audio/transcriptions")!
             }
         }
+
+        /// Where a language model cleans up what was said. ElevenLabs has none.
+        var cleaner: URL? { self == .openRouter ? URL(string: "https://openrouter.ai/api/v1/chat/completions") : nil }
+        public var cleansUp: Bool { cleaner != nil }
     }
 
     private let key: String, seller: Seller, session: URLSession
@@ -63,15 +67,72 @@ public final class ElevenLabs: Sendable {
     }
 
     private func send(_ request: URLRequest, _ body: Data) async throws -> String {
-        let (data, answer): (Data, URLResponse)
+        let (data, code) = try await answer(to: request, body)
+        return try Self.text(in: data, code: code)
+    }
+
+    private func answer(to request: URLRequest, _ body: Data) async throws -> (Data, Int) {
         do {
-            (data, answer) = try await session.upload(for: request, from: body)
+            let (data, answer) = try await session.upload(for: request, from: body)
+            return (data, (answer as? HTTPURLResponse)?.statusCode ?? 0)
         } catch {
             if Task.isCancelled || (error as? URLError)?.code == .cancelled { throw CancellationError() }
             throw Failure.offline
         }
-        return try Self.text(in: data, code: (answer as? HTTPURLResponse)?.statusCode ?? 0)
     }
+
+    // MARK: Cleaning up
+
+    /// What was just dictated, without "um", false starts and slips. The only text that is ever sent.
+    /// - Returns: nil if the answer isn't there soon or is something else. Then the words stay as they were heard.
+    public func cleaned(_ said: String) async -> String? {
+        // In one word there is nothing to leave out.
+        guard said.contains(" "), let (request, body) = question(about: said) else { return said }
+        return await withTaskGroup { group in
+            group.addTask { try? await self.answer(to: request, body) }
+            group.addTask {
+                try? await Task.sleep(for: Self.patience(for: said))
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            guard let (data, code) = first, let clean = Self.clean(in: data, code: code), CleanUp.keeps(said, in: clean) else { return nil }
+            return clean
+        }
+    }
+
+    /// Longer than nearly every answer took, and longer for more words. Somebody waits for them, and who leaves meanwhile loses them.
+    static func patience(for said: String) -> Duration { .seconds(3) + .milliseconds(said.count * 2) }
+
+    func question(about said: String) -> (URLRequest, Data)? {
+        struct Question: Encodable {
+            struct Message: Encodable { var role: String, content: String }
+            /// Nobody but OpenAI may read it, and nobody may keep it.
+            struct Provider: Encodable { var only = ["openai"], zdr = true, data_collection = "deny" }
+            struct Reasoning: Encodable { var enabled = false }
+            var model = "openai/gpt-6-luna", messages: [Message], max_tokens: Int, provider = Provider(), reasoning = Reasoning()
+        }
+        let messages = [Question.Message(role: "system", content: CleanUp.rules), .init(role: "user", content: CleanUp.tagged(said))]
+        guard let address = seller.cleaner, let body = try? JSONEncoder().encode(Question(messages: messages, max_tokens: 200 + said.count)) else { return nil }
+        var request = URLRequest(url: address)
+        request.httpMethod = "POST"
+        request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        return (request, body)
+    }
+
+    /// Nil too if it was cut off.
+    static func clean(in data: Data, code: Int) -> String? {
+        struct Answer: Decodable {
+            struct Choice: Decodable { var message: Message, finish_reason: String? }
+            struct Message: Decodable { var content: String? }
+            var choices: [Choice]
+        }
+        guard code == 200, let choice = try? JSONDecoder().decode(Answer.self, from: data).choices.first, choice.finish_reason == "stop" else { return nil }
+        return choice.message.content.map { tidy(CleanUp.untagged($0)) }
+    }
+
+    // MARK: Writing down
 
     func request(for sound: [Int16], _ languages: [String], boundary: String = UUID().uuidString) -> (URLRequest, Data) {
         var request = URLRequest(url: seller.address)
@@ -134,12 +195,17 @@ public final class ElevenLabs: Sendable {
         return head
     }
 
+    /// In one line: in some fields a new one sends the message.
+    private static func tidy(_ text: String) -> String {
+        // Of our languages only Romanian has these, and with a comma.
+        let comma: [Character: Character] = ["ş": "ș", "ţ": "ț", "Ş": "Ș", "Ţ": "Ț"]
+        return String(text.map { comma[$0] ?? $0 }).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
     static func text(in data: Data, code: Int) throws -> String {
         struct Answer: Decodable { var text: String }
         if code == 200, let answer = try? JSONDecoder().decode(Answer.self, from: data) {
-            // Of our languages only Romanian has these, and with a comma.
-            let comma: [Character: Character] = ["ş": "ș", "ţ": "ț", "Ş": "Ș", "Ţ": "Ț"]
-            return String(answer.text.map { comma[$0] ?? $0 }).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            return tidy(answer.text)
         }
         struct Wrong: Decodable {
             struct Detail: Decodable {

@@ -34,11 +34,12 @@ struct ServicePart: View {
         }
         .onAppear { kept = ServiceKey.read().flatMap(ElevenLabs.Seller.init) }
         .onDisappear { checking?.cancel() }
+        if model.settings.speechService != .phone { CleanUpPart(isPossible: kept?.cleansUp ?? false) }
     }
 
     private var service: Binding<SpeechService> {
         Binding { model.settings.speechService } set: { new in
-            if new == .phone { withAnimation { model.settings.speechService = .phone } } else if model.settings.speechService == .phone { asks = true }
+            if new == .phone { withAnimation { (model.settings.speechService, model.settings.cleansSpeech) = (.phone, false) } } else if model.settings.speechService == .phone { asks = true }
         }
     }
 
@@ -50,7 +51,8 @@ struct ServicePart: View {
             if kept != nil {
                 KeyButton(title: "Remove your key", symbol: "key.slash", isDestructive: true) {
                     ServiceKey.delete()
-                    kept = nil
+                    // The next key is asked about again.
+                    (kept, model.settings.cleansSpeech) = (nil, false)
                 }
             } else {
                 Entry {

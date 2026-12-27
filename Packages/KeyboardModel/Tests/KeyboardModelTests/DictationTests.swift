@@ -1,5 +1,5 @@
 import Foundation
-import KeyboardCore
+@testable import KeyboardCore
 import Testing
 
 @testable import KeyboardModel
@@ -436,6 +436,44 @@ import Testing
         #expect(after("x") == "Da ne vedem mâine x")
         #expect(after(",") == "Da ne vedem mâine, " || after(",") == "Da ne vedem mâine,")
         #expect(after("", undone: true) == "Da")
+    }
+
+    /// One tap brings back what was heard, the next undo takes that away too, and redo goes the same way.
+    @Test func whatWasHeardIsATapAway() {
+        let field = Field("Da")
+        let board = Board(document: field, settings: Settings(), corrector: WordTests.lists.corrector())
+        board.layOut(Place(width: 452, isShort: false))
+        board.sync(InputTraits(autocapitalization: .sentences))
+        let (clean, heard) = ("Da ne vedem la opt. ", "Da ne vedem, ne vedem la șapte, nu, la opt. ")
+        board.write(said: "Ne vedem la opt.", heard: "Ne vedem, ne vedem la șapte, nu, la opt.")
+        #expect(field.string == clean && heard.hasSuffix(board.undoable ?? "-"))
+        board.undoCorrection(to: "something else")
+        #expect(field.string == clean)
+        board.undoCorrection(to: board.undoable ?? "")
+        #expect(field.string == heard && board.undoable == nil)
+        board.perform(.redo)
+        #expect(field.string == clean && board.undoable != nil)
+        for _ in 0..<2 { board.perform(.undo) }
+        #expect(field.string == "Da")
+        for _ in 0..<2 { board.perform(.redo) }
+        #expect(field.string == clean)
+        board.perform(.undo)
+        // It was spoken, not typed: nothing of it is learned, whatever comes after it.
+        for key in ["x", " "] { board.engine.handle(.type(Key(key == " " ? .space : .character(key)), Tap(x: 0, y: 0, key: key)), in: field) }
+        #expect(["ne", "vedem", "șapte", "opt"].allSatisfy { board.engine.corrector!.memory.count(of: $0) == 0 })
+    }
+
+    @Test func theWayBackEndsWithTheNextKey() {
+        let field = Field()
+        let board = Board(document: field, settings: Settings(), corrector: WordTests.lists.corrector())
+        board.layOut(Place(width: 452, isShort: false))
+        board.sync(InputTraits(autocapitalization: .sentences))
+        board.write(said: "Bine.", heard: "Bine.")
+        #expect(board.undoable == nil, "nothing was cleaned up")
+        board.write(said: "Vin mâine.", heard: "Um, vin mâine.")
+        #expect(board.undoable != nil)
+        board.engine.handle(.type(Key(.character("d")), Tap(x: 0, y: 0, key: "d")), in: field)
+        #expect(board.undoable == nil && field.string == "Bine. Vin mâine. D")
     }
 
     /// A key for it does nothing in a field for passwords.

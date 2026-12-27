@@ -6,9 +6,9 @@ An open source iPhone keyboard for people who write Romanian and English in the 
 - **Romanian and English at once.** No switching, and accents put in for you. Eleven more languages can be downloaded, two at a time.
 - **Learns your thumbs.** The keys stay where they are, their invisible borders move to where you really tap.
 - **Dictation on the phone.** Speak in either language, and a model on the phone writes it. Optional: the app downloads the model. Or let ElevenLabs
-  write it, with a key of yours from them or from OpenRouter.
+  write it, with a key of yours from them or from OpenRouter. With one from OpenRouter, a model by OpenAI can leave out "um" and slips.
 - **Private.** What you type stays on the phone. The keyboard's only networking code is
-  [one file](Packages/KeyboardModel/Sources/KeyboardModel/ElevenLabs.swift), which sends what you dictate, and only once you choose ElevenLabs.
+  [one file](Packages/KeyboardModel/Sources/KeyboardModel/ElevenLabs.swift), which sends what you dictate, and only once you choose it.
 - **Learns nothing on web pages.** iOS doesn't tell a keyboard that a window is private, so none of them teach it.
 
 **Where it is:** it types, lights up, corrects and suggests in both languages, learns your words and taps, has emoji with a search, and layouts for the

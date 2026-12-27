@@ -16,7 +16,7 @@ Check, in this order:
    `viewWillDisappear`?
 2. **Correct words.** Can this change replace a word the user meant? Is there a way back with one tap on delete?
 3. **Privacy.** Is anything typed logged, kept longer than needed, or kept from a password, code, email or web field? Is there any
-   networking code in the extension beside `ElevenLabs.swift`, or does that file get anything but sound, the key and the languages? Does something important now need Full Access?
+   networking code in the extension beside `ElevenLabs.swift`, or does that file get anything but sound, the key, the languages and the words it just wrote down from that sound? Does something important now need Full Access?
 4. **Speed and memory.** Work on the main thread between touch and letter. Anything that runs every frame, or while nothing moves.
    Files parsed instead of mapped. Large images.
 5. **Every shape.** Folded, open, turned, split. Sizes read from the view, never from `UIScreen` or the device's name.

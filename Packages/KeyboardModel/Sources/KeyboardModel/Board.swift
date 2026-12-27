@@ -123,11 +123,12 @@ public final class Board {
     }
 
     /// Writes what was said, fitted to the text around it: with a space where one is needed, and small letters inside a sentence.
-    public func write(said text: String) {
+    /// - Parameter heard: what it was before it was cleaned up. One tap on the button that takes corrections back writes that.
+    public func write(said text: String, heard: String? = nil) {
         guard !text.isEmpty else { return }
         endSearch()
         open(nil)
-        engine.write(said: text, in: document)
+        engine.write(said: text, heard: heard, in: document)
         changed()
     }
 
@@ -206,7 +207,7 @@ public final class Board {
         layOut()
     }
 
-    /// The word the undo button brings back, nil when no correction is near.
+    /// The word the undo button brings back, or what was heard. Nil when no correction is near.
     public var undoable: String? { engine.undoable }
 
     /// Takes the last correction back, to the word the button showed. What was typed after it stays.

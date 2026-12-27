@@ -1012,14 +1012,23 @@ extension TypingEngine {
 
     /// Ours: writes what was dictated as pasted text is, fitted to where the caret is. At the end of a line a space follows, as after a word that was
     /// picked: the next letter begins a new word, and a comma takes its place.
-    public mutating func write(said heard: String, in document: some TextDocument) {
+    /// - Parameter heard: what a language model made `said` of, for the way back.
+    public mutating func write(said: String, heard: String? = nil, in document: some TextDocument) {
         attach(document)
         makeSure(of: document)
-        let fitted = Self.fitted(heard, between: text.before, and: text.after, lexicon: corrector?.lexicon, capitals: traits.autocapitalization)
         let isLast = text.after?.first?.isNewline ?? true
-        let spaces = isLast && fitted.last?.isWhitespace == false
-        paste(fitted + (spaces ? " " : ""), in: document)
-        if spaces { lastSpace = .picked }
+        func fit(_ words: String) -> (text: String, spaces: Bool) {
+            let fitted = Self.fitted(words, between: text.before, and: text.after, lexicon: corrector?.lexicon, capitals: traits.autocapitalization)
+            let spaces = isLast && fitted.last?.isWhitespace == false
+            return (fitted + (spaces ? " " : ""), spaces)
+        }
+        let (new, other) = (fit(said), heard.map { fit($0).text })
+        paste(new.text, in: document)
+        if let other, other != new.text {
+            history.divide(heard: other)
+            text.given.remember(other)
+        }
+        if new.spaces { lastSpace = .picked }
     }
 
     /// What dictation heard, fitted between the text around the caret. The speech model writes every dictation as

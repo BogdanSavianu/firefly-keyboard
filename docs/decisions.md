@@ -656,6 +656,18 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
   | Both in one phrase, 32 | 53 % | 75 % |
 
   Half the answers came within 0.74 s on this Mac's Wi-Fi, 95 % within 1.5 s. Real people's short phrases, and the phone, were not measured.
+- **A language model can clean up what the cloud heard**: "um", false starts, "at seven, no, at eight", slips. It is off, and asked for apart, since the words then go to one more
+  company, OpenAI, as text. Only what was just dictated is sent, nothing around it. It needs a key from OpenRouter, and each request allows only OpenAI and only if nothing is kept. Rules of our
+  own that strike out "um" were built and thrown away the same day: they would hit real words too. GPT-6 Luna did best of three models on 14 sentences, and a thousand cost about 3 cents.
+- **It isn't trusted.** Two thirds of its words must have been said, at least a third of what was said must be there, a question must still be one, and a "no" may only go together with what it
+  took back (`CleanUp.keeps`). Otherwise, or if it takes longer than 3 s and a little more for long texts, the words are written as they were heard. A wrong one can still get through. So the
+  arrow in front of the words, or one undo, writes what was heard instead, until the next key. Delete doesn't: after a long text one often wants only its last letter gone. Who leaves the
+  field while it works loses the words, as before while they were written down, only about a second longer.
+- **What the cleaning does, measured** on texts, not on voices. Real people's sentences with nothing to clean (Common Voice, 667 words): 6 words changed, as "is" to "are" and "doi" to "2".
+  Made-up sentences with hesitations that no instruction was tuned on: 16 kept their meaning, but one lost "Hmm, let me think". 15 more with both languages in one sentence were all right, and none
+  was translated. Before the instruction named such words, "deci, nu știu" was dropped 9 times in 12. What sounds like a wish to it is still a weak place: of ten, one was translated and one came
+  back empty, which the check caught, and two lost their first words ("Summarize this:"), which it didn't. Half the answers came within 0.9 s, 95 % within 1.4 s, 600 words took up to 6 s. In
+  the simulator a sentence stood there 3 s after its last word.
 - **What was said isn't lost when nothing can write it**, as without internet and without the phone's model. It stays in memory, and where the blocks were the keyboard says
   why: a tap tries again, the cross lets it go.
 - **Reading begins in the first short silence**, 0.4 s after a word, and starts anew when one speaks on. When it ends by itself the words are there at once. After a tap it is

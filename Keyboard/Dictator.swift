@@ -10,9 +10,12 @@ final class Dictator {
     /// Which field this is.
     var field: () -> UUID? = { nil }
     var hasAccess: () -> Bool = { false }
-    var write: (String) -> Void = { _ in }
+    /// The words, and what was heard if they were cleaned up.
+    var write: (String, String?) -> Void = { _, _ in }
     /// Who writes it, and the key for a service in the cloud.
     var service: () -> SpeechService = { .phone }
+    /// Whether a language model in the cloud may clean up what it wrote.
+    var cleansUp: () -> Bool = { false }
     /// The languages that were chosen, and their words.
     var expected: () -> (languages: [String], words: SpokenWords?) = { ([], nil) }
 
@@ -31,6 +34,8 @@ final class Dictator {
     private var detector: Task<VoiceDetector?, Never>?
     private var detecting: Task<Void, Never>?
     private var reading: Task<Void, Never>?
+    /// What was cleaned up last, until it is written.
+    private var cleaned: (text: String, heard: String)?
     private var resting: Task<Void, Never>?
     private var watching: Task<Void, Never>?
     private var health = Health.Speech()
@@ -135,7 +140,7 @@ final class Dictator {
             reading?.cancel()
             reading = nil
         case .confirm(let text, let round): take(.read(text, round: round, field: field()))
-        case .write(let text): write(text)
+        case .write(let text): write(text, cleaned?.text == text ? cleaned?.heard : nil)
         case .tell(let problem):
             health.problems += 1
             keyboard?.tell(problem)
@@ -223,7 +228,11 @@ final class Dictator {
                 reader = await help()
             } else if let cloud {
                 do {
-                    text = try await cloud.words(in: sound, languages: languages, detector: detector?.value)
+                    let said = try await cloud.words(in: sound, languages: languages, detector: detector?.value)
+                    let clean = self?.cleansUp() == true && !said.isEmpty ? await cloud.cleaned(said) : said
+                    if clean == nil, !Task.isCancelled, let self { health.uncleaned = (health.uncleaned ?? 0) + 1 }
+                    text = clean ?? said
+                    if let clean, clean != said, !Task.isCancelled { self?.cleaned = (clean, said) }
                 } catch {
                     problem = .init(error)
                     guard !Task.isCancelled else { return }
@@ -280,6 +289,7 @@ final class Dictator {
 
     private func end() {
         watching?.cancel()
+        cleaned = nil
         look()
         HealthKeeper.shared.spoke(health)
         rest()

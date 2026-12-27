@@ -33,6 +33,8 @@ struct EditHistory: Sendable {
         var removedWords: [Word] = []
         var insertedWords: [Word] = []
         var choices: [TypingMemory.Choice] = []
+        /// Ours: a language model made it of what was heard.
+        var isCleaned = false
 
         mutating func remove(_ word: Word, in corrector: Corrector?) {
             word.forget(in: corrector)
@@ -105,6 +107,17 @@ struct EditHistory: Sendable {
             || !step.choices.isEmpty
         if isOpen { undos.append(step) }
     }
+
+    /// Ours: what was just written was made of what was heard, which was never written. Undone once it stands there, undone twice nothing does.
+    mutating func divide(heard: String) {
+        guard var first = undos.popLast() else { return }
+        let second = Step(removed: heard, inserted: first.inserted, isCleaned: true)
+        first.inserted = heard
+        undos += [first, second]
+    }
+
+    /// Ours: the last step, if it is one of those.
+    var cleaned: Step? { undos.last.flatMap { $0.isCleaned ? $0 : nil } }
 
     mutating func takeErased() -> Word? {
         defer { erased = nil }

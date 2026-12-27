@@ -100,3 +100,5 @@ For everybody:
 - `TypingEngine.write(said:in:)`: what was dictated is fitted to its sentence, and then written as pasted text is, so that nothing is learned from it. A space follows at the
   end of a line. Its period goes also when the sentence goes on after a space.
 - `Correction/SpokenWords.swift` (new): how likely a word is that was heard, from the same word pairs.
+- `EditHistory.divide`, `TypingEngine.write(said:heard:)`: what a language model made of a dictation is undone in two steps, first to what was heard. The button that takes a
+  correction back does the first of them (`undoable`).

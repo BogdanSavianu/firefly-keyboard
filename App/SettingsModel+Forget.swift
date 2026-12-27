@@ -17,6 +17,7 @@ extension SettingsModel {
     func forgetKey() {
         ServiceKey.delete()
         settings.speechService = .phone
+        settings.cleansSpeech = false
     }
 
     func emptyClipboard() {

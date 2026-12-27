@@ -94,6 +94,8 @@ public struct Settings: Codable, Hashable, Sendable {
     public var dictation = DictationChoice()
     /// Who writes what is said. Anybody but the phone only after it was allowed in the app.
     public var speechService = SpeechService.phone
+    /// A language model in the cloud leaves out "um" and slips. Only after it was allowed in the app.
+    public var cleansSpeech = false
 
     /// What it was saved by: 1 since Night and Day are one look.
     private var version = 1
@@ -154,6 +156,7 @@ public struct Settings: Codable, Hashable, Sendable {
         clipboard = read(.clipboard, standard.clipboard)
         dictation = read(.dictation, standard.dictation)
         speechService = read(.speechService, standard.speechService)
+        cleansSpeech = read(.cleansSpeech, standard.cleansSpeech)
     }
 
     /// Before there were looks, there was one keyboard, dark or light, with these choices. They stay on what were then Night and Day.
