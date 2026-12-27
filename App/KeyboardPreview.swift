@@ -12,7 +12,8 @@ struct KeyboardPreview: UIViewRepresentable {
     /// With words above the keys, where the settings have them.
     var showsBar = false
     /// The words. One that autocorrect puts in has a ground.
-    var words = ["Salut", "Hello", "Bună"].map { Suggestion($0, .candidate) }
+    var words = Self.greetings
+    static let greetings = ["Salut", "Hello", "Bună"].map { Suggestion($0, .candidate) }
     var showsGlobe = false
     /// Only down to the first letters, fading away under them: for what changes nothing below.
     var isCut = false
@@ -81,7 +82,8 @@ struct KeyboardPreview: UIViewRepresentable {
                     guard (try? await Task.sleep(for: .seconds(0.9))) != nil else { return }
                     for letter in "firefly" {
                         self?.keyboard.play(String(letter))
-                        guard (try? await Task.sleep(for: .seconds(0.19))) != nil else { return }
+                        // Slowly: each key's light is seen before the next one's.
+                        guard (try? await Task.sleep(for: .seconds(0.45))) != nil else { return }
                     }
                 }
             }

@@ -35,14 +35,10 @@ public struct Practice: Sendable {
     /// The first that wasn't done yet.
     public var next: Part? { parts.first { !done.contains($0) } }
 
+    /// In English wherever that is on, as the app is. Without it "dont" would stay.
     static func example(in languages: [String]) -> Example? {
-        languages.lazy.compactMap { language -> Example? in
-            switch language {
-            case "ro": Example(text: "vreau sa", typed: "sa", corrected: "să")
-            case "en": Example(text: "I dont", typed: "dont", corrected: "don't")
-            default: nil
-            }
-        }.first
+        if languages.contains("en") { return Example(text: "I dont", typed: "dont", corrected: "don't") }
+        return languages.contains("ro") ? Example(text: "vreau sa", typed: "sa", corrected: "să") : nil
     }
 
     /// - Parameter caret: where it is, if that is known. It is only compared with the one before.

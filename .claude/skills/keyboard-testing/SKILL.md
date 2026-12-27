@@ -38,7 +38,8 @@ Always say which one was checked. "Works" without that means nothing.
 
 - `simslim` turns off what a simulator doesn't need: 0.7 GB instead of 2.6.
 - One simulator at a time. Only what is installed: `xcrun simctl list runtimes`.
-- Turn off "Connect Hardware Keyboard", otherwise no keyboard is shown.
+- Turn off "Connect Hardware Keyboard", otherwise no keyboard is shown. Without the Simulator app: `simctl spawn <id> defaults write
+  com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool NO`, then open the app again. After a restart it may be on.
 - A new keyboard must be added in Settings › General › Keyboard, by hand once or by a UI test. Faster, in a
   simulator of our own: `simctl spawn <id> defaults write .GlobalPreferences AppleKeyboards -array dev.savianu.keyboard.extension
   "en_US@sw=QWERTY;hw=Automatic"`, restart it, and tap the globe once.

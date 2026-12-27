@@ -1,3 +1,4 @@
+import KeyboardCore
 import KeyboardModel
 import SwiftUI
 
@@ -6,6 +7,7 @@ struct LookPager: View {
     var settings: KeyboardModel.Settings
     /// Whether the one in the middle shows its light by itself.
     var plays = false
+    var words: [Suggestion]
     /// Called with the one that was swiped to.
     var wear: (String) -> Void
     @State private var shown: String?
@@ -13,8 +15,8 @@ struct LookPager: View {
     @State private var width = 0.0
     @Environment(\.colorScheme) private var scheme
 
-    init(settings: KeyboardModel.Settings, plays: Bool = false, wear: @escaping (String) -> Void) {
-        (self.settings, self.plays, self.wear) = (settings, plays, wear)
+    init(settings: KeyboardModel.Settings, plays: Bool = false, words: [Suggestion] = KeyboardPreview.greetings, wear: @escaping (String) -> Void) {
+        (self.settings, self.plays, self.words, self.wear) = (settings, plays, words, wear)
         _shown = State(initialValue: settings.look)
     }
 
@@ -31,7 +33,8 @@ struct LookPager: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 8) {
                     ForEach(settings.gallery) { style in
-                        KeyboardPreview(settings: wearing(style), label: style.name, showsBar: true, plays: plays && !isMoving && style.id == settings.look)
+                        KeyboardPreview(
+                            settings: wearing(style), label: style.name, showsBar: true, words: words, plays: plays && !isMoving && style.id == settings.look)
                             .frame(width: page)
                             .frame(maxHeight: .infinity)
                             .scrollTransition(.interactive) { content, phase in

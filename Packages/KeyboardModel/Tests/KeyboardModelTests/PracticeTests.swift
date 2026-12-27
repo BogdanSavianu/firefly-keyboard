@@ -36,15 +36,17 @@ struct PracticeTests {
         }
     }
 
-    @Test(arguments: [["ro", "en"], ["en"], ["en", "ro"], ["de", "en"]])
+    @Test(arguments: [["ro", "en"], ["en"], ["en", "ro"], ["de", "en"], ["ro"]])
     func whatItAsksForWorks(languages: [String]) throws {
         let trial = Trial(languages)
         let example = try #require(trial.practice.example)
         #expect(trial.practice.next == .correction)
+        #expect(example.corrected == (languages.contains("en") ? "don't" : "să"))
         trial.type(example.text.lowercased())
         #expect(trial.practice.done.isEmpty)
         trial.type(" ")
         #expect(trial.practice.done == [.correction], "\(trial.field.string)")
+        #expect(trial.field.string.lowercased() == example.text.lowercased().dropLast(example.typed.count) + example.corrected + " ")
         trial.board.tap("delete", at: &trial.time)
         trial.note()
         #expect(trial.practice.done == [.correction, .takingBack], "\(trial.field.string)")

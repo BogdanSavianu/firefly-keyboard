@@ -10,7 +10,7 @@ struct PickLanguages: View {
 
     var body: some View {
         let chosen = store.wanted ?? model.settings.languages
-        TourPage(title: "Your languages", hint: "Up to two at a time. You can mix them in one sentence.") {
+        TourPage(title: "Your languages", hint: "Up to two at a time.") {
             VStack(spacing: 8) {
                 Plate(columns: 1) {
                     ForEach(Array(offered.enumerated()), id: \.element.id) { place, language in
