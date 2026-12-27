@@ -192,5 +192,21 @@ teach, and no test of ours would see it.
 Apple's guide says keyboards have none [Apple 2017], and iOS refuses to record from one directly. Hex does it on iOS 26 and later: a hidden
 `WKWebView` records with `getUserMedia` under the app's own microphone permission, and Apple's speech recognition turns it into text on the phone
 (`ios/HEXKeyboard/KeyboardWebCapture.swift`, `KeyboardLocalDictation.swift`, `ios/docs/dictation.md`). It needs 32 MB free to begin, and Lockdown
-Mode turns it off. On macOS 27 `DictationTranscriber` has `ro-RO`, `SpeechTranscriber` only English of our two [ours]. Not tried here. Out of scope
-until the typing is good.
+Mode turns it off.
+
+Tried here (`Keyboard/MicrophoneTest.swift`, only with `MICTEST`): in the simulator the first start takes 2.2 s, since the page has to load, and later
+ones 0.07 s. The page costs the keyboard 5 MB. The simulator seems to give a made-up sound, so a real microphone is still to be tried on the phone. The app has
+to ask for the permission, and both need `NSMicrophoneUsageDescription`.
+
+Which recognizer, measured on the Mac with one clip of each sentence of FLEURS' dev part (147 Romanian, 150 English, people reading), words wrong:
+
+| | Romanian | English | Size |
+|---|---|---|---|
+| Parakeet Ultra (CC BY 4.0) | 10.4 % | 6.0 % | 613 MB |
+| Parakeet Redux | 11.0 % | 7.2 % | 214 MB |
+| Parakeet v3 | 13.6 % | 7.0 % | 469 MB |
+| Apple's `DictationTranscriber`, told the language | 19.5 % | 14.8 % | in iOS |
+
+Numbers written as digits count as wrong for all. Two languages in one sentence: 24 sentences by two computer voices, about a quarter of the words wrong with
+each Parakeet, but the voices change abruptly there: real speech has to show it. In the keyboard Hex measured a peak of 66 to 96 MB with a model loaded, which
+itself lies in the Neural Engine's memory [Hex, iPhone 17 Pro].

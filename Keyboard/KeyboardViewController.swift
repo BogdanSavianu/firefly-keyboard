@@ -33,6 +33,10 @@ final class KeyboardViewController: UIInputViewController {
         private var isDrawn = false
     #endif
 
+    #if MICTEST
+        private let microphone = MicrophoneTest()
+    #endif
+
     override func loadView() {
         let view = ClickingView(frame: .zero, inputViewStyle: .keyboard)
         view.allowsSelfSizing = true
@@ -52,6 +56,9 @@ final class KeyboardViewController: UIInputViewController {
             keyboard.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             keyboard.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
+        #if MICTEST
+            microphone.add(to: view)
+        #endif
         keyboard.setGlobe(self, #selector(handleInputModeList(from:with:)))
         keyboard.movesVolume = true
         keyboard.board.emojiHistory = memory.emoji
@@ -218,6 +225,9 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        #if MICTEST
+            microphone.leave()
+        #endif
         guard isShown else { return }
         if keyboard.board.engine.tally != saved { health.note(.typed) }
         let light = keyboard.takeLightCount()
