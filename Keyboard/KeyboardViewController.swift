@@ -54,7 +54,7 @@ final class KeyboardViewController: UIInputViewController {
             keyboard.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             keyboard.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
-        dictator.field = { [weak self] in self?.textDocumentProxy.documentIdentifier }
+        dictator.field = { [weak self] in self?.fieldID }
         dictator.hasAccess = { [weak self] in self?.hasFullAccess ?? false }
         dictator.write = { [weak self] in if let self, isShown { keyboard.board.write(said: $0) } }
         dictator.join(keyboard, in: view)
@@ -156,6 +156,11 @@ final class KeyboardViewController: UIInputViewController {
         health.opened(showsGlobe: keyboard.showsGlobe)
     }
 
+    /// Which field this is. Apple promises one, but there is none once the field has gone, and asking Swift for it then ends the keyboard.
+    private var fieldID: UUID? {
+        textDocumentProxy.perform(#selector(getter: UITextDocumentProxy.documentIdentifier))?.takeUnretainedValue() as? UUID
+    }
+
     /// What a key asks for that only the phone can do.
     private func answer(_ tool: KeyTool) {
         switch tool {
@@ -165,9 +170,9 @@ final class KeyboardViewController: UIInputViewController {
             // The clipboard's panel says that it needs Full Access.
             guard hasFullAccess else { return keyboard.board.open(.clipboard) }
             // iOS may ask first. If anything was typed meanwhile, or in another field, it would land in the wrong place.
-            let (before, field, visit) = (keyboard.board.engine.text.before, textDocumentProxy.documentIdentifier, visits)
+            let (before, field, visit) = (keyboard.board.engine.text.before, fieldID, visits)
             PhoneClipboard.read { [weak self] in
-                guard case .text(let text, _) = $0, let self, isShown, visits == visit, textDocumentProxy.documentIdentifier == field,
+                guard case .text(let text, _) = $0, let self, isShown, visits == visit, fieldID == field,
                     keyboard.board.engine.text.before == before
                 else { return }
                 keyboard.board.write(text)
