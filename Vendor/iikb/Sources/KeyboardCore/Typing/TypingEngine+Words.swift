@@ -41,12 +41,15 @@ struct WordTaps: Hashable {
     var erased: [Int: Tap] = [:]
     var retyped: [TapSample] = []
     var before: [Tap] = []
+    /// Ours: the last delete in it, when that may have been a letter. It goes when the taps go.
+    var strayDelete: StrayDelete?
 
     /// A key that's no part of a word: it goes on a run right after a word's letters, and ends one anywhere else.
     mutating func part(at tap: Tap) {
         before = letters.isEmpty ? [] : before + letters + [tap]
         letters = []
         erased = [:]
+        strayDelete = nil
     }
 
     mutating func add(_ tap: Tap, for letter: String, on grid: KeyGrid?) {
@@ -67,6 +70,7 @@ struct WordTaps: Hashable {
         }
         (self.letters, self.before, erased) = (letters, before, erased.compactMapValues(moved))
         retyped = retyped.compactMap { sample in moved(sample.tap).map { TapSample(tap: $0, intended: sample.intended) } }
+        strayDelete = nil
     }
 
     mutating func eraseLast() -> Bool {
@@ -442,6 +446,7 @@ extension TypingEngine {
 
     mutating func commitWord(in document: some TextDocument, ending: Tap? = nil, hyphened: Bool = false) {
         let stray = self.stray
+        let repaired = undeleted
         defer {
             typing = WordTaps()
             self.stray = nil
@@ -489,6 +494,18 @@ extension TypingEngine {
                 tally.corrected += 1
             }
             return settle(final, typed: typedText, after: context, ending: ending)
+        }
+        if let repaired {
+            write(repaired, replacing: word.count, in: document)
+            revert = Revert(original: final, replacement: repaired)
+            changed(final, to: repaired)
+            // The word before the space that came back was counted when it was finished.
+            if repaired.contains(" ") { tally.words -= 1 }
+            tally.corrected += 1
+            note(.corrected, typed: final, became: repaired, before: context.previous, taps: typing.letters)
+            // They are no longer one for each letter, so they teach nothing.
+            typing = WordTaps()
+            return settle(repaired, typed: final, after: context, ending: ending)
         }
         var beforeWord = String(text[..<word.startIndex])
         if let stray, owned >= word.count + stray.swallowed.count, text.dropLast(word.count).hasSuffix(stray.swallowed),
@@ -546,6 +563,25 @@ extension TypingEngine {
         settle(
             final, typed: typedText, after: context, ending: ending, apostrophe: apostrophe, secondLook: secondLook,
             readings: readings)
+    }
+
+    /// Ours: what a delete just took, and the letter that it may have been.
+    func mayBeLetter(_ x: Double, _ y: Double) -> (tap: Tap, taken: Character, takenTap: Tap?)? {
+        guard correcting, layer == .letters, panel == nil, text.selected.isEmpty, text.owned > 0, !text.isWordGiven, let taken = text.before.last,
+            let tap = corrector?.strayDelete(x: x, y: y)
+        else { return nil }
+        if taken == " " { return (tap, taken, nil) }
+        guard Words.isWordCharacter(taken), typing.letters.count == Words.current(in: text.before).count else { return nil }
+        return typing.letters.last.map { (tap, taken, $0) }
+    }
+
+    /// Ours: the word in progress as it was meant, when a delete in it was a letter ("aistake" is "a mistake").
+    private var undeleted: String? {
+        guard let strayDelete = typing.strayDelete, correcting, let corrector, !text.isWordGiven, case let word = Words.current(in: text.before), text.owned >= word.count,
+            Words.isCorrectable(word, in: text.before), !insists(on: String(word))
+        else { return nil }
+        let typed = TypedWord(String(word), taps: typing.letters, previous: text.context(before: word, in: text.before).previous)
+        return corrector.undeleted(typed, strayDelete, context: String(text.before[..<word.startIndex])).map(written)
     }
 
     /// Ours: the text before a word, with the hyphen that the word before it left out, when this one says so. "dus" would become "duș"
@@ -869,6 +905,10 @@ extension TypingEngine {
             suggestions = corrector.suggestions(
                 for: typed, context: context, correcting: correcting,
                 applying: settings.autoCorrection && isTyping, guessing: true)
+            if isTyping, tail.isEmpty, let undeleted {
+                suggestions = [Suggestion(String(whole), .literal), Suggestion(undeleted, .correction)]
+                    + suggestions.dropFirst().map { Suggestion($0.text, .candidate) }.prefix(1)
+            }
             if correcting, isFinished(word + tail), let again = insteadOf(word + tail, after: typed.previous) { suggestions = again }
         }
     }

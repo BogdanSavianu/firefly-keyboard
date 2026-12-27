@@ -16,6 +16,8 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
     private let field = SearchField()
     /// Leads to Apple's emoji keyboard, as the globe does.
     let stickers = UIButton(type: .system)
+    /// Over the emoji, where that keyboard isn't on.
+    private(set) var hint: UILabel?
     private let strip = UIStackView()
     /// Behind the symbol of the page that is shown.
     private let marker = UIView()
@@ -93,7 +95,7 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
     private nonisolated static let deleteSymbol = "delete.left"
 
     /// A smile on a square with one corner coming off. Apple has no symbol for it.
-    private static let sticker = UIGraphicsImageRenderer(size: CGSize(width: 22, height: 22)).image { _ in
+    static let sticker = UIGraphicsImageRenderer(size: CGSize(width: 22, height: 22)).image { _ in
         let (low, high, round, fold) = (2.0, 20.0, 5.0, 7.0)
         let edge = UIBezierPath()
         edge.move(to: CGPoint(x: high, y: high - fold))
@@ -142,12 +144,13 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
         letters.frame = CGRect(x: side, y: y, width: 58, height: bottom)
         back.frame = CGRect(x: bounds.width - side - 58, y: y, width: 58, height: bottom)
         strip.frame = CGRect(x: letters.frame.maxX + 6, y: y, width: back.frame.minX - letters.frame.maxX - 12, height: bottom)
-        let sticker = stickers.isHidden ? 0 : 58.0
+        let sticker = 58.0
         stickers.frame = CGRect(x: bounds.width - side - sticker, y: 6, width: sticker, height: SearchField.height)
         field.frame = CGRect(
-            x: side, y: 6, width: bounds.width - 2 * side - (stickers.isHidden ? 0 : sticker + 6), height: SearchField.height)
+            x: side, y: 6, width: bounds.width - 2 * side - sticker - 6, height: SearchField.height)
         let top = field.frame.maxY + 6
         list.frame = CGRect(x: 0, y: top, width: bounds.width, height: y - 6 - top)
+        hint?.frame = list.frame.insetBy(dx: side + 24, dy: 0)
         // As many as fit, spread from edge to edge.
         let width = bounds.width - 2 * side
         let rows = max((list.frame.height / Self.pitch).rounded(.down), 1)
@@ -194,11 +197,36 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) { mark(page: currentPage) }
 
+    /// There is no keyboard to go to. It says what is missing, until the button or a page is tapped, or a few seconds later.
+    func explainStickers() {
+        guard hint == nil else { return hideHint() }
+        let label = UILabel()
+        label.text = String(localized: "Stickers need Apple’s Emoji keyboard. The Firefly app shows how, under Typing.")
+        label.font = Print.font(15)
+        label.numberOfLines = 0
+        label.textAlignment = .center
+        label.textColor = theme.sides.legend.ui
+        hint = label
+        addSubview(label)
+        list.isHidden = true
+        setNeedsLayout()
+        UIAccessibility.post(notification: .announcement, argument: label.text)
+        perform(#selector(hideHint), with: nil, afterDelay: 6)
+    }
+
+    @objc private func hideHint() {
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(hideHint), object: nil)
+        hint?.removeFromSuperview()
+        hint = nil
+        list.isHidden = false
+    }
+
     private var currentPage: Int {
         list.indexPathForItem(at: CGPoint(x: list.contentOffset.x + 60, y: 20))?.section ?? 0
     }
 
     private func show(page: Int) {
+        if hint != nil { hideHint() }
         guard let start = list.layoutAttributesForItem(at: IndexPath(item: 0, section: page)) else { return }
         let furthest = max(list.contentSize.width - list.bounds.width, 0)
         list.setContentOffset(CGPoint(x: min(start.frame.minX - flow.sectionInset.left, furthest), y: 0), animated: false)
@@ -252,6 +280,7 @@ final class EmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDele
         super.willMove(toWindow: window)
         guard window == nil else { return }
         deleteUp()
+        if hint != nil { hideHint() }
         NSObject.cancelPreviousPerformRequests(withTarget: self)
     }
 

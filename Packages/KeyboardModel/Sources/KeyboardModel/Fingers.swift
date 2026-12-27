@@ -58,6 +58,8 @@ public final class Fingers {
     /// Something else than a letter was picked from under a held key.
     public var act: (Held) -> Void = { _ in }
     public var deleteWord: () -> Void = {}
+    /// Where delete was tapped, while its first letter goes. What it takes when it is held is meant.
+    private(set) var deleteTap: (x: Double, y: Double)?
     public var feedback: (Feedback) -> Void = { _ in }
     public var timing = Timing()
     /// How far above the keys can be drawn, for the letters a held key offers.
@@ -161,7 +163,9 @@ public final class Fingers {
         case .delete:
             finger.held = key
             finger.due = time + timing.repeatDelay
+            deleteTap = (x, y)
             send(.down(key, tapCount: 1))
+            deleteTap = nil
         case .layer:
             finger.held = key
             send(.down(key, tapCount: 1))

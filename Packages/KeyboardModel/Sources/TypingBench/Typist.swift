@@ -233,6 +233,18 @@ struct Typist {
         _ = press { $0 == action }
     }
 
+    /// Something typed by mistake, seen at once and deleted: the key beside the one that comes next, or a space too early.
+    mutating func mend(before next: Character, isSpace: Bool) {
+        guard let frame = board.grid.rows.joined().first(where: { $0.key.action == .delete })?.frame, var thumbs, let person = thumbs.person else { return }
+        let row = ["qwertyuiop", "asdfghjkl", "zxcvbnm"].first { $0.contains(next) }.map(Array.init) ?? []
+        guard let at = row.firstIndex(of: next), let wrong = isSpace ? " " : letters[row[at == 0 ? 1 : at - 1]].map({ _ in row[at == 0 ? 1 : at - 1] }) else { return }
+        if isSpace { tap(x: space.midX, y: space.midY) } else { tap(x: letters[wrong]!.midX, y: letters[wrong]!.midY) }
+        // As far off as this person's taps on the space bar, which is as wide.
+        let off = person.spaces[Int(thumbs.random.next() % UInt64(person.spaces.count))]
+        self.thumbs = thumbs
+        tap(x: frame.midX + off.x * frame.width / 2, y: frame.midY + off.y * (frame.height + board.metrics.rowGap))
+    }
+
     /// One tap on delete.
     mutating func delete() { _ = press { $0 == .delete } }
 

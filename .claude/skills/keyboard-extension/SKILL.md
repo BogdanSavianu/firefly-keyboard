@@ -123,6 +123,9 @@ teach, and no test of ours would see it.
   `perform(#selector(getter:))` [ours, simulator, crash report].
 - Stickers and Genmoji cannot be put in by a keyboard: `UITextDocumentProxy` is a `UIKeyInput`, and `insertAdaptiveImageGlyph` belongs to `UITextInput`
   [SDK 27.3].
+- The app reads the user's list in order from `UserDefaults.standard`, "AppleKeyboards": "en_US@sw=QWERTY;hw=Automatic", "emoji@sw=Emoji", and another company's by
+  its identifier alone (`PhoneKeyboards`). iOS adds a new one at the end. The order changes under Settings › General › Keyboard › Keyboards › Edit, and no
+  public address opens that page: `openSettingsURLString` opens the app's own, with its switches under Keyboards [ours, simulator].
 
 ## Size
 

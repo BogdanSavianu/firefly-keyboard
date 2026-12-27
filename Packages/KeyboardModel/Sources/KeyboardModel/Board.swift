@@ -404,6 +404,7 @@ public final class Board {
             engine.handle(.down(Key(.shift), tapCount: 1), in: document)
         }
         let (layer, wasSearching) = (engine.layer, searchesEmoji)
+        engine.deleteTap = fingers.deleteTap
         let handled = engine.handle(event, in: document)
         if engine.layer != layer || wasSearching != searchesEmoji {
             layOut()

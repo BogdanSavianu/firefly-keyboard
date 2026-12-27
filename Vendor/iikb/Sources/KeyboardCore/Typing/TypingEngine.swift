@@ -107,6 +107,8 @@ public struct TypingEngine {
     var typing = WordTaps()
     var pending: PendingWord?
     var stray: StraySpace?
+    /// Ours: where the delete that comes next was tapped.
+    public var deleteTap: (x: Double, y: Double)?
     /// Ours: the last key was delete.
     private(set) var isDeleting = false
     var revert: Revert?
@@ -143,6 +145,10 @@ public struct TypingEngine {
         let logged = begins(.action(action, tap: tap))
         defer { if logged { ends() } }
         attach(document)
+        // Who deletes more than one means it.
+        let deleted = action == .delete && !isDeleting ? deleteTap : nil
+        deleteTap = nil
+        if action == .delete { typing.strayDelete = nil }
         isDeleting = action == .delete
         switch action {
         case .shift:
@@ -299,12 +305,16 @@ public struct TypingEngine {
                 takeBack(revert, in: document)
                 break
             }
+            let lost = deleted.flatMap { mayBeLetter($0.x, $0.y) }
             write("", replacing: 1, in: document)
             if offersRevert {
                 self.revert = revert
                 self.revert?.offered = true
             } else {
                 eraseTap()
+                if let lost, typing.letters.count == Words.current(in: text.before).count {
+                    typing.strayDelete = StrayDelete(tap: lost.tap, taken: lost.taken, takenTap: lost.takenTap, place: typing.letters.count)
+                }
             }
         default:
             break

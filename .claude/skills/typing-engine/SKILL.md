@@ -47,6 +47,8 @@ Most bad fixes come from changing one stage to repair another. Say which stage f
   keys that nobody has tapped needs a limit of its own.
 - Delete and shift take the letters beside them away: an "m" on delete's edge deleted the space before it, which breaks two words. Their edges have
   odds of their own (`KeyMap.edgeOdds`). Held there, delete still has to delete, and after a delete the next tap is most likely another one.
+  The next letter isn't known yet when the finger lands, so many still delete. The finished word knows better: `StrayDelete` puts the letter in and what
+  was deleted back, only after a single delete near a letter. The `mended` suites delete on purpose, and nothing of that may come back.
 - What the next letter is likely to be may shift the borders a little, never past that middle.
 - The map for the next tap is made in the background after each letter. A touch only looks it up.
 

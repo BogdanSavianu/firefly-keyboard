@@ -151,6 +151,8 @@ struct Suite {
     var isReal = false
     /// "dont" for "don't" and "nam" for "n-am", as many people type.
     var isBare = false
+    /// One letter in 25 is a wrong one first, or a space too early, seen at once and deleted.
+    var mends = false
 }
 
 let suites = [
@@ -177,6 +179,8 @@ let suites = [
     Suite(name: "real ro", sentences: { sentences("ro") }, learns: true, isReal: true),
     Suite(name: "real en", sentences: { sentences("en") }, learns: true, isReal: true),
     Suite(name: "real mixed", sentences: mixed, learns: true, isReal: true),
+    Suite(name: "mended ro", sentences: { sentences("ro") }, learns: true, isReal: true, mends: true),
+    Suite(name: "mended en", sentences: { sentences("en") }, learns: true, isReal: true, mends: true),
     Suite(name: "bare exact ro", sentences: { contracted(sentences("ro")) }, holds: true, isBare: true),
     Suite(name: "bare real en", sentences: { contracted(sentences("en")) }, learns: true, isReal: true, isBare: true),
     Suite(name: "bare real ro", sentences: { contracted(sentences("ro")) }, learns: true, isReal: true, isBare: true),
@@ -339,6 +343,7 @@ func type(_ sentences: ArraySlice<Sentence>, _ suite: Suite, seed: UInt64) -> Sc
             var at = 0
             // Each word as it stood on the screen when it was finished.
             var (shown, word) = ([String](), "")
+            var before: Character?
             for (place, character) in (text + " ").enumerated() {
                 if suite.isReal, !character.isLetter, character != "'", character != "-" {
                     if word.isEmpty { word = String(Words.current(in: typist.field.string)) }
@@ -347,6 +352,7 @@ func type(_ sentences: ArraySlice<Sentence>, _ suite: Suite, seed: UInt64) -> Sc
                 var why: (() -> (why: String, note: String))?
                 if explains, suite.isReal, character == " ", at < words.count, let corrector { why = reason(words[at], typist, corrector) }
                 defer {
+                    before = character
                     if character == " " {
                         let came = Words.current(in: String(typist.field.string.dropLast()))
                         if let why, came.lowercased() != words[at].lowercased() {
@@ -358,6 +364,9 @@ func type(_ sentences: ArraySlice<Sentence>, _ suite: Suite, seed: UInt64) -> Sc
                     }
                 }
                 if suite.missesSpaces, character == " ", place < text.count, misses.next() % 8 == 0 { continue }
+                if suite.mends, character.isLetter, character.isLowercase, misses.next() % 25 == 0 {
+                    typist.mend(before: Typist.plain(character).first!, isSpace: before?.isLetter == true && misses.next() % 3 == 0)
+                }
                 let start = clock.now
                 typist.type(character)
                 let took = (clock.now - start) / .seconds(1)
