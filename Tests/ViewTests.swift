@@ -592,6 +592,28 @@ import UIKit
         #expect(FieldTraits(Proxy(.emailAddress)).traits.takesShortcuts)
     }
 
+    /// The field of our own app where people try the keyboard: it corrects as elsewhere, and learns nothing.
+    @Test func whatIsWrittenForPracticeIsNotLearned() {
+        let (practice, usual) = (FieldTraits(Proxy(.default, content: .practice)).traits, FieldTraits(Proxy(.default)).traits)
+        #expect(practice.isPrivate && !usual.isPrivate)
+        var other = practice
+        other.isPrivate = false
+        #expect(other == usual)
+    }
+
+    /// For show, a key goes down and comes up with its light, and nothing is typed.
+    @Test func aKeyPressedForShowTypesNothing() async throws {
+        let field = Field()
+        let (window, view) = Self.show(field, width: 452)
+        view.play("no such key")
+        #expect(view.keysDown == 0)
+        view.play("f")
+        #expect(view.keysDown == 1 && view.lightIsPlaying)
+        try await Task.sleep(for: .seconds(0.4))
+        #expect(view.keysDown == 0 && field.text.isEmpty)
+        window.isHidden = true
+    }
+
     /// As measured on iOS 27.3 in Safari, private and not, in an app's web view, and in fields of UIKit and SwiftUI.
     @Test func webPagesArePrivateAndAppsAreNot() {
         func traits(_ correction: UITextAutocorrectionType, _ look: UIKeyboardAppearance) -> InputTraits {

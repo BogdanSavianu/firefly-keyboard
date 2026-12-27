@@ -616,6 +616,18 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
   chose for light mode stays, whichever look they pass.
 - **Forget everything** is one button, and the keyboard's own copy goes with it.
 
+### The first minutes
+
+- **A look comes first**, before anything has to be set up, and the keyboard types by itself until it is touched: what somebody likes is worth the way through Settings. Then the languages, those of
+  the phone already on, turning it on, trying it, and where the rest is. Any step can be left out. "Replay onboarding" in Settings begins it again and changes nothing by itself.
+- **Where one was is kept.** iOS may end the app when its keyboard gets Full Access.
+- **The app knows when our keyboard opened**: iOS doesn't tell it, so it asks with a Darwin notification, which has only a name, and the keyboard answers, only from the
+  field where one tries it: any app could ask. Without an answer "Next" goes on. Whether
+  the answer comes without Full Access isn't known yet, only the simulator was tried.
+- **Four things to do instead of a page to read**: a correction, taking it back, moving the cursor, a number. What the field says checks them off (`Practice`), and a test does them on the
+  board, finger by finger. That is how one was found to be wrong: a letter that is held gives its accent first, so a number is taught by pulling the letter down.
+- **Nothing is learned from that field.** It tells the keyboard with a content type of our own. In the simulator the exercise taught it no word, and the same words in the field beside it did.
+
 ## Dictation
 
 - **Parakeet Ultra on the phone**, chosen by measuring four recognizers in both languages (the table is in the `keyboard-extension` skill). 633 MB, so the app downloads it for who wants it, over Wi-Fi, and checks every part. With it nothing goes online while one speaks.

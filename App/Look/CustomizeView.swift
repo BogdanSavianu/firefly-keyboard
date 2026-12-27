@@ -7,7 +7,7 @@ struct CustomizeView: View {
     @Environment(SettingsModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var style: Style
-    @State private var part = Style.Part.colors
+    @State private var part: Style.Part
     @State private var target = ColorTarget.letters
     /// The key that gets an artisan.
     @State private var place: String?
@@ -20,9 +20,9 @@ struct CustomizeView: View {
 
     private enum Question { case discard, reset, delete, rename }
 
-    init(style: Style, isNew: Bool = false) {
+    init(style: Style, isNew: Bool = false, part: Style.Part = .colors) {
         (before, self.isNew) = (style, isNew)
-        _style = State(initialValue: style)
+        (_style, _part) = (State(initialValue: style), State(initialValue: part))
     }
 
     var body: some View {

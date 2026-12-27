@@ -32,6 +32,11 @@ public final class ProxyDocument: @MainActor TextDocument {
     }
 }
 
+extension UITextContentType {
+    /// The field of our own app where people try the keyboard. What they write there is an exercise, so nothing is learned from it.
+    public static let practice = UITextContentType(rawValue: "dev.savianu.keyboard.practice")
+}
+
 /// What a field asks for.
 public struct FieldTraits {
     public var traits: InputTraits
@@ -72,7 +77,7 @@ public struct FieldTraits {
             // A web page is private too: no browser tells a keyboard that its window is. WebKit always says yes or no to autocorrection
             // and never says light or dark. The fields of iOS always say one of the two.
             isPrivate: proxy.isSecureTextEntry == true || [.email, .url, .webSearch, .number, .decimal].contains(kind)
-                || proxy.autocorrectionType == .no || (content.map(Self.secret.contains) ?? false)
+                || proxy.autocorrectionType == .no || (content.map(Self.secret.contains) ?? false) || content == .practice
                 || (proxy.keyboardAppearance ?? .default) == .default && (proxy.autocorrectionType == .yes || afterPrivate),
             takesShortcuts: !isTypedOnly)
     }

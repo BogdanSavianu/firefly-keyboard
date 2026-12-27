@@ -126,6 +126,10 @@ teach, and no test of ours would see it.
 - The app reads the user's list in order from `UserDefaults.standard`, "AppleKeyboards": "en_US@sw=QWERTY;hw=Automatic", "emoji@sw=Emoji", and another company's by
   its identifier alone (`PhoneKeyboards`). iOS adds a new one at the end. The order changes under Settings › General › Keyboard › Keyboards › Edit, and no
   public address opens that page: `openSettingsURLString` opens the app's own, with its switches under Keyboards [ours, simulator].
+  Just after an install that row may be missing for a while. Later the same simulator stayed at the front of Settings, though Settings had the right address
+  in its log: say where the switch is in words too. [phone: check]
+- A `UITextContentType` of our own reaches the extension: that is how the app says that a field is for practice (`UITextContentType.practice`). A text's
+  caret in SwiftUI (`TextSelection`) may still point into a longer text from before: asking where that is ends the app [ours, simulator].
 
 ## Size
 

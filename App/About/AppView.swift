@@ -2,13 +2,16 @@ import SwiftUI
 
 /// What is about the app and not about its keyboard.
 struct AppView: View {
+    @Environment(Tour.self) private var tour
+
     var body: some View {
         NavigationStack {
             Panels {
                 IconsPanel()
                 Plate {
                     KeyLink(title: "Turn on the keyboard", symbol: "power") { SetupView() }
-                    KeyLink(title: "Licenses", symbol: "doc.text") { LicensesView() }
+                    KeyButton(title: "Replay onboarding", symbol: "arrow.counterclockwise", isLow: false) { tour.replay() }
+                    KeyLink(title: "Licenses", symbol: "doc.text", isLow: true) { LicensesView() }.wholeRow()
                     Display { LabeledContent("Version", value: version) }.wholeRow()
                 }
             }

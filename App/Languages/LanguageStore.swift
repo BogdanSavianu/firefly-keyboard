@@ -36,8 +36,10 @@ import KeyboardModel
 
     // MARK: Downloads
 
-    func download(_ language: KeyboardLanguage, _ model: SettingsModel) {
+    /// - Parameter uses: whether it is on as soon as it is here, if there is room for it.
+    func download(_ language: KeyboardLanguage, _ model: SettingsModel, uses: Bool = false) {
         guard let pack = language.pack, tasks[language.id] == nil else { return }
+        if uses, !wished.contains(language.id) { wished.append(language.id) }
         (problem, downloading[language.id]) = (nil, 0)
         tasks[language.id] = Task {
             do throws(Problem) {
@@ -48,11 +50,30 @@ import KeyboardModel
             }
             (tasks[language.id], downloading[language.id]) = (nil, nil)
             // It may have been chosen before it was here: after an update, or on a new phone.
-            if downloaded.contains(language.id) { refresh(model) }
+            if downloaded.contains(language.id), !useWished(language.id, model) { refresh(model) }
         }
     }
 
-    func cancel(_ language: KeyboardLanguage) { tasks[language.id]?.cancel() }
+    func cancel(_ language: KeyboardLanguage) {
+        wished.removeAll { $0 == language.id }
+        tasks[language.id]?.cancel()
+    }
+
+    /// Those that were chosen before they were here. Kept, since the app may end meanwhile.
+    private var wished: [String] {
+        get { UserDefaults.standard.stringArray(forKey: "wishedLanguages") ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: "wishedLanguages") }
+    }
+
+    /// False when nobody waits for it any more.
+    private func useWished(_ id: String, _ model: SettingsModel) -> Bool {
+        guard wished.contains(id) else { return false }
+        wished.removeAll { $0 == id }
+        let chosen = wanted ?? model.settings.languages
+        guard !chosen.contains(id), chosen.count < KeyboardLanguage.mostAtOnce else { return false }
+        use(chosen + [id], model)
+        return true
+    }
 
     private func arrived(_ share: Double, of id: String) { if downloading[id] != nil { downloading[id] = share } }
 
@@ -101,6 +122,7 @@ import KeyboardModel
     /// One that is in use is deleted only once the keyboard has other words. At least one language always stays.
     func remove(_ language: KeyboardLanguage, _ model: SettingsModel) {
         downloaded.remove(language.id)
+        wished.removeAll { $0 == language.id }
         let chosen = wanted ?? model.settings.languages, left = chosen.filter { $0 != language.id }
         if left != chosen { use(left.isEmpty ? [KeyboardLanguage.builtIn[1]] : left, model) } else { tidy(model) }
     }
@@ -140,6 +162,9 @@ import KeyboardModel
     /// are there and the downloads aren't.
     func refresh(_ model: SettingsModel) {
         guard !isPreparing else { return }
+        for language in wished.compactMap(KeyboardLanguage.named) where tasks[language.id] == nil {
+            if !isHere(language) { download(language, model, uses: true) } else if useWished(language.id, model) { return }
+        }
         guard !model.settings.hasBuiltInLanguages else { return tidy(model) }
         let missing = model.settings.languages.compactMap(KeyboardLanguage.named).filter { !isHere($0) }
         guard missing.isEmpty else { return missing.forEach { download($0, model) } }

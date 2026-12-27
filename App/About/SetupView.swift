@@ -12,7 +12,7 @@ struct SetupView: View {
                 }
             }
             Note("Nothing you type leaves your phone. What you dictate does only if you allow it.")
-            Note("Full Access is optional. It turns on haptics, and lets this app show what the keyboard learned.")
+            Note("Full Access is optional. It turns on haptics, dictation and the clipboard history.")
         }
         .onStage()
         .navigationTitle("Turn on the keyboard")

@@ -18,6 +18,8 @@ struct KeyboardPreview: UIViewRepresentable {
     var isCut = false
     /// The blocks move as if somebody spoke.
     var isListening = false
+    /// It types by itself for a while, until somebody touches it.
+    var plays = false
     /// Smaller than there is room for, to be no higher than this.
     var highest = Double.infinity
     /// A tap chooses one of these keys, and no key types.
@@ -33,6 +35,7 @@ struct KeyboardPreview: UIViewRepresentable {
         view.keyboard.picked = picked
         (view.keyboard.allowsBar, view.keyboard.samples, view.keyboard.showsGlobe) = (showsBar, words, showsGlobe)
         view.keyboard.showsExample = isListening
+        view.plays = plays
         view.keyboard.accessibilityLabel = label
         // As one picture it is described at once. Keys to choose from are found one by one.
         view.keyboard.isAccessibilityElement = picking == nil
@@ -50,6 +53,8 @@ struct KeyboardPreview: UIViewRepresentable {
     final class Scaled: UIView {
         let keyboard: KeyboardView
         var isCut = false { didSet { if isCut != oldValue { setNeedsLayout() } } }
+        var plays = false { didSet { if plays != oldValue { play() } } }
+        private var playing: Task<Void, Never>?
         private let fade = CAGradientLayer()
 
         init(_ keyboard: KeyboardView) {
@@ -66,6 +71,21 @@ struct KeyboardPreview: UIViewRepresentable {
         }
 
         required init?(coder: NSCoder) { nil }
+
+        private func play() {
+            playing?.cancel()
+            guard plays else { return playing = nil }
+            keyboard.measured = { [weak self] _ in self?.playing?.cancel() }
+            playing = Task { [weak self] in
+                for _ in 0..<3 {
+                    guard (try? await Task.sleep(for: .seconds(0.9))) != nil else { return }
+                    for letter in "firefly" {
+                        self?.keyboard.play(String(letter))
+                        guard (try? await Task.sleep(for: .seconds(0.19))) != nil else { return }
+                    }
+                }
+            }
+        }
 
         private var isDark: Bool { traitCollection.userInterfaceStyle == .dark }
 
