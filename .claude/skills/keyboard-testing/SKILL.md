@@ -27,8 +27,16 @@ Always say which one was checked. "Works" without that means nothing.
 - The measurements in the `typing-engine` skill are separate from the tests: slower, and they print numbers.
 - `swift test --filter Name` that matches nothing passes with 0 tests. Check that a number of tests ran.
 
+## On GitHub's Macs
+
+- Only measuring, by hand, for long runs: `gh workflow run measure.yml -f half=tune -f sentences=2000`. Tests stay on the laptop: tried there, they took five
+  times as long, and without the sentence model its tests are skipped and nothing says so. The logs are public: nothing private goes there.
+- `Tools/bench` has a fixed seed. Without it two equally good readings change places, and 2,000 sentences came out up to 0.2 % apart [ours].
+- Try a fresh copy of the repository after changing `project.yml`: what git ignores isn't there, and it has to build without.
+
 ## In the simulator
 
+- `simslim` turns off what a simulator doesn't need: 0.7 GB instead of 2.6.
 - One simulator at a time. Only what is installed: `xcrun simctl list runtimes`.
 - Turn off "Connect Hardware Keyboard", otherwise no keyboard is shown.
 - A new keyboard must be added in Settings › General › Keyboard, by hand once or by a UI test. Faster, in a

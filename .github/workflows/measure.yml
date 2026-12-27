@@ -1,0 +1,49 @@
+# Measures typing on GitHub's Macs, for long runs that would keep somebody's own busy. Started by hand. The tests run on the laptop: there they take a
+# fifth of the time, and the sentence model is there.
+# Everything here is public: its logs, and whatever it would save. The sentence model stays away.
+name: Measure
+on:
+  workflow_dispatch:
+    inputs:
+      half:
+        description: Sentences to measure on
+        type: choice
+        options: [tune, report]
+      sentences:
+        description: How many
+        default: "2000"
+permissions:
+  contents: read
+concurrency:
+  group: measure-${{ inputs.half }}
+  cancel-in-progress: true
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app
+jobs:
+  measure:
+    name: ${{ matrix.suite }}
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [real ro, real en, real mixed]
+    runs-on: xcode-27
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      # The sentences and taps of Tools/words, locked: they stay out of the open repository.
+      - name: Get the sentences
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BENCH_KEY: ${{ secrets.BENCH_KEY }}
+        run: |
+          mkdir -p build/words
+          gh release download bench-1 --pattern sentences.locked --dir build
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -pass env:BENCH_KEY -in build/sentences.locked | tar -xz -C build/words
+      - name: Measure
+        env:
+          HALF: ${{ inputs.half }}
+          SENTENCES: ${{ inputs.sentences }}
+        run: |
+          Tools/bench "$HALF" "$SENTENCES" "${{ matrix.suite }}" > build/measured.txt
+          head -1 build/measured.txt | tee -a "$GITHUB_STEP_SUMMARY"
