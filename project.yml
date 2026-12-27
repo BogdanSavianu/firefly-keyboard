@@ -63,7 +63,9 @@ targets:
     sources:
       - Keyboard
       # Built by Tools/model, not in git: without it the keyboard corrects as before.
-      - path: build/model/sentence.model
+      # Named by its folder: a file that is named itself has to be there.
+      - path: build/model
+        includes: [sentence.model]
         buildPhase: resources
         optional: true
     settings:

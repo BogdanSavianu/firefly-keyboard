@@ -6,4 +6,5 @@ cd "$(dirname "$0")/.."
 mkdir -p build
 (cd Packages/KeyboardModel && swift build -c release -Xswiftc -enable-testing --product TypingBench) >build/bench.txt 2>&1 ||
   { sed 's/\x1b\[[0-9;]*m//g' build/bench.txt | grep -E "error" | sort -u | head -30; exit 1; }
-WORDS=$PWD/build/words exec Packages/KeyboardModel/.build/release/TypingBench "$@"
+# Without a fixed seed, two equally good readings change places from run to run, and the score with them.
+SWIFT_DETERMINISTIC_HASHING=1 WORDS=$PWD/build/words exec Packages/KeyboardModel/.build/release/TypingBench "$@"
