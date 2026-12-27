@@ -730,7 +730,10 @@ public struct TypingEngine {
         if isSure { text.forgetEdits() }
         let report = reconcile(document)
         if report == .changed {
-            if replacement?.isRefused(document.textBeforeInput) != true { replacement = nil }
+            let shown = document.textBeforeInput
+            if replacement?.isRefused(shown) != true { replacement = nil }
+            // Measured: an app refuses within 35 ms. Nobody taps its Send as fast.
+            if let done = replacement, let clock, (shown ?? "").isEmpty, clock() - done.time < 0.15 { replacement?.leftNothing = true }
             leaveVisited(known)
             deleteHeld = false
             deleteSlide = nil
@@ -843,6 +846,9 @@ public struct TypingEngine {
         /// A shortcut's text, or a dictation's, can be longer than all a field takes. Then nothing is left in it.
         var isWhole = false
 
+        /// The field was empty at once: it refused the text. One that is emptied later was sent.
+        var leftNothing = false
+
         /// The app shows the text without it, though we deleted what was there.
         func isRefused(_ shown: String?) -> Bool {
             let shown = shown ?? ""
@@ -864,7 +870,7 @@ public struct TypingEngine {
         replacement = nil
         let shown = document.textBeforeInput ?? ""
         guard done.isRefused(shown), text.selected.isEmpty, !done.since.contains("\n") else { return }
-        if shown.isEmpty, !text.isShown || !(document.textAfterInput ?? "").isEmpty { return }
+        if shown.isEmpty, !done.leftNothing || !text.isShown || !(document.textAfterInput ?? "").isEmpty { return }
         if !shown.isEmpty, (done.head + done.since).hasSuffix(shown), !done.since.isEmpty { document.deleteBackward(done.since.count) }
         // One after the other: a full field takes the word and refuses the space, as it did before.
         for part in [done.original, done.since] where !part.isEmpty { document.insert(part) }

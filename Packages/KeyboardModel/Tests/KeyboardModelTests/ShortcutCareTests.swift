@@ -125,7 +125,10 @@ extension ShortcutTests {
         var time = 0.0
         for key in keys {
             type(String(key), on: board, at: &time)
-            clock.time += 0.15
+            clock.time += 0.03
+            // As iOS does, when the app made something else of it.
+            if board.engine.text.before != field.string { board.sync(board.engine.traits) }
+            clock.time += 0.12
         }
         clock.time += 0.3
         board.checkApp()
@@ -135,12 +138,13 @@ extension ShortcutTests {
     }
 
     /// An app that empties the field did not refuse anything: a message was sent.
-    @Test(arguments: ["@@ da", "salut @@", "vb\n"])
+    @Test(arguments: ["@@ da", "salut @@", "vb\n", "vb "])
     func nothingComesBackIntoAFieldThatWasSent(keys: String) {
         let (field, clock) = (Message(), Hand())
         let board = board(field, clock: clock)
         var time = 0.0
         type(keys, on: board, at: &time)
+        clock.time += 0.2
         field.text = []
         board.sync(board.engine.traits)
         clock.time += 0.4

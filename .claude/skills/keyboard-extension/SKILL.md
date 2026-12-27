@@ -81,7 +81,8 @@ phone, change its mark and add the date.
   nothing learned, logged or counted there (`FieldTraits`).
 - **An app can refuse letters or take them away** (a full field, a sent message). A correction made then deletes what was there before. The proxy
   shows our own edits at once, whether or not the app takes them, and `textDidChange` is not called for them. If the app made something else of
-  them, the truth comes with a `textDidChange` 20 to 35 ms later [ours, measured, simulator 27.3].
+  them, the truth comes with a `textDidChange` 20 to 35 ms later [ours, measured, simulator 27.3]. A field that is empty by then refused
+  the text; one that empties later was sent, and nothing may be put back into it.
   So nothing is replaced while the proxy shows another text than we think (`TypingEngine.makeSure`), and 0.3 s after a correction we look whether
   the app took it (`checkReplacement`). Delete after a return never brings a correction back: in a chat it would send [ours, tests].
 - Delete removes a whole visible character (emoji, letters with marks), not one code point.

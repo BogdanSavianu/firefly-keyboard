@@ -22,8 +22,11 @@ struct TrustTests {
         for letter in text {
             var time = clock.time
             board.tap(letter == " " ? "space" : letter == "\n" ? "return" : String(letter), at: &time)
-            clock.time += step
-            hear(board)
+            // iOS calls after 20 to 35 ms.
+            for wait in [min(step, 0.03), max(step - 0.03, 0)] {
+                clock.time += wait
+                hear(board)
+            }
         }
     }
 
@@ -166,12 +169,36 @@ struct TrustTests {
             hear(board)
             guard let heard = board.undoable else { continue }
             board.undoCorrection(to: heard)
-            clock.time += 0.3
-            hear(board)
+            for wait in [0.03, 0.3] {
+                clock.time += wait
+                hear(board)
+            }
             #expect(field.string == clean)
         }
         type("x", on: board, clock)
         #expect(field.string == clean + "x")
+    }
+
+    /// The arrow was tapped, and then the app's Send, before we looked whether the text fits.
+    @Test func whatWasHeardAndSentStaysSent() throws {
+        let clock = Hand()
+        let field = Strict(limit: 1000, clock)
+        let board = board(field, clock: clock)
+        board.write(said: "Vin la opt.", heard: "Um, vin la șapte, nu, la opt.")
+        clock.time += 1
+        hear(board)
+        board.undoCorrection(to: try #require(board.undoable))
+        for wait in [0.03, 0.17] {
+            clock.time += wait
+            hear(board)
+        }
+        #expect(field.string.lowercased() == "um, vin la șapte, nu, la opt. ")
+        field.empty()
+        for wait in [0.03, 0.3] {
+            clock.time += wait
+            hear(board)
+        }
+        #expect(field.string.isEmpty)
     }
 
     /// The last words still stand there, and the app changed the first ones: nothing of a page of dictation is replaced then.
