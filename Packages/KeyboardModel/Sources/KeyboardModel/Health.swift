@@ -86,7 +86,7 @@ public struct Health: Codable, Hashable, Sendable {
 
     /// What can be open besides the keys.
     public enum Part: String, Codable, CaseIterable, Sendable {
-        case light, emoji, clipboard, calculator, volume
+        case light, emoji, clipboard, calculator, volume, dictation
     }
 
     /// iOS warned that memory is short. It writes nothing down when it ends a keyboard for that, so this is ours to do.
@@ -190,6 +190,37 @@ public struct Health: Codable, Hashable, Sendable {
 
         /// The time for one word.
         public var usual: Double { words > 0 ? seconds / Double(words) : 0 }
+    }
+
+    /// What dictation took. Numbers only, never a word or a sound.
+    public struct Speech: Codable, Hashable, Sendable {
+        public var times = 0, problems = 0
+        /// The slowest in seconds: until the microphone was there, and until the model was.
+        public var microphone = 0.0, model = 0.0
+        /// How much was said, and how long it took to write that down.
+        public var said = 0.0, writing = 0.0
+        /// While that went on, in megabytes.
+        public var mostMemory = 0.0, leastLeft = 1000.0
+        /// How loud it became, 0 to 1, and how often the microphone went silent and was opened again. These came later.
+        public var loudest: Double?
+        public var reopened: Int?
+
+        public init() {}
+
+        fileprivate mutating func add(_ next: Speech) {
+            (times, problems, said, writing) = (times + next.times, problems + next.problems, said + next.said, writing + next.writing)
+            (microphone, model) = (max(microphone, next.microphone), max(model, next.model))
+            (mostMemory, leastLeft) = (max(mostMemory, next.mostMemory), min(leastLeft, next.leastLeft))
+            (loudest, reopened) = (max(loudest ?? 0, next.loudest ?? 0), (reopened ?? 0) + (next.reopened ?? 0))
+        }
+    }
+
+    public private(set) var speech: Speech?
+
+    public mutating func spoke(_ now: Speech) {
+        var sum = speech ?? Speech()
+        sum.add(now)
+        speech = sum
     }
 
     // These came later. They are optional, so that what was saved before can still be read.

@@ -38,11 +38,16 @@ Every piece that comes in gets a line here: what, from where, which commit or da
 | The sentence model, `sentence.model`, built by `Tools/model` | [mmBERT-small](https://huggingface.co/jhu-clsp/mmBERT-small) | December 2026 | MIT, © Johns Hopkins University CLSP | its vocabulary cut to 48,025 pieces, trained further to choose among a word's readings, weights rounded to 8 bits |
 | What the sentence model was trained on | FineWeb-2 `ron_Latn` and FineWeb's `10BT` sample, one file each, typed by the engine with people's taps (below) | December 2026 | ODC-By 1.0, as above | only the model's weights come out of it, no text |
 | How people's taps are read, in `Tools/words/taps.py` | iikb's `scripts/realtyping.py` | `36c225d` | MIT | rewritten, both sets in one file |
+| The model that writes down speech, downloaded by the app for who wants it | [Parakeet Ultra](https://huggingface.co/FluidInference/parakeet-ultra-coreml) by Moondream, from NVIDIA's parakeet-tdt-0.6b-v3, converted by FluidInference | `95eaa59` | CC BY 4.0 | none |
+| How its parts work together, in `SpeechReader.swift` | Mobile Dive's `SpeechModel` | | Apache 2.0 | rewritten |
+| What tells a voice from noise, `Keyboard/Speech/voice.mlmodelc` | [Silero VAD](https://github.com/snakers4/silero-vad) 6.2.1, [converted by FluidInference](https://huggingface.co/FluidInference/silero-vad-coreml) | December 2026 | MIT, © Silero Team | none |
+| A sentence spoken in each language, `Keyboard/Speech/*.pcm` | [FLEURS](https://huggingface.co/datasets/google/fleurs), the dev part | December 2026 | CC BY 4.0, © Google | silence cut off, made equally loud |
+| A keyboard's microphone through a web page, in `Microphone.swift` | Hex, as above | `cf8a0e9` | MIT, © Christopher Langton | the idea; written anew |
 
 All of these notices are in the app, under Licenses ([Licenses.txt](App/Licenses.txt)): a new line here needs one there. The words' are also in [WORDS-LICENSE](Packages/KeyboardModel/Sources/KeyboardWords/Resources/WORDS-LICENSE).
 
 Only for measuring, downloaded by `Tools/words` and never in this repository or the app: sentences from
-[Common Voice](https://github.com/common-voice/common-voice) (CC0) and [Tatoeba](https://tatoeba.org) (CC BY 2.0), casual ones from
+[Common Voice](https://github.com/common-voice/common-voice) (CC0), recordings from it too, and [Tatoeba](https://tatoeba.org) (CC BY 2.0), casual ones from
 FineWeb-2's test file and the second file of FineWeb's sample (ODC-By 1.0, as above), and people's taps from
 [Google's tap typing set](https://github.com/google-research-datasets/tap-typing-with-touch-sensing-images) (CC BY 4.0) and
 [Vertanen and Kristensson's noisy typing](https://zenodo.org/records/24225302) (CC BY 4.0), and sentences people typed on phones from

@@ -97,3 +97,6 @@ For everybody:
   keyboard each half has one more (`TouchModel.Layout.halves`, `KeyGrid.isRight`).
 - `KeyGrid.name(of:at:)`: `TouchModel.recent` remembers which G, V or space bar of a split keyboard was tapped.
 - `NetworkTests.swift`: two casts, since `expected(after:)` now gives either kind of prediction.
+- `TypingEngine.write(said:in:)`: what was dictated is fitted to its sentence, and then written as pasted text is, so that nothing is learned from it. A space follows at the
+  end of a line. Its period goes also when the sentence goes on after a space.
+- `Correction/SpokenWords.swift` (new): how likely a word is that was heard, from the same word pairs.

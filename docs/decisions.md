@@ -287,8 +287,8 @@ With the last step of the training, on the reporting half, simulated typing with
   the slowest in 1.8 ms (Mac). The letter shows first, in 0.5 ms (the first one 4.6), and what it found is drawn after it, in up to 31 ms while the
   font is new, then under 2 (simulator). Before, a letter waited for the drawing: 51 ms for the first.
 - **Stickers are Apple's to put in.** Only a text field takes one (`UITextInput.insertAdaptiveImageGlyph`), a keyboard's proxy does not, and StickerKit
-  gives nothing to read the user's from. So a button beside the search opens the list of keyboards, where Apple's emoji is one tap away: no keyboard
-  can be chosen by name, and the next one may be another. It is there only while Apple's emoji is among the user's. In the simulator its ABC came
+  gives nothing to read the user's from. So a button beside the search goes to Apple's emoji where that comes right after ours in the user's list, and else
+  opens the list: no keyboard can be chosen by name. It is there only while Apple's emoji is among the user's. In the simulator its ABC came
   back to ours, or went to Apple's English when that was on too.
 
 ### The look, meanwhile
@@ -590,3 +590,59 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
 - **Swiping through the looks changes nothing else.** Each is worn by day and by night, and what somebody
   chose for light mode stays, whichever look they pass.
 - **Forget everything** is one button, and the keyboard's own copy goes with it.
+
+## Dictation
+
+- **Parakeet Ultra on the phone**, chosen by measuring four recognizers in both languages (the table is in the `keyboard-extension` skill). 633 MB, so the app downloads it for who wants it, over Wi-Fi, and checks every part. Nothing goes online while one speaks.
+- **It listens for the languages of the keyboard.** By itself the model guesses among 25 languages, and in two words it has little to go by: "mă auzi" came out in
+  Cyrillic. Three things help: only letters of the chosen languages, our own word pairs beside the sound (a search over eight readings), and one spoken sentence of each language
+  that the model hears before what was said. It reads the sound without such a sentence too, since after the wrong language it stays silent, and the likeliest wins.
+  Words wrong in percent. The sentences of Common Voice are by other people than in the tuning half. The short phrases are **a computer's voice**, half of them in loud made noise,
+  and the first tries with the weights saw them too. In the mixed ones the voice changes with the language, also a computer's:
+
+  | | Before | Now |
+  |---|---|---|
+  | Romanian, 297 short sentences read by people | 7.7 | 3.6 |
+  | English, 336 of them | 10.3 | 10.0 |
+  | Romanian, 146 long sentences (FLEURS) | 10.2 | 8.4 |
+  | English, 149 of them | 6.3 | 5.6 |
+  | Both in one sentence, 24 | 28.5 | 32.0 |
+  | Romanian phrases of one to four words, 30, clear | 19.4 | 6.9 |
+  | The same in noise | 65.3 | 43.1 |
+  | English phrases, 20, clear | 0 | 0 |
+  | The same in noise | 4.1 | 10.2 |
+
+  It takes longer: half of the short sentences 0.34 s on the Mac instead of 0.04 s. On the phone Keyboard health shows it. Only Romanian and English were measured. One kind of
+  mistake is new: a rare word or name may become a usual one ("neînceperea" became "începerea", "Dylan" became "the long"). Learned words and the names of contacts count as known, and so
+  does a little what the model writes with a capital inside a sentence.
+- **Quiet sound is turned up before it is read.** On the phone "mă auzi" became "Mouse", though the numbers above were good: they were measured with loud
+  recordings. A web page gets the phone's microphone as it is, and beside the loud sentence that we put before it the model
+  hears a quiet voice badly. Now what was said is as loud as that sentence. 201 new everyday phrases, by ten other computer voices (Supertonic), 24 to 55 dB below
+  full, in a little room noise; the half that no tuning saw, words wrong in percent:
+
+  | | Before | Now |
+  |---|---|---|
+  | Romanian, 120 | 17.2 | 9.9 |
+  | English, 49 | 3.2 | 3.2 |
+  | Both in one phrase, 32 | 31.7 | 21.8 |
+
+  How quiet the phone's own microphone is, only the phone can show (Keyboard health has the loudest moment).
+- **Nobody spoke, nothing is written.** From room noise alone the model made words in 41 of 48 tries, "I" most often, or "Thank you.". Turned up, the silence after a long dictation
+  became one too: in 9 of 40 that ended by themselves, and in 25 of 40 where one tapped late and only silence was left for the last part of 15 s. Now the network that hears
+  voices looks at each part first, and none of these 80 has a word too many. Of 100 other made rooms one still gives a word, of 100 with hard knocks 23. A higher limit
+  would stop only a few of those. Of 400 spoken phrases it stopped two, in which the computer's voice had only clicked, and of 51 made whispers none.
+- **Reading begins in the first short silence**, 0.4 s after a word, and starts anew when one speaks on. When it ends by itself the words are there at once. After a tap it is
+  read as before: there may be one more word in the last of the sound.
+- **It ends by itself** two seconds after the last word, or after six when nobody speaks. Apple's waits 30 s, Google's about three. A small network (Silero) tells a voice from noise: how loud it is
+  did not, in noise it missed most voices. Soft voices are turned up for it: without that it missed 26 of 160 at a thirtieth of their loudness, now none. A tap just after it ended presses nothing. Of 930 read sentences three have a longer pause inside. People who think while they speak pause longer than people who read: to be seen on the phone.
+- **It is off until somebody puts a microphone on the keyboard**: beside the words, where the volume knob can be instead, or on an action key.
+- **Seven small microphones to choose from**, drawn in Blender like the artisan keys: two with fur, one with foam, and bare ones for the stage (steel or gold), the studio and
+  the radio. They belong to the look, and none of them moves: fur that did was frightening.
+- **While one speaks the keys go out of focus** and small blocks move with the voice in the middle of the bar, low tones at the left. No glow: the keyboard has
+  lights already. A tap anywhere says that all was said, the cross stops it, also while it is written. No key types meanwhile. Without suggestions no bar
+  opens: the blocks are in the microphone's key, and the first other action key is the cross.
+- **The blocks have the light's colors**, or colors of their own. Where the light is off they are as the letters. Each color is made darker or lighter until it can be seen on
+  the case.
+- **What was said is fitted to its sentence**: a space where one is missing, a small letter inside a sentence, no period where the sentence goes on. At the end of a line a
+  space follows, as after a picked word: typing on gave "găsi.zd". It is written as pasted text is, so nothing is learned from it. In a private field there is no microphone.
+  Whoever leaves the field before it is written gets nothing: better than words in another place.

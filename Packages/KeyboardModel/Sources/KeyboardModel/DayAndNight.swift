@@ -32,7 +32,8 @@ extension Style {
         take(\.lettering)
         take(\.alwaysCapitals)
         take(\.spacing)
-        take(\.hasKnob)
+        take(\.beside)
+        take(\.microphone)
         take(\.paint)
         take(\.light)
         keys.merge(day.keys) { mine, _ in mine }

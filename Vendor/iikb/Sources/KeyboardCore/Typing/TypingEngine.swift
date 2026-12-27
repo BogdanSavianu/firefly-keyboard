@@ -1010,6 +1010,18 @@ extension TypingEngine {
         }
     }
 
+    /// Ours: writes what was dictated as pasted text is, fitted to where the caret is. At the end of a line a space follows, as after a word that was
+    /// picked: the next letter begins a new word, and a comma takes its place.
+    public mutating func write(said heard: String, in document: some TextDocument) {
+        attach(document)
+        makeSure(of: document)
+        let fitted = Self.fitted(heard, between: text.before, and: text.after, lexicon: corrector?.lexicon, capitals: traits.autocapitalization)
+        let isLast = text.after?.first?.isNewline ?? true
+        let spaces = isLast && fitted.last?.isWhitespace == false
+        paste(fitted + (spaces ? " " : ""), in: document)
+        if spaces { lastSpace = .picked }
+    }
+
     /// What dictation heard, fitted between the text around the caret. The speech model writes every dictation as
     /// sentences of their own, so one that goes into the middle of a sentence starts lowercase (unless the lexicon
     /// spells its first word capitalized, as a name or "I"), and loses its final period when the sentence goes on after
@@ -1039,10 +1051,13 @@ extension TypingEngine {
             for word in Words.ranges(in: heard) where spellsI(heard[word]) { heard[word.lowerBound] = "i" }
         }
         var fitted = String(heard)
+        // The sentence may go on after a space.
+        if let next = after?.first(where: { $0 != " " }), next.isLowercase || wordEnders.contains(String(next)), fitted.hasSuffix("."),
+            !fitted.hasSuffix("..")
+        {
+            fitted.removeLast()
+        }
         if let next = after?.first, !next.isWhitespace {
-            if next.isLowercase || wordEnders.contains(String(next)), fitted.hasSuffix("."), !fitted.hasSuffix("..") {
-                fitted.removeLast()
-            }
             if !wordEnders.contains(String(next)), !closers.contains(next) { fitted += " " }
         }
         let joins = !Words.startsWord(after: before.last)

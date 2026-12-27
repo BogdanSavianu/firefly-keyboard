@@ -91,6 +91,7 @@ public struct Settings: Codable, Hashable, Sendable {
     public var usesSystemShortcuts = true
     /// Keeps what was copied.
     public var clipboard = ClipboardChoice()
+    public var dictation = DictationChoice()
 
     /// What it was saved by: 1 since Night and Day are one look.
     private var version = 1
@@ -149,6 +150,7 @@ public struct Settings: Codable, Hashable, Sendable {
         shortcuts = read(.shortcuts, [] as [Maybe<Shortcut>]).compactMap(\.value)
         usesSystemShortcuts = read(.usesSystemShortcuts, standard.usesSystemShortcuts)
         clipboard = read(.clipboard, standard.clipboard)
+        dictation = read(.dictation, standard.dictation)
     }
 
     /// Before there were looks, there was one keyboard, dark or light, with these choices. They stay on what were then Night and Day.

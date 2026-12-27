@@ -67,6 +67,18 @@ struct HealthView: View {
                         LabeledContent("Late", value: "\(light.late) of \(light.pictures)")
                     }
                 }
+                if let speech = health.speech {
+                    Readings("Dictation") {
+                        LabeledContent("Times", value: speech.times, format: .number)
+                        if speech.problems > 0 { LabeledContent("Problems", value: speech.problems, format: .number) }
+                        LabeledContent("Slowest microphone", value: seconds(speech.microphone))
+                        LabeledContent("Slowest model", value: seconds(speech.model))
+                        if let loudest = speech.loudest { LabeledContent("Loudest sound", value: loudest, format: .percent.precision(.fractionLength(1))) }
+                        if let reopened = speech.reopened, reopened > 0 { LabeledContent("Microphone went silent", value: reopened, format: .number) }
+                        if speech.said > 0 { LabeledContent("Written", value: "\(seconds(speech.said)) in \(seconds(speech.writing))") }
+                        LabeledContent("Most memory", value: "\(Int(speech.mostMemory)) MB, \(Int(speech.leastLeft)) left")
+                    }
+                }
                 Readings("Words read again in their sentence") {
                     LabeledContent("Read", value: health.rereading?.words ?? 0, format: .number)
                     if let words = health.rereading {

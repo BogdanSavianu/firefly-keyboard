@@ -13,7 +13,7 @@ extension ViewTests {
             var style = Style.night
             style.mode = look == "day" ? .light : .dark
             style[holesInDark: look == "night"] = true
-            (style.hasKnob, style.light.press) = (true, .ring)
+            (style.beside, style.light.press) = (.knob, .ring)
             return style
         }
 
@@ -587,6 +587,25 @@ extension ViewTests {
             print("MEASURED a board: metal \(metal) ms, holes \(pits), one cover \(cover), knob \(knob)")
         }
 
+        /// It points where the volume was last, from the first picture on, and at the real one a moment later, without typing anything.
+        @Test func theKnobBeginsAtTheVolume() async throws {
+            let start = CACurrentMediaTime()
+            let real = await SystemVolume.now()
+            print("MEASURED the volume is read in \(((CACurrentMediaTime() - start) * 1000).formatted(.number.precision(.fractionLength(1)))) ms: \(real)")
+            SystemVolume.last = 0.8
+            let (window, view) = Self.show()
+            view.board.settings.style.beside = .nothing
+            view.layoutIfNeeded()
+            view.movesVolume = true
+            view.board.settings.style.beside = .knob
+            view.layoutIfNeeded()
+            let knob = try #require(view.shownKnob)
+            #expect(knob.level == 0.8)
+            for _ in 0..<50 where abs(knob.level - real) > 0.01 { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(abs(knob.level - real) < 0.01 && abs(SystemVolume.last - real) < 0.01)
+            window.isHidden = true
+        }
+
         /// Apple's view for the volume is found. The simulator has no slider in it, so there the knob only turns: whether a phone gets louder
         /// only a phone can tell.
         @Test func theKnobTurnsWithoutAVolume() async throws {
@@ -602,7 +621,7 @@ extension ViewTests {
             Self.turn(knob, by: 0.2)
             #expect(knob.level > 0.6)
             // It goes with the knob.
-            view.board.settings.style.hasKnob = false
+            view.board.settings.style.beside = .nothing
             view.setNeedsLayout()
             view.layoutIfNeeded()
             #expect(view.shownKnob == nil && view.subviews.count == before - 1)

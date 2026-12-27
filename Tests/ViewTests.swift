@@ -501,6 +501,47 @@ import UIKit
         }
     }
 
+    /// Stands in for iOS's list of keyboards, and keeps what it hears of the finger.
+    private final class Keyboards: NSObject {
+        var heard: [(phase: UITouch.Phase, at: CGPoint)] = []
+        @objc func list(from view: UIView, with event: UIEvent) {
+            if let touch = event.touches(for: view)?.first { heard.append((touch.phase, touch.location(in: view))) }
+        }
+    }
+
+    private final class Tap: UIEvent {
+        final class Finger: UITouch {
+            var now = UITouch.Phase.began
+            override var phase: UITouch.Phase { now }
+            override func location(in view: UIView?) -> CGPoint { CGPoint(x: 20, y: 20) }
+        }
+        let finger = Finger()
+        override func touches(for view: UIView) -> Set<UITouch>? { [finger] }
+    }
+
+    /// With Apple's emoji next, a tap goes there. Else it opens the list, which is told that the finger is not at its edge: it scrolled by itself.
+    @Test func aTapForStickersGoesTheShortestWay() async throws {
+        for isNext in [true, false] {
+            let (window, view) = Self.show(Field(), width: 452)
+            defer { window.isHidden = true }
+            let keyboards = Keyboards()
+            view.setGlobe(keyboards, #selector(Keyboards.list(from:with:)))
+            (view.offersStickers, view.stickersAreNext) = (true, isNext)
+            view.board.showsEmoji = true
+            view.layoutIfNeeded()
+            let button = try #require(view.subviews.compactMap { $0 as? EmojiPanel }.first).stickers
+            let tap = Tap()
+            for phase in [UITouch.Phase.began, .ended] {
+                tap.finger.now = phase
+                view.perform(NSSelectorFromString("globeTouched:with:"), with: button, with: tap)
+            }
+            #expect(keyboards.heard.map(\.phase) == (isNext ? [.began, .ended] : [.began]))
+            try await Task.sleep(for: .milliseconds(800))
+            #expect(keyboards.heard.count == 2)
+            if !isNext, let last = keyboards.heard.last { #expect(last.phase == .moved && last.at.x < -100 && last.at.y < -50) }
+        }
+    }
+
     @Test func onlyAnEmojiWithSkinTonesOpensThemWhenHeld() {
         let panel = EmojiPanel(history: EmojiHistory(), scale: 3)
         #expect(panel.hasTones("👍") && panel.hasTones("👍🏽"))

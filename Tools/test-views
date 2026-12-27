@@ -15,9 +15,11 @@ xcodebuild build-for-testing -project Keyboard.xcodeproj -scheme Keyboard -desti
 made=($data/Build/Products/*.xctestrun(om))
 run() {
   local part=$1 device=$2 log=build/test-views-$1.txt; shift 2
+  # Nobody is there to allow it.
+  xcrun simctl privacy $device grant microphone dev.savianu.keyboard
   xcodebuild test-without-building -xctestrun $made[1] -destination "id=$device" -derivedDataPath $data/$part "$@" >$log 2>&1
   local code=$?
-  grep -aE "error:|MEASURED|recorded an issue|Test run with|^Restarting after|^\s+-\[" $log | sed "s/^/$part: /" | cut -c1-300 | sort -u | head -60
+  grep -aE "error:|MEASURED|recorded an issue|Test run with|^Restarting after|^\s+-\[" $log | grep -avE "\[(WebRTC|ProcessSuspension|xpc)\]" | sed "s/^/$part: /" | cut -c1-300 | sort -u | head -60
   grep -aqE "Test run with [1-9]" $log || { echo "$part: no tests ran"; return 1; }
   return $code
 }

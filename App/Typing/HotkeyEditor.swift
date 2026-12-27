@@ -17,7 +17,7 @@ struct HotkeyEditor: View {
                         .disabled(phrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 Panel(title: "Or do this") {
-                    ForEach(KeyTool.allCases, id: \.self) { tool in
+                    ForEach(KeyTool.held, id: \.self) { tool in
                         let isChosen = model.settings.hotkeys[key] == .tool(tool)
                         Button { use(.tool(tool)) } label: { KeyFace(title: Text(tool.title), symbol: tool.symbol, corner: .light(isOn: isChosen, share: 0.4)) }
                             .buttonStyle(KeyStyle(isOn: isChosen, share: 0.4))

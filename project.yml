@@ -41,6 +41,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         AppGroup: $(APP_GROUP)
+        NSMicrophoneUsageDescription: Firefly writes what you say. The sound never leaves this iPhone and is not kept.
         # The light moves at the screen's full rate.
         CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen: {}
@@ -61,7 +62,10 @@ targets:
     type: app-extension
     platform: iOS
     sources:
-      - Keyboard
+      - path: Keyboard
+        excludes: [Speech]
+      # For dictation: a voice in each language, and what tells a voice from noise.
+      - { path: Keyboard/Speech, type: folder, buildPhase: resources }
       # Built by Tools/model, not in git: without it the keyboard corrects as before.
       # Named by its folder: a file that is named itself has to be there.
       - path: build/model
@@ -80,6 +84,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         AppGroup: $(APP_GROUP)
+        NSMicrophoneUsageDescription: Firefly writes what you say. The sound never leaves this iPhone and is not kept.
         # The light moves at the screen's full rate.
         CADisableMinimumFrameDurationOnPhone: true
         NSExtension:
@@ -102,7 +107,8 @@ targets:
   KeyboardTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests]
+    # The page with the microphone is the extension's, and is tested in the app.
+    sources: [Tests, Keyboard/Microphone.swift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.savianu.keyboard.tests

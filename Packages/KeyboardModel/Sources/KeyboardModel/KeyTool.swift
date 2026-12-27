@@ -2,7 +2,7 @@ import KeyboardCore
 
 /// What a key of the row above the letters does, or a letter that is held.
 public enum KeyTool: String, Codable, CaseIterable, Sendable {
-    case calculator, clipboard, emoji, undo, redo, left, right, paste, split, close
+    case calculator, clipboard, emoji, undo, redo, left, right, paste, dictation, split, close
 
     public var title: String {
         switch self {
@@ -14,6 +14,7 @@ public enum KeyTool: String, Codable, CaseIterable, Sendable {
         case .left: "Cursor left"
         case .right: "Cursor right"
         case .paste: "Paste"
+        case .dictation: "Dictation"
         case .split: "Split the keys"
         case .close: "Close the keyboard"
         }
@@ -29,6 +30,7 @@ public enum KeyTool: String, Codable, CaseIterable, Sendable {
         case .left: "arrow.left"
         case .right: "arrow.right"
         case .paste: "doc.on.clipboard"
+        case .dictation: "mic"
         case .split: "rectangle.split.2x1"
         case .close: "keyboard.chevron.compact.down"
         }
@@ -37,6 +39,9 @@ public enum KeyTool: String, Codable, CaseIterable, Sendable {
     public static let usual: [KeyTool] = [.calculator, .clipboard, .undo, .left, .right, .close]
     /// More would be too narrow to hit.
     public static let most = 8
+
+    /// What a letter can do when it is held. What is said needs a microphone to be seen.
+    public static let held = allCases.filter { $0 != .dictation }
 
     /// Held, it goes on.
     var repeats: Bool { [.undo, .redo, .left, .right].contains(self) }

@@ -72,7 +72,7 @@ phone, change its mark and add the date.
   the keyboard came up, 27 to 60 MB after twelve. So the controller takes everything out of its input view in `deinit` [ours, simulator].
 - **Volume**: `AVAudioSession.outputVolume` can only be read, and there is no call to set it [Apple]. What apps do is move the `UISlider` inside an
   `MPVolumeView`, which Apple does not support. Whether it works from a keyboard, and without Full Access: [check on the phone]. The simulator's has no
-  slider. MediaPlayer is opened only once the knob is there, so others don't pay for it (`SystemVolume`) [ours].
+  slider. Reading it takes 46 ms the first time (simulator), so never on the main thread, and the knob starts where it was last. MediaPlayer is opened only once the knob is there, so others don't pay for it (`SystemVolume`) [ours].
 - What a process shows for the first time is slow: ten SF Symbols took 125 ms, the first page of emoji 66 ms. Ask for them once off the main
   thread when typing pauses [ours, simulator].
 - Read the proxy never after `viewWillDisappear`: it is torn down while the controller lives on, and reading it crashes [iikb].
@@ -113,8 +113,13 @@ teach, and no test of ours would see it.
 - On the open, turned Duo, where Apple's keyboard may be split, iOS 27.2's switch to the next keyboard can end the app being typed in [iikb,
   Hex]. There we don't pass on the lift, so a tap opens the list, and never call `advanceToNextInputMode()`.
 - `UITextInputMode.activeInputModes` can be read in the extension: `primaryLanguage == "emoji"` is Apple's emoji keyboard. No keyboard can be chosen by
-  name, a tap goes to the next in the user's list: a button meant for one of them must not pass on the lift either, so that the list opens. From
-  Apple's emoji, ABC goes to Apple's letters when some are on, else back to ours [ours, simulator].
+  name, a tap goes to the next in the user's list: a button meant for one of them must not pass on the lift either, so that the list opens, unless that one is
+  next: `textInputMode` is ours in `activeInputModes`, in the user's order. From Apple's emoji, ABC goes to Apple's letters when some are on, else back to ours [ours, simulator].
+- **A list whose finger never left scrolls by itself**, as if the finger were held at its lower edge. A lift passed on later is ignored. An event of our
+  own that says the finger moved, to the height of the list's middle and beside it, holds it still, and rows can be tapped [ours, simulator with 12
+  keyboards].
+- **`documentIdentifier` can be missing** once the field has gone, though Apple's header promises one: Swift then ends the process. Ask for it with
+  `perform(#selector(getter:))` [ours, simulator, crash report].
 - Stickers and Genmoji cannot be put in by a keyboard: `UITextDocumentProxy` is a `UIKeyInput`, and `insertAdaptiveImageGlyph` belongs to `UITextInput`
   [SDK 27.3].
 
@@ -192,5 +197,36 @@ teach, and no test of ours would see it.
 Apple's guide says keyboards have none [Apple 2017], and iOS refuses to record from one directly. Hex does it on iOS 26 and later: a hidden
 `WKWebView` records with `getUserMedia` under the app's own microphone permission, and Apple's speech recognition turns it into text on the phone
 (`ios/HEXKeyboard/KeyboardWebCapture.swift`, `KeyboardLocalDictation.swift`, `ios/docs/dictation.md`). It needs 32 MB free to begin, and Lockdown
-Mode turns it off. On macOS 27 `DictationTranscriber` has `ro-RO`, `SpeechTranscriber` only English of our two [ours]. Not tried here. Out of scope
-until the typing is good.
+Mode turns it off.
+
+So does ours (`Keyboard/Microphone.swift`, needs Full Access): it works on the phone, asks nothing in the keyboard, and the app has to have the permission. App and
+extension both need `NSMicrophoneUsageDescription`. The first start takes a second or two, since the page has to load, and later ones 0.1 s: one must see when it
+begins to hear. The page is kept while the keyboard is open. The simulator hears only a tone: a `sentence.pcm` in the App Group (16-bit, 16 kHz) is read in its place.
+
+- `Dictation` (package) decides, `Dictator` (extension) does, `DictationStage` shows. Every answer carries the round it was asked in, since a page, a model and a
+  reader can each answer after somebody cancelled.
+- What was said is written as pasted text is: nothing is learned from it. Never in a private field, and never in another one than it began in.
+- The first opening takes a second or more, and tests that hear something at once don't see what goes wrong after it: the blocks counted that time as
+  owed, and threw away all that was said. Try it with the keyboard just started, too.
+- Another sound can take the microphone away for good [Hex]. The page looks after itself (`heal`) and Keyboard health counts it. Not yet seen on our phone.
+- `SpeechReader` needs `Expected`: the chosen languages, their words, and `Keyboard/Speech` with a sentence in each (a new language needs one there). Numbers in `docs/decisions.md`.
+- Letting only some pieces through can leave no way on: the model is sure of a Cyrillic letter, everything else is hopeless, and there is no reading left. "Nothing here" always stays.
+- A reading of nothing is always the surest one. Readings that began differently can't be compared by their probability alone: each letter has to count.
+- **The page gets the microphone as it is, and that may be quiet.** Turn the sound up before a model reads it (`SpeechReader.evened`), and measure with quiet recordings that
+  have silence around the words: loud ones hid for a day that one Romanian word in six was wrong. Turned up, a silence becomes "Thank you.", also the one after the last word of
+  a long dictation: ask `VoiceDetector.hasVoice` about each part.
+- `VoiceDetector` tells when somebody stops. Loudness alone missed the voice in most noisy recordings. Without its file dictation ends only with a tap.
+- A half-finished `UIVisualEffectView` blur (`Haze`) has to be stopped before it goes. Its mask must be a view.
+
+Which recognizer, measured on the Mac with one clip of each sentence of FLEURS' dev part (147 Romanian, 150 English, people reading), words wrong:
+
+| | Romanian | English | Size |
+|---|---|---|---|
+| Parakeet Ultra (CC BY 4.0) | 10.4 % | 6.0 % | 633 MB |
+| Parakeet Redux | 11.0 % | 7.2 % | 214 MB |
+| Parakeet v3 | 13.6 % | 7.0 % | 469 MB |
+| Apple's `DictationTranscriber`, told the language | 19.5 % | 14.8 % | in iOS |
+
+Numbers written as digits count as wrong for all. Two languages in one sentence: 24 sentences by two computer voices, about a quarter of the words wrong with
+each Parakeet, but the voices change abruptly there: real speech has to show it. In the keyboard Hex measured a peak of 66 to 96 MB with a model loaded, which
+itself lies in the Neural Engine's memory [Hex, iPhone 17 Pro].

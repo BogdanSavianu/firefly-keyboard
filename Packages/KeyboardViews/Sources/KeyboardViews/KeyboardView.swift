@@ -78,6 +78,20 @@ public final class KeyboardView: UIView {
     private var knob: KnobView?
     /// Only while the knob is held.
     private(set) var knobStage: KnobStage?
+    private(set) var microphone: MicrophoneView?
+    /// While somebody speaks, and until the words are there.
+    private(set) var dictationStage: DictationStage?
+    private let note = SuggestionBar.Slot()
+    /// The blocks and the cross are where two keys have their signs.
+    private var hidesPrints = false
+    private var noted: Task<Void, Never>?
+    /// What the keyboard hears and does. Whoever has the microphone says it.
+    public var dictation = Dictation.Stage.off { didSet { if dictation != oldValue { dictationChanged(from: oldValue) } } }
+    /// All was said, or nothing is to be written.
+    public var finishDictation: () -> Void = {}
+    public var cancelDictation: () -> Void = {}
+    /// The blocks move without anybody speaking, as in the app.
+    public var showsExample = false { didSet { if showsExample != oldValue { dictation = showsExample ? .listening : .off } } }
     /// In the keyboard the knob is the phone's volume. In the app it only turns.
     public var movesVolume = false
     private var volume: SystemVolume?
@@ -102,9 +116,12 @@ public final class KeyboardView: UIView {
     private var globeButton: UIControl?
     /// Whether Apple's emoji keyboard is among the user's. Only it can put a sticker in: the panel has a button that leads to it.
     public var offersStickers = false
+    /// It comes after this keyboard: a tap on the button goes there at once. Otherwise it opens the list of keyboards.
+    public var stickersAreNext = false
     private weak var globeTarget: AnyObject?
     private var listKeyboards: Selector?
     private var leftGlobe = false
+    private var resting: Task<Void, Never>?
     private var elements: (shown: Shown, top: Double, keys: [KeyElement])?
     private var emoji: EmojiPanel?
     private var searchBar: EmojiSearchBar?
@@ -129,6 +146,9 @@ public final class KeyboardView: UIView {
         for sublayer in [housing, shadow, keysLayer, light.layer, rings, choices.layer] { layer.addSublayer(sublayer) }
         for screw in screws { housing.addSublayer(screw) }
         addSubview(bar)
+        note.isHidden = true
+        note.accessibilityTraits = .staticText
+        addSubview(note)
         // The letters a held key offers may reach over the bar.
         choices.layer.zPosition = 2
         bar.pressed = { [weak self] in
@@ -165,7 +185,7 @@ public final class KeyboardView: UIView {
         render()
     }
 
-    var barHeight: Double {
+    public var barHeight: Double {
         board.searchesEmoji || board.panel != nil || allowsBar && pad == nil && board.showsSuggestions ? board.metrics.barHeight : 0
     }
 
@@ -396,6 +416,8 @@ public final class KeyboardView: UIView {
         let end = theme.style.housing == nil ? barHeight : keysTop + plate.frame.minY
         let above = theme.style.housing?.finish == .layers ? Case.waves : 0
         showKnob(from: above, to: end)
+        showMicrophone(from: above, to: end)
+        defer { showDictation(from: above, to: end, over: plate) }
         guard !bar.isHidden else { return }
         bar.isUserInteractionEnabled = picking == nil
         bar.frame = CGRect(x: 0, y: 0, width: bounds.width, height: barHeight)
@@ -403,13 +425,8 @@ public final class KeyboardView: UIView {
         var room = SuggestionBar.Room(above: above, waves: above)
         // In a case the words are in the middle of the metal above the keys.
         if theme.style.housing != nil, above == 0 { room.above = max(end - barHeight, 0) }
-        if let knob { room.beside = bounds.width - knob.frame.minX }
-        if pierced != nil {
-            let core = CGSize(width: 24, height: 25)
-            room.cover = cover(under: "word", height: end, core: core, soft: 11).map {
-                SuggestionBar.Cover(picture: $0, size: CGSize(width: core.width + 22, height: end), beside: 19)
-            }
-        }
+        if let beside: UIView = knob ?? microphone { room.beside = bounds.width - beside.frame.minX }
+        room.cover = wordCover(to: end)
         bar.canRefuse = samples == nil && board.keepsRefusals
         bar.show(samples ?? board.suggestions, undo: board.undoable, theme: reads, metrics: board.metrics, room: room)
     }
@@ -428,8 +445,8 @@ public final class KeyboardView: UIView {
     private func showKnob(from above: Double, to end: Double) {
         // The words are gone for a moment only.
         knob?.isHidden = bar.isHidden
-        guard !bar.isHidden || !theme.style.hasKnob else { return }
-        guard theme.style.hasKnob else {
+        guard !bar.isHidden || theme.style.beside != .knob else { return }
+        guard theme.style.beside == .knob else {
             knob?.letGo()
             dropStage()
             knob?.removeFromSuperview()
@@ -439,6 +456,10 @@ public final class KeyboardView: UIView {
         }
         let knob = knob ?? KnobView()
         if self.knob == nil {
+            if movesVolume {
+                knob.turn(to: SystemVolume.last)
+                Task { [weak self] in await self?.readVolume() }
+            }
             knob.turned = { [weak self] in self?.turn(to: $0, isDone: $1) }
             knob.asks = { [weak self] in self?.volume?.level }
             knob.ticks = { [weak self] in self?.haptics?.press(.character("")) }
@@ -509,12 +530,27 @@ public final class KeyboardView: UIView {
         volume = SystemVolume(in: self)
         // It may learn the volume a little later than it is there.
         try? await Task.sleep(for: .milliseconds(200))
-        if let level = volume?.level, let knob, !knob.isHeld { knob.turn(to: level) }
+        if let level = volume?.level { show(volume: level) }
+    }
+
+    /// As soon as the keyboard comes, so that the knob is right before anybody looks at it.
+    private func readVolume() async {
+        guard movesVolume, knob != nil else { return }
+        show(volume: await SystemVolume.now())
+        // While a keyboard is away its sound system may sleep: Apple's view knows better, where there is one already.
+        if let level = volume?.level { show(volume: level) } else if SystemVolume.isMade { await findVolume() }
+    }
+
+    private func show(volume level: Double) {
+        guard let knob, !knob.isHeld else { return }
+        SystemVolume.last = level
+        knob.turn(to: level)
     }
 
     private func turn(to level: Double, isDone: Bool) {
         guard isActive else { return }
         volume?.set(level, isDone: isDone)
+        if isDone { SystemVolume.last = level }
         guard litHoles != nil, let knob else { return }
         // The holes show how loud it is, where the words were.
         light.show(level: level, end: knob.frame.minX)
@@ -523,7 +559,182 @@ public final class KeyboardView: UIView {
         perform(#selector(wordsReturn), with: nil, afterDelay: 0.9)
     }
 
-    @objc private func wordsReturn() { bar.stepsAside = false }
+    @objc private func wordsReturn() { if !dictation.isOn, note.isHidden { bar.stepsAside = false } }
+
+    // MARK: Speaking
+
+    private func showMicrophone(from above: Double, to end: Double) {
+        microphone?.isHidden = bar.isHidden
+        guard !bar.isHidden || theme.style.beside != .microphone else { return }
+        guard theme.style.beside == .microphone else {
+            microphone?.removeFromSuperview()
+            return microphone = nil
+        }
+        let microphone = microphone ?? MicrophoneView()
+        if self.microphone == nil {
+            microphone.pressed = { [weak self] in
+                self?.clicks()
+                self?.haptics?.press(.character(""))
+            }
+            microphone.tapped = { [weak self] in if self?.isActive == true { self?.board.perform(.dictation) } }
+            insertSubview(microphone, aboveSubview: bar)
+            self.microphone = microphone
+        }
+        // Where the knob would be.
+        let share = KnobView.share(inRow: end - above)
+        let reach = KnobView.ring * share + 6
+        let middle = CGPoint(x: bounds.width - board.metrics.sideInset - KnobView.ring * share - 7, y: (above + end) / 2)
+        microphone.frame = CGRect(x: middle.x - reach, y: 0, width: bounds.width - middle.x + reach, height: barHeight)
+        microphone.edge = barEdge
+        microphone.isUserInteractionEnabled = picking == nil
+        microphone.isAccessibilityElement = picking == nil && !isAccessibilityElement
+        microphone.isPale = board.engine.traits.isPrivate
+        let core = CGSize(width: 34 * share, height: min(34 * share, end - above - 12))
+        let high = min(core.height + 10, end - above - 1)
+        let closes = pierced == nil ? nil : cover(under: "microphone", top: middle.y - high / 2, height: high, core: core, soft: 5)
+        microphone.show(theme.style.microphone, middle: CGPoint(x: reach, y: middle.y), share: share, closes: closes)
+    }
+
+    /// Where all is while somebody speaks. Without suggestions the blocks are in the key for it, and the first other tool is the cross.
+    private func showDictation(from above: Double, to end: Double, over plate: Case.Plate) {
+        guard dictation.isOn || hidesPrints else { return }
+        let items = Array(board.grid.rows.joined())
+        let key = items.firstIndex { KeyTool($0.key) == .dictation }
+        let isInKey = bar.isHidden
+        let isOn = dictation.isOn && !board.showsEmoji
+        hidesPrints = isOn && isInKey && key != nil
+        let first = hidesPrints ? items.firstIndex { KeyTool($0.key) != nil && KeyTool($0.key) != .dictation } : nil
+        for (place, key) in keys.enumerated() { key.print.opacity = hidesPrints && (place == first || items.indices.contains(place) && KeyTool(items[place].key) == .dictation) ? 0 : 1 }
+        guard let stage = dictationStage, isOn else { return }
+        func frame(_ place: Int) -> CGRect { keys[place].layer.frame.offsetBy(dx: 0, dy: keysTop) }
+        var sharp = [key].compactMap { $0 }.map(frame)
+        let board = theme.board
+        var place = DictationStage.Place(
+            plate: plate.frame.offsetBy(dx: 0, dy: keysTop), radius: plate.radius, blocks: .zero, share: 1, isInKey: isInKey, cross: .zero, area: .zero, colors: [],
+            ink: reads.letters.legend, ground: reads.letters.legend.mixed(with: board, 0.86), veil: theme.plate, isDark: theme.isDark)
+        if isInKey, let key {
+            let (middle, colors) = (frame(key), keys[key].cap?.colors ?? theme.sides)
+            place.blocks = CGPoint(x: middle.midX, y: middle.midY)
+            place.share = min(middle.height / 34, 1)
+            place.ink = colors.legend
+            if let first {
+                (place.cross, place.area) = (CGPoint(x: frame(first).midX, y: frame(first).midY), frame(first).insetBy(dx: -4, dy: -6))
+                sharp.append(frame(first))
+            } else {
+                // One key as wide as the keyboard has room for both.
+                (place.cross, place.area) = (CGPoint(x: middle.minX + 24, y: middle.midY), CGRect(x: 0, y: middle.minY - 6, width: 72, height: middle.height + 12))
+            }
+            place.colors = Blocks.colors(self.board.settings.dictation.stops(in: theme.style.light), count: BlocksView.Size.key.columns, ink: colors.legend, on: colors.cap)
+        } else if isInKey {
+            // The phone was turned, and the key is gone: they are over the letters, until all was said.
+            place.isInKey = false
+            place.blocks = CGPoint(x: place.plate.midX, y: place.plate.midY)
+            place.cross = CGPoint(x: place.plate.minX + 24, y: place.plate.minY + 24)
+            place.area = CGRect(x: 0, y: 0, width: place.cross.x + 34, height: place.cross.y + 34)
+            place.colors = Blocks.colors(self.board.settings.dictation.stops(in: theme.style.light), count: BlocksView.Size.bar.columns, ink: place.ink, on: board)
+        } else {
+            let middle = (above + end) / 2
+            place.blocks = CGPoint(x: bounds.midX, y: middle)
+            place.share = KnobView.share(inRow: end - above)
+            place.cross = CGPoint(x: self.board.metrics.sideInset + 21, y: middle)
+            place.area = CGRect(x: 0, y: 0, width: place.cross.x + 34, height: max(end, barHeight))
+            place.colors = Blocks.colors(self.board.settings.dictation.stops(in: theme.style.light), count: BlocksView.Size.bar.columns, ink: place.ink, on: board)
+            place.cover = wordCover(to: end)
+        }
+        (place.sharp, place.sharpRadius) = (sharp, keys[key ?? 0].cap?.radius ?? 6)
+        stage.frame = bounds
+        stage.lay(place)
+    }
+
+    private func dictationChanged(from before: Dictation.Stage) {
+        guard dictation.isOn else {
+            board.isListening = false
+            let old = dictationStage
+            old?.blocks.stage = .off
+            old?.go { [weak self, weak old] in
+                old?.removeFromSuperview()
+                if let self, dictationStage === old { dictationStage = nil }
+            }
+            wordsReturn()
+            setNeedsLayout()
+            return UIAccessibility.post(notification: .screenChanged, argument: nil)
+        }
+        if !before.isOn {
+            quiet()
+            dictationStage?.removeFromSuperview()
+            let stage = DictationStage()
+            stage.finish = { [weak self] in self?.finishDictation() }
+            stage.cancel = { [weak self] in
+                self?.clicks()
+                self?.haptics?.press(.character(""))
+                self?.cancelDictation()
+            }
+            stage.isUserInteractionEnabled = !showsExample
+            stage.blocks.isExample = showsExample
+            addSubview(stage)
+            dictationStage = stage
+            bar.letGo()
+            bar.stepsAside = true
+            // It is laid out with that.
+            board.isListening = true
+            stage.come()
+            UIAccessibility.post(notification: .screenChanged, argument: stage)
+        }
+        dictationStage?.blocks.stage = dictation
+    }
+
+    /// The sound, for the blocks.
+    public func hear(_ sound: [Int16]) { dictationStage?.blocks.hear(sound) }
+
+    /// Says why nothing was written, where the words are. Without them, on a key as long as all the actions together.
+    public func tell(_ problem: Dictation.Problem) {
+        UIAccessibility.post(notification: .announcement, argument: problem.title)
+        let tools = zip(board.grid.rows.joined(), keys).filter { KeyTool($0.0.key) != nil }.map { $0.1.layer.frame.offsetBy(dx: 0, dy: keysTop) }
+        let isOnKeys = bar.isHidden
+        guard !isOnKeys || !tools.isEmpty else { return }
+        bar.stepsAside = true
+        let end = pierced.map { Double($0.holes.plate.minY) } ?? barHeight
+        note.frame = isOnKeys ? tools.reduce(tools[0]) { $0.union($1) } : CGRect(x: 0, y: (bar.slots.first?.frame.minY ?? 4), width: bounds.width - (microphone.map { bounds.width - $0.frame.minX } ?? 0), height: bar.slots.first?.frame.height ?? barHeight - 8)
+        note.use(reads, size: board.metrics.labelSize, cover: isOnKeys ? nil : wordCover(to: end))
+        (note.layer.backgroundColor, note.layer.cornerRadius) = (isOnKeys ? reads.sides.cap.cg : nil, keys.first?.cap?.radius ?? 6)
+        bringSubviewToFront(note)
+        note.choice = .note(problem.title)
+        note.isHidden = false
+        note.alpha = 0
+        UIView.animate(withDuration: 0.15, delay: 0.1, options: .allowUserInteraction) { [note] in note.alpha = 1 }
+        noted?.cancel()
+        noted = Task { [weak self] in
+            guard (try? await Task.sleep(for: .seconds(2.4))) != nil else { return }
+            self?.quiet()
+            self?.wordsReturn()
+        }
+    }
+
+    var noteFrame: CGRect { note.frame }
+
+    private func quiet() {
+        noted?.cancel()
+        note.isHidden = true
+        note.choice = nil
+    }
+
+    private func dropDictation() {
+        quiet()
+        dictationStage?.blocks.stop()
+        dictationStage?.removeFromSuperview()
+        dictationStage = nil
+        dictation = .off
+        bar.stepsAside = false
+    }
+
+    /// A piece of the case that closes the holes behind a word.
+    private func wordCover(to end: Double) -> SuggestionBar.Cover? {
+        guard pierced != nil else { return nil }
+        let core = CGSize(width: 24, height: 25)
+        return cover(under: "word", height: end, core: core, soft: 11).map {
+            SuggestionBar.Cover(picture: $0, size: CGSize(width: core.width + 22, height: end), beside: 19)
+        }
+    }
 
     private var barEdge: Double { board.showsTools ? SuggestionBar.lowEdge : SuggestionBar.highEdge }
 
@@ -582,7 +793,7 @@ public final class KeyboardView: UIView {
         case .refuse(let suggestion):
             board.refuse(suggestion)
             refused()
-        case .cancel: break
+        case .cancel, .note: break
         }
         schedule()
         measured?(CACurrentMediaTime() - start)
@@ -928,6 +1139,12 @@ public final class KeyboardView: UIView {
             let at = touch.location(in: self)
             // The bar above the keys is not theirs, apart from its lowest part: thumbs land a little high.
             guard at.y > keysTop - barEdge else { continue }
+            // Nobody sees the keys under a message: the tap only takes it away.
+            if !note.isHidden, note.frame.contains(at), at.y > keysTop {
+                quiet()
+                wordsReturn()
+                continue
+            }
             lastTouch += 1
             touches[touch] = (lastTouch, nil)
             board.fingers.land(lastTouch, x: at.x, y: at.y - keysTop, at: touch.timestamp)
@@ -1054,15 +1271,48 @@ public final class KeyboardView: UIView {
 
     /// Where Apple's keyboard may be split, iOS's switch to the next keyboard can end the app being typed in: iikb and Hex met it
     /// on iOS 27.2. There the lift is not passed on, so a tap opens the list of keyboards, which is safe. The button for stickers
-    /// always opens it: a tap goes to the next keyboard, which may be another than Apple's emoji.
+    /// opens it too, unless the next keyboard is Apple's emoji.
     @objc private func globeTouched(_ button: UIControl, with event: UIEvent) {
         if let touch = event.touches(for: button)?.first {
             let isOn = button.bounds.contains(touch.location(in: button))
-            if touch.phase == .began { leftGlobe = false }
+            if touch.phase == .began {
+                leftGlobe = false
+                resting?.cancel()
+            }
             if touch.phase == .moved, !isOn { leftGlobe = true }
-            if board.posture == .openTurned || button !== globeButton, touch.phase == .ended, isOn, !leftGlobe { return }
+            if board.posture == .openTurned || button !== globeButton && !stickersAreNext, touch.phase == .ended, isOn, !leftGlobe {
+                // The list believes that the finger is still there, under its edge, and scrolls. In its middle it doesn't.
+                resting = Task { [weak self, weak button] in
+                    guard (try? await Task.sleep(for: .milliseconds(550))) != nil, let self, let button, isActive, button.window != nil else { return }
+                    _ = globeTarget?.perform(listKeyboards, with: button, with: Resting(over: button))
+                }
+                return
+            }
         }
         _ = globeTarget?.perform(listKeyboards, with: button, with: event)
+    }
+
+    /// A finger that rests over the list of keyboards, where it neither scrolls nor chooses anything.
+    private final class Resting: UIEvent {
+        private final class Finger: UITouch {
+            weak var button: UIView?
+            override var phase: UITouch.Phase { .moved }
+            override var view: UIView? { button }
+            override var window: UIWindow? { button?.window }
+            override var timestamp: TimeInterval { ProcessInfo.processInfo.systemUptime }
+            override func location(in view: UIView?) -> CGPoint { button?.convert(CGPoint(x: -300, y: -90), to: view) ?? .zero }
+            override func previousLocation(in view: UIView?) -> CGPoint { location(in: view) }
+        }
+        private let finger = Finger()
+        init(over button: UIView) {
+            super.init()
+            finger.button = button
+        }
+        override var type: UIEvent.EventType { .touches }
+        override var timestamp: TimeInterval { finger.timestamp }
+        override var allTouches: Set<UITouch>? { [finger] }
+        override func touches(for view: UIView) -> Set<UITouch>? { [finger] }
+        override func touches(for window: UIWindow) -> Set<UITouch>? { [finger] }
     }
 
     @objc private func globeUp() { globePlace.map(rise) }
@@ -1145,6 +1395,7 @@ public final class KeyboardView: UIView {
     override public var accessibilityElements: [Any]? {
         get {
             if let emoji { return [emoji] }
+            if let dictationStage, dictation.isOn, !showsExample { return [dictationStage] }
             guard let shown = board.shown else { return nil }
             if elements?.shown != shown || elements?.top != keysTop {
                 // iOS has its own button there, but not where a key is only chosen.
@@ -1154,7 +1405,7 @@ public final class KeyboardView: UIView {
                 }
                 elements = (shown, keysTop, keys)
             }
-            let words: [Any] = bar.isHidden || picking != nil ? [] : ([bar.undo] + bar.slots).filter { $0.choice != nil } + [knob].compactMap(\.self)
+            let words: [Any] = bar.isHidden || picking != nil ? [] : ([bar.undo] + bar.slots).filter { $0.choice != nil } + [knob, microphone].compactMap(\.self)
             return words + [searchBar, panelBar].compactMap(\.self) + (elements?.keys ?? []) + [clipboard].compactMap(\.self) + [globeButton].compactMap { $0?.isHidden == false ? $0 : nil }
         }
         set {}
@@ -1202,12 +1453,15 @@ public final class KeyboardView: UIView {
     public func leave() {
         board.leave()
         toRead = nil
+        resting?.cancel()
         timer?.invalidate()
         timer = nil
         touches = [:]
         // It lights the holes once more.
         knob?.letGo()
         dropStage()
+        microphone?.letGo()
+        if !showsExample { dropDictation() }
         light.stop(forgets: true)
         bar.letGo()
         haptics?.stop(for: self)
@@ -1242,6 +1496,7 @@ public final class KeyboardView: UIView {
         restOthers()
         setNeedsLayout()
         light.keepMoving()
+        if knob != nil { Task { [weak self] in await self?.readVolume() } }
     }
 
     /// iOS may not say that a keyboard went. When little memory is left, those that came before this one rest too, a moment later, as they
@@ -1283,6 +1538,7 @@ public final class KeyboardView: UIView {
         if board.panel == .clipboard { parts.insert(.clipboard) }
         if board.panel == .calculator { parts.insert(.calculator) }
         if knobStage != nil { parts.insert(.volume) }
+        if dictation.isOn { parts.insert(.dictation) }
         return parts
     }
 
@@ -1350,6 +1606,7 @@ public final class KeyboardView: UIView {
     }
     var shownHoles: Holes? { pierced?.holes }
     var shownKnob: KnobView? { knob }
+    var shownNote: String? { if !note.isHidden, case .note(let text) = note.choice { text } else { nil } }
     var shownScrews: [CGRect] { screws.filter { !$0.isHidden }.map(\.frame) }
     var lightWatch: LightWatch {
         get { light.watch }

@@ -13,6 +13,8 @@ final class Learning {
     /// The words of the chosen languages aren't there, as on a new phone before the app was opened. Those that come with the keyboard would take every
     /// word for a slip.
     private(set) var lacksWords = false
+    /// What dictation listens for: the languages that were chosen, and their words.
+    var expected: (languages: [String], words: SpokenWords?) { (words.languages, lacksWords ? nil : corrector?.spoken) }
     private var isLoading = false
     /// Which languages, and where their words are.
     private struct Words: Equatable {

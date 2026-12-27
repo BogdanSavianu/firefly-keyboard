@@ -274,7 +274,7 @@ import Testing
     @Test(arguments: [true, false]) func dayAndNightGetABoardWithHoles(_ inDark: Bool) throws {
         func again(_ style: Style) throws -> Style { try JSONDecoder().decode(Style.self, from: JSONEncoder().encode(style)) }
         let made = Style.night
-        #expect(!made.hasKnob && made.housing == nil && !made[holesInDark: inDark])
+        #expect(made.beside == .nothing && made.housing == nil && !made[holesInDark: inDark])
         var style = made
         style[holesInDark: inDark] = true
         for dark in [true, false] {
@@ -284,7 +284,7 @@ import Testing
             // White keys have a white plate, whiter than the silver around it. At night it is the darkest.
             #expect(dark ? plate.luminance < housing.color.luminance : plate.luminance > housing.color.luminance + 0.15)
         }
-        style.hasKnob = true
+        style.beside = .knob
         #expect(try again(style) == style)
         // Light goes through them until somebody says no. That stays with another finish, and holes saved before one could choose have light.
         #expect(style.housing?.lightsHoles == true)
@@ -298,14 +298,14 @@ import Testing
         #expect(try again(style) == style)
         // Without holes the board stays. Wood has none, and the choice is not forgotten.
         style[holesInDark: inDark] = false
-        #expect(style.housing != nil && style.hasKnob)
+        #expect(style.housing != nil && style.beside == .knob)
         style[holesInDark: inDark] = true
         style.setCase(.wood, inDark: inDark)
         #expect(!style[holesInDark: inDark] && style.housing?.hasHoles == true)
         style.setCase(nil, inDark: inDark)
-        style.hasKnob = false
+        style.beside = .nothing
         #expect(style == made, "without all of it it is what it was")
-        style.hasKnob = true
+        style.beside = .knob
         #expect(style.isOriginal(.colors) && !style.isOriginal(.housing))
         style.reset(.housing)
         #expect(style == made)
@@ -340,7 +340,7 @@ import Testing
         var wanted = Style.night
         wanted[holesInDark: true] = true
         wanted.housing?.hasScrews = true
-        wanted.hasKnob = true
+        wanted.beside = .knob
         let orange = KeyColors(cap: Tint(1, 0.5, 0.25), legend: .white)
         for name in ["return", "layer", "q"] { wanted.keys[name] = orange }
         wanted.artisans = ["space": .coral]
@@ -349,7 +349,7 @@ import Testing
         // Changed on one of them only, it is on both too, with ours for the other mode.
         for one in [night, day] {
             let style = try #require(try read(#"{"look":"night","styles":[\#(one)]}"#).style("night"))
-            #expect(style.hasKnob && style.housing == wanted.housing && style.plate == wanted.plate && style.keys["return"] == orange)
+            #expect(style.beside == .knob && style.housing == wanted.housing && style.plate == wanted.plate && style.keys["return"] == orange)
         }
         #expect(try read(#"{"look":"night"}"#) == Settings())
     }
@@ -575,6 +575,7 @@ import Testing
         (changed.clipboard.isOn, changed.clipboard.clears, changed.clipboard.skipsSecrets) = (true, 7, !changed.clipboard.skipsSecrets)
         (changed.corrects, changed.spaceText, changed.feelStrength) = (false, "hi", 0.1)
         (changed.shortcuts, changed.usesSystemShortcuts) = ([Shortcut(typed: "@@", text: "name@example.com")], false)
+        changed.dictation.colors = .letters
         changed.keepsLog = true
         for (number, part) in Settings.Part.allCases.enumerated() {
             #expect(!changed.isUsual(part), "\(part)")

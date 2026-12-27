@@ -13,6 +13,8 @@ final class SuggestionBar: UIView {
         case refuse(Suggestion)
         /// The words come back.
         case cancel
+        /// Says something, and does nothing.
+        case note(String)
     }
 
     /// A finger went down on a word, and lifted on it.
@@ -155,6 +157,7 @@ final class SuggestionBar: UIView {
             guard stepsAside != oldValue else { return }
             UIView.animate(withDuration: stepsAside ? 0.12 : 0.3, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { [self] in
                 for slot in slots + [undo] { slot.alpha = stepsAside ? 0 : 1 }
+                for line in lines { line.opacity = stepsAside ? 0 : 1 }
             }
         }
     }
@@ -248,6 +251,7 @@ final class SuggestionBar: UIView {
             case .word(let suggestion): suggestion.kind == .literal ? "“\(suggestion.text)”" : suggestion.text.replacing("\n", with: " ")
             case .refuse(let suggestion): String(localized: "Never suggest “\(suggestion.text)”")
             case .cancel: String(localized: "Cancel")
+            case .note(let text): text
             case .undo, nil: nil
             }
         }

@@ -104,6 +104,12 @@ public final class Board {
             fingers.cancelAll()
             splits[posture] = !isSplit
         case .paste, .close: asks(tool)
+        case .dictation:
+            // What is said there stays unheard.
+            guard !engine.traits.isPrivate else { return }
+            endSearch()
+            open(nil)
+            asks(tool)
         }
     }
 
@@ -115,6 +121,18 @@ public final class Board {
         engine.handle(.paste(text), in: document)
         changed()
     }
+
+    /// Writes what was said, fitted to the text around it: with a space where one is needed, and small letters inside a sentence.
+    public func write(said text: String) {
+        guard !text.isEmpty else { return }
+        endSearch()
+        open(nil)
+        engine.write(said: text, in: document)
+        changed()
+    }
+
+    /// Somebody is speaking: the key for it shows that.
+    public var isListening = false { didSet { if isListening != oldValue { changed() } } }
 
     private var isSplit: Bool { place?.pad == nil && (splits[posture] ?? settings.isSplit(posture)) }
 
@@ -466,8 +484,8 @@ public final class Board {
                 returnKind: searchesEmoji ? .default : traits.returnKind,
                 returnEnabled: searchesEmoji || !traits.returnRequiresText || hasText))
         if let tool = KeyTool(key) {
-            face.content = .symbol(tool.symbol)
-            face.isDimmed = tool == .undo && !engine.canUndo || tool == .redo && !engine.canRedo
+            face.content = .symbol(tool == .dictation && isListening ? "mic.fill" : tool.symbol)
+            face.isDimmed = tool == .dictation && traits.isPrivate || tool == .undo && !engine.canUndo || tool == .redo && !engine.canRedo
         }
         if key.action == .character("( )") { face.content = .text("( )") }
         let text = settings.spaceText.trimmingCharacters(in: .whitespaces)

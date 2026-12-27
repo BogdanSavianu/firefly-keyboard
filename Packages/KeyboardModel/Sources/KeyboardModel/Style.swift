@@ -18,8 +18,9 @@ public struct Style: Codable, Hashable, Sendable, Identifiable {
     public var spacing = Spacing()
     /// Without one, the keys lie on what iOS draws.
     public var housing: Housing?
-    /// A knob beside the suggestions, for the volume.
-    public var hasKnob = false
+    /// What lies beside the suggestions, and which microphone it is there.
+    public var beside = Beside.nothing
+    public var microphone = Microphone.gray
     /// What is seen between the keys.
     public var plate: Tint?
     /// Without a plate of its own: whether it is for the dark. One for both is for the light in light mode.
@@ -42,7 +43,7 @@ public struct Style: Codable, Hashable, Sendable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, origin, form, material, lettering, alwaysCapitals, spacing, housing, hasKnob, plate, isNight, isBoth, letters, sides
+        case id, name, origin, form, material, lettering, alwaysCapitals, spacing, housing, hasKnob, beside, microphone, plate, isNight, isBoth, letters, sides
         case lettersInLight, sidesInLight, mode, paint, keys, artisans, light, isDifference
     }
 
@@ -63,7 +64,8 @@ public struct Style: Codable, Hashable, Sendable, Identifiable {
         try write(.alwaysCapitals, \.alwaysCapitals)
         try write(.spacing, \.spacing)
         try write(.housing, \.housing)
-        try write(.hasKnob, \.hasKnob)
+        try write(.beside, \.beside)
+        try write(.microphone, \.microphone)
         try write(.plate, \.plate)
         try write(.isNight, \.isNight)
         try write(.isBoth, \.isBoth)
@@ -100,7 +102,9 @@ public struct Style: Codable, Hashable, Sendable, Identifiable {
         alwaysCapitals = read(.alwaysCapitals, standard.alwaysCapitals)
         spacing = read(.spacing, standard.spacing)
         housing = part(.housing, standard.housing)
-        hasKnob = read(.hasKnob, standard.hasKnob)
+        // Until there was a microphone too, it was a knob or nothing.
+        beside = read(.beside, read(.hasKnob, standard.beside == .knob) ? .knob : standard.beside == .knob ? .nothing : standard.beside)
+        microphone = read(.microphone, standard.microphone)
         plate = part(.plate, standard.plate)
         // Chosen before a case could be another one in the dark: it is what was chosen there too.
         if isDifference, values.contains(.plate), !values.contains(.housing) { housing?.inDark = nil }
@@ -163,6 +167,40 @@ public struct Style: Codable, Hashable, Sendable, Identifiable {
 }
 
 extension Style {
+    /// What there is room for at the end of the suggestions.
+    public enum Beside: String, Codable, CaseIterable, Sendable {
+        case nothing
+        /// For the volume.
+        case knob
+        case microphone
+
+        public var title: String {
+            switch self {
+            case .nothing: "Nothing"
+            case .knob: "Volume knob"
+            case .microphone: "Microphone"
+            }
+        }
+    }
+
+    /// The small ones to choose from: two with fur, one with foam, and four of bare metal.
+    public enum Microphone: String, Codable, CaseIterable, Sendable {
+        case gray, pink
+        case foam, stage, gold, studio, radio
+
+        public var title: String {
+            switch self {
+            case .gray: "Gray fur"
+            case .pink: "Pink fur"
+            case .foam: "Foam"
+            case .stage: "Stage"
+            case .gold: "Gold"
+            case .studio: "Studio"
+            case .radio: "Radio"
+            }
+        }
+    }
+
     /// For a look that is another one in light mode.
     public enum Mode: String, Codable, CaseIterable, Sendable {
         case automatic, light, dark
