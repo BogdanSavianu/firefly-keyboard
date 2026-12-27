@@ -52,6 +52,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - run: brew install xcodegen
+      # Xcode comes without it, and the light needs it.
+      - run: xcodebuild -downloadComponent MetalToolchain
       - name: Turn on an iPhone Duo
         run: |
           id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries | sort_by(.key) | .[].value[] | select(.name == "iPhone Duo")] | last | .udid')
