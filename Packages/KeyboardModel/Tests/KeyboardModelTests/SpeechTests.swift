@@ -66,4 +66,42 @@ import Testing
         pause.hear(try await detector.hear(room))
         #expect(!pause.hasWords)
     }
+
+    /// Room noise alone became "Thank you." and "I don't know.".
+    @Test func nobodySpokeInAnEmptyRoom() async throws {
+        let detector = try VoiceDetector(Self.folder.appending(path: "voice.mlmodelc"))
+        let voice = try #require(SpeechReader.Expected(languages: ["ro"], words: nil, voices: Self.folder).voices.first)
+        var random = SystemRandomNumberGenerator()
+        let room = (0..<40_000).map { _ in Int16.random(in: -60...60, using: &random) }
+        #expect(try await !detector.hasVoice(in: room[...]))
+        #expect(try await detector.hasVoice(in: (room + voice.map { $0 / 30 } + room)[...]))
+        // One word, shorter than what it looks at at a time.
+        #expect(try await detector.hasVoice(in: voice[8000..<11_000]))
+        #expect(try await !detector.hasVoice(in: []))
+        // What is being listened to goes on as if nobody had asked.
+        await detector.begin()
+        let whole = try await detector.hear(voice)
+        await detector.begin()
+        let first = try await detector.hear(Array(voice.prefix(20_000)))
+        _ = try await detector.hasVoice(in: room[...])
+        #expect(try await first + detector.hear(Array(voice.dropFirst(20_000))) == whole)
+    }
+
+    /// The model reads best what is as loud as the voices before it.
+    @Test func quietSoundIsTurnedUp() throws {
+        func loud(_ sound: [Int16]) -> Int { sound.lazy.map { abs(Int($0)) }.max() ?? 0 }
+        let voice = try #require(SpeechReader.Expected(languages: ["ro"], words: nil, voices: Self.folder).voices.first)
+        let usual = SpeechReader.evened(voice[...])
+        #expect(usual.count == voice.count && abs(loud(usual) - loud(voice)) < loud(voice) / 5)
+        for less in [3, 30, 100] as [Int16] {
+            let quiet = SpeechReader.evened(voice.map { $0 / less }[...])
+            #expect(quiet.count == voice.count && abs(loud(quiet) - loud(usual)) < loud(usual) / 5)
+        }
+        // A knock is no voice, nothing stays nothing, and a slice begins where it begins.
+        var knocked = voice.map { $0 / 30 }
+        for at in 100..<160 { knocked[at] = 32_000 }
+        #expect(loud(Array(SpeechReader.evened(knocked[...])[1000...])) > loud(usual) * 4 / 5)
+        #expect(SpeechReader.evened([Int16](repeating: 0, count: 1000)[...]) == [Int16](repeating: 0, count: 1000))
+        #expect(SpeechReader.evened(voice[20_000...]).count == voice.count - 20_000 && SpeechReader.evened([]).isEmpty)
+    }
 }

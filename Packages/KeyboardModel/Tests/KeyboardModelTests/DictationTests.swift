@@ -27,6 +27,7 @@ import Testing
                 case .dropModel: hasModel = false
                 case .read: isReading = true
                 case .stopReading: isReading = false
+                case .confirm(let text, let round): take(.read(text, round: round, field: field))
                 case .write(let text): written.append(text)
                 case .tell(let problem): told.append(problem)
                 }
@@ -61,6 +62,60 @@ import Testing
         phone.take(.microphoneClosed(round: 1))
         phone.take(.read("Mă auzi?", round: 1, field: Self.field))
         #expect(phone.written == ["Mă auzi?"] && phone.told.isEmpty)
+    }
+
+    /// So the words are there as soon as it is clear that nothing follows.
+    @Test func whatWasSaidIsReadAheadInASilence() {
+        var phone = Phone()
+        let short = Array(repeating: 0.0, count: 2), long = Array(repeating: 0.0, count: 7)
+        phone.speak()
+        phone.take(.modelOpened)
+        phone.take(.voice([0.9], round: 1))
+        #expect(phone.take(.voice(short, round: 1)) == [.read(Self.voice, round: 1)])
+        // It was only a breath. What was read until there says nothing any more.
+        phone.take(.heard(Self.voice, round: 1))
+        #expect(phone.take(.voice([0.9], round: 1)) == [.stopReading])
+        #expect(phone.take(.voice(short, round: 1)) == [.read(Self.voice + Self.voice, round: 1)])
+        phone.take(.read("Mă auzi acum?", round: 1, field: Self.field))
+        #expect(phone.written.isEmpty && phone.dictation.stage == .listening)
+        phone.take(.voice(long, round: 1))
+        #expect(phone.written == ["Mă auzi acum?"] && phone.dictation.stage == .off && !phone.listens && phone.dictation.seconds == 2)
+        // One that takes longer is waited for.
+        phone.speak()
+        phone.take(.voice([0.9] + short, round: 2))
+        #expect(phone.take(.voice(long, round: 2)) == [.closeMicrophone(round: 2)] && phone.dictation.stage == .writing)
+        phone.take(.microphoneClosed(round: 2))
+        phone.take(.read("Da.", round: 2, field: Self.field))
+        #expect(phone.written.last == "Da.")
+        // iOS is short of memory: the model isn't kept for it, and is opened again at the end.
+        phone.speak()
+        phone.take(.voice([0.9] + short, round: 3))
+        #expect(phone.take(.warned) == [.stopReading, .dropModel])
+        phone.take(.voice(long, round: 3))
+        #expect(phone.take(.microphoneClosed(round: 3)) == [.openModel] && phone.take(.modelOpened) == [.read(Self.voice, round: 3)])
+        phone.take(.read("Nu.", round: 3, field: Self.field))
+        #expect(phone.written.last == "Nu.")
+        // One that failed is done again.
+        phone.speak()
+        phone.take(.voice([0.9] + short, round: 4))
+        phone.take(.read(nil, round: 4, field: Self.field))
+        phone.take(.voice(long, round: 4))
+        #expect(phone.take(.microphoneClosed(round: 4)) == [.read(Self.voice, round: 4)])
+        phone.take(.cancelled)
+        // After a tap there may be one more word in the last of the sound.
+        phone.speak()
+        phone.take(.voice([0.9] + short, round: 5))
+        phone.take(.read("Da.", round: 5, field: Self.field))
+        phone.take(.finished)
+        #expect(phone.take(.microphoneClosed(round: 5)) == [.read(Self.voice, round: 5)])
+        // The words keep to their field.
+        phone.take(.cancelled)
+        phone.speak()
+        phone.take(.voice([0.9] + short, round: 6))
+        phone.take(.read("Da.", round: 6, field: Self.field))
+        phone.field = UUID()
+        phone.take(.voice(long, round: 6))
+        #expect(phone.written.count == 3 && phone.told == [.notWritten])
     }
 
     @Test func itWaitsLongerForTheFirstWord() {
@@ -220,7 +275,7 @@ import Testing
             for _ in 0..<60 {
                 let round = max(phone.dictation.round - Int.random(in: 0...1, using: &random), 0)
                 let wasOn = phone.dictation.stage.isOn
-                let event: Dictation.Event = switch Int.random(in: 0..<14, using: &random) {
+                let event: Dictation.Event = switch Int.random(in: 0..<17, using: &random) {
                 case 0, 1: .began(field: phone.field, problem: nil)
                 case 2: .finished
                 case 3: .cancelled
@@ -231,6 +286,7 @@ import Testing
                 case 10: Bool.random(using: &random) ? .modelFailed : .microphoneFailed(round: round)
                 case 11: .read(String(round), round: round, field: Self.field)
                 case 12: .warned
+                case 13...15: .voice([[0.9], [0, 0], [0, 0, 0, 0, 0]].randomElement(using: &random)!, round: round)
                 default: Bool.random(using: &random) ? .left : .field(UUID(), isPrivate: false)
                 }
                 let count = phone.written.count

@@ -4,6 +4,8 @@ import Foundation
 public struct Pause: Equatable, Sendable {
     /// So long after the last word it is over, in seconds. People stop for a breath or a thought, and that is shorter.
     public static let afterWords = 2.0
+    /// After this it may be over, and what was said is read ahead.
+    public static let short = 0.4
     /// So long somebody may think before the first word.
     public static let beforeWords = 6.0
     /// A voice begins above the first and lasts until it is below the second, so that a soft end of a word still counts.
@@ -16,6 +18,7 @@ public struct Pause: Equatable, Sendable {
 
     public init() {}
 
+    public var isShort: Bool { hasWords && silence >= Self.short }
     public var isOver: Bool { silence >= (hasWords ? Self.afterWords : Self.beforeWords) }
 
     public mutating func hear(_ chances: [Double], each seconds: Double = VoiceDetector.seconds) {

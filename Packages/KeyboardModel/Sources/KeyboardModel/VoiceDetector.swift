@@ -14,6 +14,8 @@ public actor VoiceDetector {
     /// The loudest so far. Somebody who whispers is turned up as far as `most`, and no further when the voice stops: a room isn't a voice.
     private var loudest: Float = 0
     private static let (loud, most) = (Float(0.3), Float(30))
+    /// Quiet rooms stay below it, but a knock may not, and speech is far above (docs/decisions.md).
+    private static let least = 0.4
     private var hidden: MLMultiArray?, cell: MLMultiArray?
 
     /// - Parameter file: the `.mlmodelc`.
@@ -36,6 +38,19 @@ public actor VoiceDetector {
             rest.removeFirst(Self.size)
         }
         return chances
+    }
+
+    /// Whether anybody speaks in all of this. From the sound of an empty room the model for speech makes words that nobody said.
+    /// What is being listened to goes on after it.
+    public func hasVoice(in sound: ArraySlice<Int16>) throws -> Bool {
+        let now = (rest, context, loudest, hidden, cell)
+        defer { (rest, context, loudest, hidden, cell) = now }
+        begin()
+        for start in stride(from: sound.startIndex, to: sound.endIndex, by: Self.size) {
+            let part = sound[start..<min(start + Self.size, sound.endIndex)]
+            if try hear(part + [Int16](repeating: 0, count: Self.size - part.count)).contains(where: { $0 >= Self.least }) { return true }
+        }
+        return false
     }
 
     private func look(at sound: [Float]) throws -> Double {

@@ -12,6 +12,8 @@ public actor SpeechReader {
     /// The piece for no word at all.
     static let nothing = 8192
 
+    /// Of the voices that come with the keyboard, among 1.
+    private static let loudness: Float = 0.1
     /// Between the voice and the sound, in samples.
     private static let gap = 6400
     /// How many readings are followed at once.
@@ -67,14 +69,18 @@ public actor SpeechReader {
     }
 
     /// The words in 16 kHz sound. Longer sound is parted where it is quietest.
-    public func words(in sound: [Int16], expected: Expected) throws -> String {
+    /// - Parameter detector: tells which parts nobody speaks in. Turned up, the silence after the last word would become a word too.
+    public func words(in sound: [Int16], expected: Expected, detector: VoiceDetector?) async throws -> String {
         var (rest, parts, context) = (sound[...], [String](), SpokenWords.context(of: ""))
         let allowed = Set(pieces.filter { expected.allows($0.value) }.keys)
         while rest.count >= Int(Self.rate / 10) {
             try Task.checkCancellation()
             // The end of the window stays silent: the last word is settled only after it.
             let most = Self.window - Self.silence
-            let part = rest.prefix(rest.count <= most ? rest.count : Self.quietest(in: rest.prefix(most)))
+            let taken = rest.prefix(rest.count <= most ? rest.count : Self.quietest(in: rest.prefix(most)))
+            rest = rest.dropFirst(taken.count)
+            if await (try? detector?.hasVoice(in: taken)) == false { continue }
+            let part = Self.evened(taken)
             // After a voice in another language the model says nothing at all, and is sure of that. So it also listens without one, and among all
             // these readings each letter counts. A long sentence tells its language by itself, and has no room for a voice before it.
             let voices = [[]] + expected.voices.filter { $0.count + Self.gap + part.count <= most }
@@ -85,9 +91,20 @@ public actor SpeechReader {
                 parts.append(said)
                 context = SpokenWords.context(of: parts.joined(separator: " "))
             }
-            rest = rest.dropFirst(part.count)
         }
         return parts.joined(separator: " ")
+    }
+
+    /// As loud as the voices that are put before it. Beside a loud voice the model hears a quiet one badly: at a thirtieth it got four times as many
+    /// words of short phrases wrong, and at a hundredth twelve times as many.
+    static func evened(_ sound: ArraySlice<Int16>) -> [Int16] {
+        let size = 400
+        let parts = stride(from: sound.startIndex, through: sound.endIndex - size, by: size)
+        // A fifth of a second is as loud or louder, so a knock on the phone doesn't count.
+        let loud = parts.map { vDSP.rootMeanSquare(floats(sound[$0..<($0 + size)])) }.sorted(by: >).dropFirst(7).first ?? 0
+        guard loud > 0 else { return Array(sound) }
+        let gain = min(loudness / loud, 300)
+        return sound.map { Int16(max(-32768, min(32767, Float($0) * gain))) }
     }
 
     /// Where to part it, in its last five seconds.
@@ -141,7 +158,7 @@ public actor SpeechReader {
     }
 
     /// The likeliest reading. Several are followed at once, since a word only shows at its end whether it is one.
-    private func read(_ sound: ArraySlice<Int16>, after voice: [Int16], _ allowed: Set<Int>, _ words: SpokenWords?, _ context: [String]) throws -> Reading {
+    private func read(_ sound: [Int16], after voice: [Int16], _ allowed: Set<Int>, _ words: SpokenWords?, _ context: [String]) throws -> Reading {
         let first = voice.isEmpty ? 0 : (voice.count + Self.gap) / Self.step
         let (frames, count) = try see(voice + [Int16](repeating: 0, count: first * Self.step - voice.count) + sound)
         let moment = try MLMultiArray(shape: [1, NSNumber(value: Self.width), 1], dataType: .float32)

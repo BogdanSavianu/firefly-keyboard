@@ -212,6 +212,9 @@ begins to hear. The page is kept while the keyboard is open. The simulator hears
 - `SpeechReader` needs `Expected`: the chosen languages, their words, and `Keyboard/Speech` with a sentence in each (a new language needs one there). Numbers in `docs/decisions.md`.
 - Letting only some pieces through can leave no way on: the model is sure of a Cyrillic letter, everything else is hopeless, and there is no reading left. "Nothing here" always stays.
 - A reading of nothing is always the surest one. Readings that began differently can't be compared by their probability alone: each letter has to count.
+- **The page gets the microphone as it is, and that may be quiet.** Turn the sound up before a model reads it (`SpeechReader.evened`), and measure with quiet recordings that
+  have silence around the words: loud ones hid for a day that one Romanian word in six was wrong. Turned up, a silence becomes "Thank you.", also the one after the last word of
+  a long dictation: ask `VoiceDetector.hasVoice` about each part.
 - `VoiceDetector` tells when somebody stops. Loudness alone missed the voice in most noisy recordings. Without its file dictation ends only with a tap.
 - A half-finished `UIVisualEffectView` blur (`Haze`) has to be stopped before it goes. Its mask must be a view.
 

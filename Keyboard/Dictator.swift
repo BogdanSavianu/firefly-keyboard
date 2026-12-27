@@ -66,7 +66,20 @@ final class Dictator {
         return dictation.hasModel || Self.left >= Self.toLoad ? nil : .noMemory
     }
 
+    #if targetEnvironment(simulator)
+        /// The simulator hears only a tone. A sentence put beside the model, 16-bit at 16 kHz, takes its place, then silence.
+        private var sentence: ArraySlice<Int16>?
+        private func pretend(_ event: Dictation.Event) -> Dictation.Event {
+            guard case .heard(let tone, let round) = event, let said = sentence?.prefix(tone.count) else { return event }
+            sentence?.removeFirst(said.count)
+            return .heard(said + [Int16](repeating: 0, count: tone.count - said.count), round: round)
+        }
+    #endif
+
     private func take(_ event: Dictation.Event) {
+        #if targetEnvironment(simulator)
+            let event = pretend(event)
+        #endif
         let before = dictation.stage
         if case .heard(let sound, let round) = event, round == dictation.round {
             health.loudest = max(health.loudest ?? 0, Double(sound.lazy.map { $0.magnitude }.max() ?? 0) / 32768)
@@ -98,6 +111,7 @@ final class Dictator {
         case .stopReading:
             reading?.cancel()
             reading = nil
+        case .confirm(let text, let round): take(.read(text, round: round, field: field()))
         case .write(let text): write(text)
         case .tell(let problem):
             health.problems += 1
@@ -156,14 +170,10 @@ final class Dictator {
     private func read(_ sound: [Int16], _ round: Int) {
         guard let reader else { return take(.read(nil, round: round, field: nil)) }
         let start = CACurrentMediaTime()
-        #if targetEnvironment(simulator)
-            // The simulator hears only a tone. A sentence put beside the model, 16-bit at 16 kHz, takes its place.
-            let sound = Shared.folder.flatMap { try? Data(contentsOf: $0.appending(path: "sentence.pcm")) }
-                .map { $0.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) } } ?? sound
-        #endif
         let (languages, words) = expected()
-        reading = Task { [weak self] in
-            let text = try? await reader.words(in: sound, expected: .init(languages: languages, words: words, voices: Self.speech))
+        reading = Task { [weak self, detector] in
+            let expected = SpeechReader.Expected(languages: languages, words: words, voices: Self.speech)
+            let text = try? await reader.words(in: sound, expected: expected, detector: detector?.value)
             guard !Task.isCancelled, let self else { return }
             health.writing = CACurrentMediaTime() - start
             reading = nil
@@ -177,6 +187,10 @@ final class Dictator {
         resting?.cancel()
         (health, began) = (Health.Speech(), CACurrentMediaTime())
         health.times = 1
+        #if targetEnvironment(simulator)
+            sentence = Shared.folder.flatMap { try? Data(contentsOf: $0.appending(path: "sentence.pcm")) }
+                .map { $0.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }[...] }
+        #endif
         if detector == nil {
             detector = Task.detached { [speech = Self.speech] in speech.flatMap { try? VoiceDetector($0.appending(path: "voice.mlmodelc")) } }
         }
