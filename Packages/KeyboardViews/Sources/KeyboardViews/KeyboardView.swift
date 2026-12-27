@@ -116,6 +116,8 @@ public final class KeyboardView: UIView {
     private var globeButton: UIControl?
     /// Whether Apple's emoji keyboard is among the user's. Only it can put a sticker in: the panel has a button that leads to it.
     public var offersStickers = false
+    /// It comes after this keyboard: a tap on the button goes there at once. Otherwise it opens the list of keyboards.
+    public var stickersAreNext = false
     private weak var globeTarget: AnyObject?
     private var listKeyboards: Selector?
     private var leftGlobe = false
@@ -1264,15 +1266,46 @@ public final class KeyboardView: UIView {
 
     /// Where Apple's keyboard may be split, iOS's switch to the next keyboard can end the app being typed in: iikb and Hex met it
     /// on iOS 27.2. There the lift is not passed on, so a tap opens the list of keyboards, which is safe. The button for stickers
-    /// always opens it: a tap goes to the next keyboard, which may be another than Apple's emoji.
+    /// opens it too, unless the next keyboard is Apple's emoji.
     @objc private func globeTouched(_ button: UIControl, with event: UIEvent) {
         if let touch = event.touches(for: button)?.first {
             let isOn = button.bounds.contains(touch.location(in: button))
             if touch.phase == .began { leftGlobe = false }
             if touch.phase == .moved, !isOn { leftGlobe = true }
-            if board.posture == .openTurned || button !== globeButton, touch.phase == .ended, isOn, !leftGlobe { return }
+            if board.posture == .openTurned || button !== globeButton && !stickersAreNext, touch.phase == .ended, isOn, !leftGlobe {
+                // The list believes that the finger is still there, under its edge, and scrolls. In its middle it doesn't.
+                Task { [weak self, weak button] in
+                    try? await Task.sleep(for: .milliseconds(550))
+                    guard let self, let button, button.window != nil else { return }
+                    _ = globeTarget?.perform(listKeyboards, with: button, with: Resting(over: button))
+                }
+                return
+            }
         }
         _ = globeTarget?.perform(listKeyboards, with: button, with: event)
+    }
+
+    /// A finger that rests over the list of keyboards, where it neither scrolls nor chooses anything.
+    private final class Resting: UIEvent {
+        private final class Finger: UITouch {
+            weak var button: UIView?
+            override var phase: UITouch.Phase { .moved }
+            override var view: UIView? { button }
+            override var window: UIWindow? { button?.window }
+            override var timestamp: TimeInterval { ProcessInfo.processInfo.systemUptime }
+            override func location(in view: UIView?) -> CGPoint { button?.convert(CGPoint(x: -300, y: -90), to: view) ?? .zero }
+            override func previousLocation(in view: UIView?) -> CGPoint { location(in: view) }
+        }
+        private let finger = Finger()
+        init(over button: UIView) {
+            super.init()
+            finger.button = button
+        }
+        override var type: UIEvent.EventType { .touches }
+        override var timestamp: TimeInterval { finger.timestamp }
+        override var allTouches: Set<UITouch>? { [finger] }
+        override func touches(for view: UIView) -> Set<UITouch>? { [finger] }
+        override func touches(for window: UIWindow) -> Set<UITouch>? { [finger] }
     }
 
     @objc private func globeUp() { globePlace.map(rise) }

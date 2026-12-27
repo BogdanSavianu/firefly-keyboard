@@ -72,7 +72,7 @@ phone, change its mark and add the date.
   the keyboard came up, 27 to 60 MB after twelve. So the controller takes everything out of its input view in `deinit` [ours, simulator].
 - **Volume**: `AVAudioSession.outputVolume` can only be read, and there is no call to set it [Apple]. What apps do is move the `UISlider` inside an
   `MPVolumeView`, which Apple does not support. Whether it works from a keyboard, and without Full Access: [check on the phone]. The simulator's has no
-  slider. MediaPlayer is opened only once the knob is there, so others don't pay for it (`SystemVolume`) [ours].
+  slider. Reading it takes 46 ms the first time (simulator), so never on the main thread, and the knob starts where it was last. MediaPlayer is opened only once the knob is there, so others don't pay for it (`SystemVolume`) [ours].
 - What a process shows for the first time is slow: ten SF Symbols took 125 ms, the first page of emoji 66 ms. Ask for them once off the main
   thread when typing pauses [ours, simulator].
 - Read the proxy never after `viewWillDisappear`: it is torn down while the controller lives on, and reading it crashes [iikb].
@@ -113,8 +113,13 @@ teach, and no test of ours would see it.
 - On the open, turned Duo, where Apple's keyboard may be split, iOS 27.2's switch to the next keyboard can end the app being typed in [iikb,
   Hex]. There we don't pass on the lift, so a tap opens the list, and never call `advanceToNextInputMode()`.
 - `UITextInputMode.activeInputModes` can be read in the extension: `primaryLanguage == "emoji"` is Apple's emoji keyboard. No keyboard can be chosen by
-  name, a tap goes to the next in the user's list: a button meant for one of them must not pass on the lift either, so that the list opens. From
-  Apple's emoji, ABC goes to Apple's letters when some are on, else back to ours [ours, simulator].
+  name, a tap goes to the next in the user's list: a button meant for one of them must not pass on the lift either, so that the list opens, unless that one is
+  next: `textInputMode` is ours in `activeInputModes`, in the user's order. From Apple's emoji, ABC goes to Apple's letters when some are on, else back to ours [ours, simulator].
+- **A list whose finger never left scrolls by itself**, as if the finger were held at its lower edge. A lift passed on later is ignored. An event of our
+  own that says the finger moved, to the height of the list's middle and beside it, holds it still, and rows can be tapped [ours, simulator with 12
+  keyboards].
+- **`documentIdentifier` can be missing** once the field has gone, though Apple's header promises one: Swift then ends the process. Ask for it with
+  `perform(#selector(getter:))` [ours, simulator, crash report].
 - Stickers and Genmoji cannot be put in by a keyboard: `UITextDocumentProxy` is a `UIKeyInput`, and `insertAdaptiveImageGlyph` belongs to `UITextInput`
   [SDK 27.3].
 

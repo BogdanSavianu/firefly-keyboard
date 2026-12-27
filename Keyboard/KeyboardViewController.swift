@@ -217,7 +217,10 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillLayoutSubviews()
         guard isShown else { return }
         keyboard.showsGlobe = needsInputModeSwitchKey
-        keyboard.offersStickers = UITextInputMode.activeInputModes.contains { $0.primaryLanguage == "emoji" }
+        let modes = UITextInputMode.activeInputModes
+        let emoji = modes.firstIndex { $0.primaryLanguage == "emoji" }
+        keyboard.offersStickers = emoji != nil
+        keyboard.stickersAreNext = emoji != nil && textInputMode.flatMap(modes.firstIndex).map { ($0 + 1) % modes.count } == emoji
     }
 
     #if DEBUG || MEASURE

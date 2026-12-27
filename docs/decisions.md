@@ -287,8 +287,8 @@ With the last step of the training, on the reporting half, simulated typing with
   the slowest in 1.8 ms (Mac). The letter shows first, in 0.5 ms (the first one 4.6), and what it found is drawn after it, in up to 31 ms while the
   font is new, then under 2 (simulator). Before, a letter waited for the drawing: 51 ms for the first.
 - **Stickers are Apple's to put in.** Only a text field takes one (`UITextInput.insertAdaptiveImageGlyph`), a keyboard's proxy does not, and StickerKit
-  gives nothing to read the user's from. So a button beside the search opens the list of keyboards, where Apple's emoji is one tap away: no keyboard
-  can be chosen by name, and the next one may be another. It is there only while Apple's emoji is among the user's. In the simulator its ABC came
+  gives nothing to read the user's from. So a button beside the search goes to Apple's emoji where that comes right after ours in the user's list, and else
+  opens the list: no keyboard can be chosen by name. It is there only while Apple's emoji is among the user's. In the simulator its ABC came
   back to ours, or went to Apple's English when that was on too.
 
 ### The look, meanwhile
