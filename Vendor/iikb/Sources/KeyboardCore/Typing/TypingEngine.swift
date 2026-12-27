@@ -732,7 +732,7 @@ public struct TypingEngine {
         if report == .changed {
             let shown = document.textBeforeInput
             if replacement?.isRefused(shown) != true { replacement = nil }
-            // Measured: an app refuses within 35 ms. Nobody taps its Send as fast.
+            // Measured in the simulator: an app refuses within 35 ms. Nobody taps its Send as fast.
             if let done = replacement, let clock, (shown ?? "").isEmpty, clock() - done.time < 0.15 { replacement?.leftNothing = true }
             leaveVisited(known)
             deleteHeld = false

@@ -30,39 +30,58 @@ enum CleanUp {
             return true
         }
         // Most of its words were said, at least a third of what was said is there, and a question is still one.
-        return !after.isEmpty && known * 3 >= after.count * 2 && after.count * 3 >= before.count && (!said.contains("?") || clean.contains("?")) && !turns(said, into: after)
+        return !after.isEmpty && known * 3 >= after.count * 2 && after.count * 3 >= before.count && (!said.contains("?") || clean.contains("?")) && !turns(said, into: clean)
     }
 
-    /// Whether a "no" got lost and turned a sentence around. It says yes too often rather than too seldom: then the words stay as they were heard.
-    private static func turns(_ said: String, into after: [String]) -> Bool {
-        let text = plain(said), parts = split(text), before = parts.map(String.init)
-        let gone = Set(after.difference(from: before).removals.map { if case .remove(let offset, _, _) = $0 { offset } else { -1 } })
+    /// Whether a "no" got lost, or came in, and turned a sentence around. It says yes too often rather than too seldom: then the words stay as they were heard.
+    private static func turns(_ said: String, into clean: String) -> Bool {
+        let (text, cleaned) = (plain(said), plain(clean)), parts = split(text)
+        let before = parts.map(String.init), after = words(clean)
+        guard after.count(where: isNegation) <= before.count(where: isNegation) else { return true }
+        var (gone, new) = (Set<Int>(), Set<Int>())
+        for change in after.difference(from: before) {
+            switch change {
+            case .remove(let offset, _, _): gone.insert(offset)
+            case .insert(let offset, _, _): new.insert(offset)
+            }
+        }
+        // Where each word that stayed stands now, and which "no" stands alone, before and after.
+        let places = Dictionary(uniqueKeysWithValues: zip(before.indices.filter { !gone.contains($0) }, after.indices.filter { !new.contains($0) }))
+        let (alone, aloneNow) = (alone(in: text), alone(in: cleaned))
         var end = 0
         while end < before.count {
             let start = end
             while gone.contains(end) { end += 1 }
             defer { end += 1 }
             let kept = (before: before[..<start], after: before[end...])
-            if [kept.before.last, kept.after.first].contains(where: { $0.map(isNegation) == true }) { continue }
+            let beside = [start - 1, end].filter { before.indices.contains($0) && isNegation(before[$0]) }.compactMap { places[$0] }
             for at in start..<end where isNegation(before[at]) {
+                // "No, no, I don't": but in "No, I don't" the first doesn't stand for the other.
+                if beside.contains(where: { !aloneNow.contains($0) || alone.contains(at) }) { continue }
                 // "I can't, um, I can't come": the same words stand there once more.
-                let isTwice = (start...at).contains { kept.after.starts(with: before[$0...at]) } || (at..<end).contains { kept.before.reversed().starts(with: before[at...$0].reversed()) }
+                let isTwice = (start..<at).contains { kept.after.starts(with: before[$0...at]) } || (at + 1..<max(end, at + 1)).contains { kept.before.reversed().starts(with: before[at...$0].reversed()) }
                 // "Tomorrow, no, not tomorrow, on Monday": what it is about went too.
                 let isAbout = at + 1 < end && before[start..<at].contains(before[at + 1])
-                guard isTwice || isAbout || answers.contains(before[at]) && isApart(at, from: start, in: text, parts) else { return true }
+                guard isTwice || isAbout || alone.contains(at) && isApart(at, from: start, in: text, parts) else { return true }
             }
         }
         return false
     }
 
-    /// Whether a "no" takes back what stands before it, as in "at seven, no, at eight" and "I mean no, at eight". "Not me, thanks" and an answer do not.
+    /// Whether a "no" takes back what stands before it, as in "at seven, no, at eight". An answer does not, nor does "Monday yes, Tuesday no".
     private static func isApart(_ at: Int, from start: Int, in text: String, _ parts: [Substring]) -> Bool {
-        let marks = ",;…–—", before = text[..<parts[at].startIndex]
-        guard let next = text[parts[at].endIndex...].first, (marks + ".").contains(next), !parts[..<at].allSatisfy({ isSound(String($0)) }) else { return false }
-        let lead = start == 0 ? before : before[parts[start - 1].endIndex...]
-        if lead.contains(where: marks.contains) || at > start && lead.contains(".") { return true }
-        let sentence = before.lastIndex(where: ".!?".contains).map { before[$0...] } ?? before
-        return sentence.contains(where: marks.contains) && !(at + 1 < parts.count && isSound(String(parts[at + 1])))
+        let marks = ",;…–—"
+        guard at + 1 < parts.count, let next = text[parts[at].endIndex...].first, marks.contains(next) || next == "." && at > start else { return false }
+        guard !parts[..<at].allSatisfy({ isSound(String($0)) }) else { return false }
+        let lead = text[(start == 0 ? text.startIndex : parts[start - 1].endIndex)..<parts[at].startIndex]
+        // "Adică nu, la opt", "I mean no, at eight".
+        return lead.contains(where: marks.contains) || at > start && lead.contains(".") || at > 0 && ["adica", "mean"].contains(parts[at - 1])
+    }
+
+    /// The places of each "no" with nothing right after it: "No, I don't" has one that is and one that isn't.
+    private static func alone(in text: String) -> Set<Int> {
+        let parts = split(text)
+        return Set(parts.indices.filter { answers.contains(String(parts[$0])) && text[parts[$0].endIndex...].first.map(",;.:!?…–—".contains) ?? true })
     }
 
     /// Of the languages of the keyboard: those that can stand alone, and those that belong to other words. The French "ne" is a Romanian word too, and Czech has none of its own.

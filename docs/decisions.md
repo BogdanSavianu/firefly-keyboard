@@ -659,14 +659,17 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
 - **A language model can clean up what the cloud heard**: "um", false starts, "at seven, no, at eight", slips. It is off, and asked for apart, since the words then go to one more
   company, OpenAI, as text. Only what was just dictated is sent, nothing around it. It needs a key from OpenRouter, and each request allows only OpenAI and only if nothing is kept. Rules of our
   own that strike out "um" were built and thrown away the same day: they would hit real words too. GPT-6 Luna did best of three models on 14 sentences, and a thousand cost about 3 cents.
-- **It isn't trusted.** Two thirds of its words must have been said, at least a third of what was said must be there, and a question must still be one. A "not" may only go where the same words
-  stand twice ("I can't, um, I can't"), a "no" also where commas set it apart and it takes something back ("at seven, no, at eight"). Otherwise, or if it takes longer than 3 s and a little more
-  for long texts, the words are written as they were heard (`CleanUp.keeps`). Measured with 3,258 real sentences that have a "nu" or a "not", which was taken out in four ways: alone, after an
-  "ăăă", with another word at the start, and with an "um" behind it. It saw 98.8 % of 13,032, the first version of the check 74.9 %. Most of the others mean the same ("nici nu", "nici"). The
-  same sentences with a stumble that may go were all let through. What was changed in them was made up by us, not by the model. A wrong one can still get through.
+- **It isn't trusted.** Two thirds of its words must have been said, at least a third of what was said must be there, a question must still be one, and there can't be more "no" and "not" than were
+  heard. One of them may go where the same words stand twice ("I can't, um, I can't"), where another of its kind stands beside it ("no, no"), or together with what it is about ("tomorrow, no, not
+  tomorrow, on Monday"), and a "no" also where it is set apart and takes something back ("at seven, no, at eight"). Otherwise, or if it takes longer than 3 s and a little more for long texts,
+  the words are written as they were heard (`CleanUp.keeps`). Measured with 3,258 real sentences that have a "nu" or a "not", which was taken out in four ways: alone, after an "ăăă", with another
+  word at the start, and with an "um" behind it. It saw 98.9 % of 13,032, the first version of the check 74.9 %. Most of the others can be read both ways or mean the same ("nici nu", "nici"). The
+  same sentences with a stumble that may go were all let through, and so were all 67 good answers of the model we have. What was changed in the sentences was made up by us, not by the model.
+  A wrong one can still get through.
 - **The way back**: the arrow in front of the words, or one undo, writes what was heard instead, until the next key. Delete doesn't: after a long text one often wants only its last letter gone.
-  There is none when the words took the place of a selection, nor after the app changed them. A field too small for what was heard keeps the cleaned words. Who leaves the field while it works
-  loses the words, as before while they were written down, only later: about a second for a sentence, up to six for 600 words.
+  There is none when the words took the place of a selection, nor after the app changed them. A field that refuses what was heard, because it is too long, keeps the cleaned words; one that cuts it off
+  keeps its beginning. An empty field tells a refusal from a sent message by the time: up to 0.15 s after the text (in the simulator a refusal showed within 35 ms, on the phone it wasn't
+  measured). Who leaves the field while it works loses the words, as before while they were written down, only later: about a second for a sentence, up to six for 600 words.
 - **What the cleaning does, measured** on texts, not on voices. Real people's sentences with nothing to clean (Common Voice, 667 words): 6 words changed, as "is" to "are" and "doi" to "2".
   Made-up sentences with hesitations that no instruction was tuned on: 16 kept their meaning, but one lost "Hmm, let me think". 15 more with both languages in one sentence were all right, and none
   was translated. Before the instruction named such words, "deci, nu știu" was dropped 9 times in 12. What sounds like a wish to it is still a weak place: of ten, one was translated and one came

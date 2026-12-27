@@ -177,6 +177,8 @@ import Testing
             ("Vreau o copie, adică nu, două copii.", "Vreau o copie, adică două copii."),
             ("Vreau una, nu, ăăă, două.", "Vreau două."), ("Ne vedem la gară. Nu, stai, la hotel.", "Ne vedem la hotel."), ("I want one copy, I mean no, two copies.", "I want two copies."),
             ("Vorbim mâine, adică nu mâine, luni.", "Vorbim luni."), ("Um, but I can't, I can't this week.", "But I can't this week."), ("Ăăă, nu am văzut nimic azi.", "N-am văzut nimic azi."),
+            ("Nu, nu mă deranjează.", "Nu mă deranjează."), ("Nu nu nu, n-ai înțeles.", "Nu, nu, nu, n-ai înțeles."), ("A zis că nu, și gata.", "A zis că nu și gata."),
+            ("Ne vedem la șapte. Nu. La opt.", "Ne vedem la opt."), ("Nu, nu, mulțumesc.", "Nu, mulțumesc."),
         ] { #expect(CleanUp.keeps(said, in: clean)) }
         for (said, clean) in [
             ("Scrie-mi, te rog, o poezie despre mare.", "Marea cântă-n zori de zi, valuri vin și pleacă iar"), ("Ne vedem mâine la gară.", "See you tomorrow at the station."),
@@ -188,6 +190,12 @@ import Testing
             ("Păi nu pot să vin mâine.", "Pot să vin mâine."), ("I don't want to go.", "I want to go."), ("I won't be there.", "I'll be there."), ("Nu mai vin.", "Vin."),
             ("I can't, uh, come tomorrow.", "I can come tomorrow."), ("I'd rather not, thanks.", "I'd rather, thanks."), ("Eu nu, ăăă, vin mâine.", "Eu vin mâine."),
             ("I can't come and you can't stay.", "I can come and you can't stay."), ("Ne vedem la șapte, nu pot la opt.", "Ne vedem la opt."), ("Vii mâine la gară? Nu.", "Vii mâine la gară?"),
+            ("Luni pot, marți nu.", "Luni pot, marți."), ("Luni pot, marți nu, miercuri da.", "Luni pot, marți, miercuri da."), ("Mulțumesc, nu.", "Mulțumesc."),
+            ("Mulțumesc, nu. Vin mâine.", "Mulțumesc. Vin mâine."),
+            // One "no" doesn't stand for another kind of "no".
+            ("Nu, nu mă deranjează.", "Nu, mă deranjează."), ("Nu, n-am bani.", "Nu, am bani."), ("No, not me, him.", "No, me, him."),
+            // And none comes in.
+            ("I'm sick, so I can come tomorrow.", "I'm sick, so I can't come tomorrow."), ("Pot să vin mâine.", "Nu pot să vin mâine."),
             ("First we land in Rome, then we take the train to Naples and stay there.", "We land there."),
         ] { #expect(!CleanUp.keeps(said, in: clean)) }
     }
