@@ -13,6 +13,8 @@ final class KeyboardViewController: UIInputViewController {
     private var memory = Own.memory.read() ?? Own.Memory()
     /// Between appearing and disappearing. The field must not be read outside of it.
     private var isShown = false
+    /// How often it appeared.
+    private var visits = 0
     private let learning = Learning.shared
     private let health = HealthKeeper.shared
     private let clipboard = ClipboardKeeper()
@@ -95,6 +97,7 @@ final class KeyboardViewController: UIInputViewController {
     @objc private func hostLeft(_ note: Notification) {
         guard isShown, isOurs(note) else { return }
         keyboard.isAway = true
+        clipboard.end()
         save(last: true)
         health.left()
     }
@@ -105,6 +108,7 @@ final class KeyboardViewController: UIInputViewController {
         // Another app's keyboard may have been there meanwhile, and this one gave its pictures back.
         keyboard.layoutIfNeeded()
         startHaptics()
+        watchClipboard()
         health.opened(again: true, showsGlobe: keyboard.showsGlobe)
     }
 
@@ -121,6 +125,7 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillAppear(animated)
         health.appearing()
         isShown = true
+        visits += 1
         readSettings()
         keyboard.chooseLook()
         keyboard.come()
@@ -151,9 +156,11 @@ final class KeyboardViewController: UIInputViewController {
             // The clipboard's panel says that it needs Full Access.
             guard hasFullAccess else { return keyboard.board.open(.clipboard) }
             // iOS may ask first. If anything was typed meanwhile, or in another field, it would land in the wrong place.
-            let before = keyboard.board.engine.text.before
-            ClipboardKeeper.read { [weak self] in
-                guard case .text(let text, _) = $0, let self, isShown, keyboard.board.engine.text.before == before else { return }
+            let (before, field, visit) = (keyboard.board.engine.text.before, textDocumentProxy.documentIdentifier, visits)
+            PhoneClipboard.read { [weak self] in
+                guard case .text(let text, _) = $0, let self, isShown, visits == visit, textDocumentProxy.documentIdentifier == field,
+                    keyboard.board.engine.text.before == before
+                else { return }
                 keyboard.board.write(text)
             }
         case .clipboard: clipboard.open()
@@ -246,6 +253,7 @@ final class KeyboardViewController: UIInputViewController {
         keyboard.hostIsDark = textDocumentProxy.keyboardAppearance == .dark
         keyboard.pad = field.pad
         keyboard.board.sync(field.traits)
+        clipboard.fieldChanged()
     }
 
     private func takeWords() {

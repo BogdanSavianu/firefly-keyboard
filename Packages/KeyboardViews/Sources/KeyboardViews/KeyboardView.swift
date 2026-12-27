@@ -1287,6 +1287,7 @@ public final class KeyboardView: UIView {
     }
 
     private var isSeen: Bool { isActive && !isAway }
+    public static var isAnySeen: Bool { living.allObjects.contains(where: \.isSeen) }
 
     private func rest() {
         guard !rests else { return }

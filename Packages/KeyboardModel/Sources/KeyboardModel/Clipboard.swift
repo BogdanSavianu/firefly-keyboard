@@ -48,6 +48,8 @@ public struct Clipboard: Codable, Sendable, Equatable {
     public var seen: Int?
     /// Whether iOS let the last one be read without asking the person first. It doesn't say, so this is told by the time it took.
     public var isAllowed = false
+    /// The keyboard went in a private field, and nobody has looked yet whether something was copied from it.
+    public var isUnsure: Bool?
 
     static let capacity = 200
     static let textLength = 5_000

@@ -19,7 +19,14 @@ extension SettingsModel {
         guard settings.clipboard.isOn else { return }
         // The last text is still on the phone's clipboard and must not come back. Whether iOS asks first is worth knowing still.
         var empty = Clipboard()
-        (empty.seen, empty.isAllowed) = (UIPasteboard.general.changeCount, isAllowed)
+        (empty.isUnsure, empty.isAllowed) = (true, isAllowed)
         Kept.clipboard.write(.init(clears: settings.clipboard.clears, empty))
+        // Which one that is can take iOS seconds to say. Until then the keyboard takes the first it finds for it.
+        Task.detached { [clears = settings.clipboard.clears, empty] in
+            let count = UIPasteboard.general.changeCount
+            guard var copy = Kept.clipboard.copy(), copy.clears == clears, copy.value == empty else { return }
+            (copy.value.seen, copy.value.isUnsure) = (count, nil)
+            Kept.clipboard.write(copy)
+        }
     }
 }

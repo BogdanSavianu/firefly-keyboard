@@ -108,6 +108,20 @@ pictures. The light also made something new to draw on after each pause of three
 Near the limit the light goes first, as nothing else gives back as much at once. And the health page now says what the memory was used for, at each
 opening and when it ran short. Pictures only the graphics chip sees are in no list of iOS's: they show as "Not listed".
 
+**Apple's keyboard instead of ours, with every count at 0.** Found in the simulator:
+
+- **An install does it.** An app that is still open when a new build is installed looks for the old copy of the keyboard ("no such plugin", in its own log) and
+  shows Apple's. 3 times in 4 installs with Safari left open, never when Safari was started anew. The next time the field is tapped ours is there. No code of
+  ours runs, so nothing is counted and nothing can be done. Whoever installs several builds a day sees it often. Not proven to be the reason on the phone.
+- When the keyboard's process ends while it starts, Apple's comes too. The note about a start was written a moment later, so an end in between left nothing. Now
+  an empty file is there before any other code of ours, and the health page tells apart a start that iOS ended before our code and one that ended in it.
+- When the keyboard freezes while it opens, for 8 or for 25 seconds, the panel stays empty and then ours comes. The health page notes freezes now.
+
+**The clipboard is asked beside the keys.** Others report that iOS takes 5 to 15 seconds to say whether it changed, after a copy on a Mac nearby. Ours asked on
+the main thread, at each opening and every second. Not seen here, but no key would have worked meanwhile. As an answer can now come late, what counts is every
+field since the question: was one of them private, the copy is never read. That
+a private field is open is written down at once, as iOS may end us there.
+
 ## Step 2: words
 
 - **One list of words for both languages, and one of pairs for each** (`Tools/words`). Counted in 735 million words of Romanian web pages

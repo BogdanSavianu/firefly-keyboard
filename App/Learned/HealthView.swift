@@ -16,6 +16,7 @@ struct HealthView: View {
                 }
                 Readings {
                     LabeledContent("Didn't finish opening", value: health.failedToStart.count, format: .number)
+                    LabeledContent("Ended before it began", value: health.neverBegan.count, format: .number)
                     LabeledContent("Ended while open", value: health.ended.count, format: .number)
                     LabeledContent("Low memory warnings", value: health.memoryWarnings, format: .number)
                     if let last = health.starts.last {
@@ -75,6 +76,13 @@ struct HealthView: View {
                 }
                 if let problem = health.hapticsProblem {
                     Readings { LabeledContent("Haptics", value: problem) }
+                }
+                if !health.stalls.isEmpty {
+                    Readings("Didn't answer") {
+                        ForEach(health.stalls.reversed(), id: \.self) { stall in
+                            LabeledContent { Text(seconds(stall.seconds)) } label: { Text(stall.began, format: .dateTime) }
+                        }
+                    }
                 }
                 let bad = (health.failedToStart + health.ended).sorted(by: >)
                 if !bad.isEmpty {

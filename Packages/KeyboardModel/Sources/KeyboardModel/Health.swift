@@ -290,6 +290,29 @@ public struct Health: Codable, Hashable, Sendable {
         }
     }
 
+    /// The main thread didn't answer for this long.
+    public struct Stall: Codable, Hashable, Sendable {
+        public var began: Date
+        public var seconds: Double
+    }
+
+    private var stalled: [Stall]?
+    public var stalls: [Stall] { stalled ?? [] }
+
+    /// Told again and again while it lasts.
+    public mutating func stalled(since began: Date, _ seconds: Double) {
+        stalled = (stalls.filter { $0.began != began } + [Stall(began: began, seconds: seconds)]).suffix(Self.capacity)
+    }
+
+    private var unbegun: [Date]?
+    /// Ended before any code of ours ran.
+    public var neverBegan: [Date] { unbegun ?? [] }
+
+    public mutating func settle(_ crumbs: [Crumbs.Found]) {
+        failedToStart = (failedToStart + crumbs.filter(\.isOurs).map(\.date)).suffix(Self.capacity)
+        unbegun = (neverBegan + crumbs.filter { !$0.isOurs }.map(\.date)).suffix(Self.capacity)
+    }
+
     /// The middle one, and the slowest of the last fifty.
     public var usualStart: Double? { starts.isEmpty ? nil : starts.map(\.seconds).sorted()[starts.count / 2] }
     public var slowestStart: Double? { starts.map(\.seconds).max() }

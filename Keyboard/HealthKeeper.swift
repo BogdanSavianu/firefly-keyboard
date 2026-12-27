@@ -9,7 +9,7 @@ final class HealthKeeper {
     static let shared = HealthKeeper()
 
     private let process = UUID().uuidString
-    private let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+    private nonisolated static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
     private var isStarted = false
     private var clock = Health.Clock(process: HealthKeeper.begin)
     private var hasLooked = false
@@ -17,37 +17,42 @@ final class HealthKeeper {
     private var warnings = 0
     private var isCounting = false
     private var heard = -Double.infinity
+    private let crumbs = Crumbs()
+    private let stalls = StallWatch { began, seconds in Kept.later { HealthKeeper.write { $0.stalled(since: began, seconds) } } }
 
     private func change(last: Bool = false, _ change: @escaping @Sendable (inout Health) -> Void) {
-        Kept.later(last: last) { [build] in
-            var health = Kept.health.copy() ?? .init(Health())
-            health.value.use(build: build)
-            change(&health.value)
-            Kept.health.write(health)
-        }
+        Kept.later(last: last) { Self.write(change) }
+    }
+
+    private nonisolated static func write(_ change: (inout Health) -> Void) {
+        var health = Kept.health.copy() ?? .init(Health())
+        health.value.use(build: build)
+        change(&health.value)
+        Kept.health.write(health)
     }
 
     func starting() {
+        stalls.start()
         guard !isStarted else { return }
         clock.waited(until: Self.now)
-        mark()
+        crumbs.begin()
         look()
     }
 
     /// It can be shown. iOS may never do that, and end it: that is no failed start.
     func ready() {
+        if !KeyboardView.isAnySeen { stalls.stop() }
         guard !isStarted else { return }
         clock.worked(until: Self.now)
-        change { [process] in $0.unmark(process: process) }
+        crumbs.finish()
     }
 
     func appearing() {
+        stalls.start()
         guard !isStarted else { return }
         clock.waited(until: Self.now)
-        mark()
+        crumbs.begin()
     }
-
-    private func mark() { change { [process] in $0.mark(Health.Mark(process: process, isOpen: false)) } }
 
     /// - Parameter again: it was never closed, only the app was away.
     func opened(again: Bool = false, showsGlobe: Bool) {
@@ -66,9 +71,17 @@ final class HealthKeeper {
             if let start { $0.started(start) }
             $0.mark(Health.Mark(process: process, isOpen: true))
         }
+        // Only once that is written.
+        Kept.later { [crumbs] in crumbs.finish() }
+        stalls.start()
     }
 
-    func left() { change(last: true) { [process] in $0.unmark(process: process) } }
+    func left() {
+        if !KeyboardView.isAnySeen { stalls.stop() }
+        // Closed before it was all there: nothing failed.
+        crumbs.finish()
+        change(last: true) { [process] in $0.unmark(process: process) }
+    }
 
     /// Reads the memory now, and writes it down later.
     func note(_ moment: Health.Moment) {
@@ -125,6 +138,13 @@ final class HealthKeeper {
     private func look() {
         guard !hasLooked else { return }
         hasLooked = true
+        let unfinished = crumbs.others()
+        if !unfinished.isEmpty {
+            Task {
+                guard (try? await Task.sleep(for: .seconds(5))) != nil, case let left = crumbs.settle(unfinished), !left.isEmpty else { return }
+                change { $0.settle(left) }
+            }
+        }
         Task { [process] in
             let found = (Kept.health.read()?.marks ?? []).filter { $0.process != process }
             guard !found.isEmpty, (try? await Task.sleep(for: .seconds(5))) != nil else { return }

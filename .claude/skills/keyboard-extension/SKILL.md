@@ -27,6 +27,12 @@ phone, change its mark and add the date.
 - An app can refuse all custom keyboards (`shouldAllowExtensionPointIdentifier`) [Apple].
 - **When our process ends while it starts, iOS shows its own keyboard, also when the user never added it** [ours, simulator]. The user sees "the
   wrong keyboard opened". Treat every crash as severe. The app's health screen counts openings that did not finish.
+- **After an install, each app that was still open can show Apple's keyboard once** ("no such plugin (uuid not found)" in that app's log), then ours again [ours,
+  simulator, 3 of 4]. Ask when the last install was before looking for a crash. In tests, start the app anew after an install.
+- A frozen main thread does not bring Apple's keyboard: the panel stays empty, also for 25 seconds, then ours comes [ours, simulator]. So look for what ends the
+  process. `Crumbs` says how far a start got, `StallWatch` notes freezes: both are on the health page.
+- **Never ask `UIPasteboard` anything on the main thread**, not even `changeCount`: with a Mac nearby it can take many seconds [others]. `PhoneClipboard` asks
+  beside it, and `ClipboardWatch` decides what a late answer may still read.
 - Count crashes by "Terminating app" in the simulator's log; the report files come up to a minute late. A crash in `ExtensionFoundation`
   (`___nsx_pingHost`) right after the extension was killed by force is iOS's own; see [docs/decisions.md](../../../docs/decisions.md) [ours].
 
