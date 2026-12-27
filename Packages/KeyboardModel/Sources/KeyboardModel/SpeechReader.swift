@@ -32,7 +32,7 @@ public actor SpeechReader {
     }
 
     /// The words in 16 kHz sound. Longer sound is parted where it is quietest.
-    public func words(in sound: [Float]) throws -> String {
+    public func words(in sound: [Int16]) throws -> String {
         var (rest, parts) = (sound[...], [String]())
         while rest.count >= Int(Self.rate / 10) {
             try Task.checkCancellation()
@@ -47,18 +47,22 @@ public actor SpeechReader {
     }
 
     /// Where to part it, in its last five seconds.
-    private static func quietest(in sound: ArraySlice<Float>) -> Int {
+    private static func quietest(in sound: ArraySlice<Int16>) -> Int {
         let size = 1600
-        func loudness(_ at: Int) -> Float { vDSP.rootMeanSquare(sound[(sound.startIndex + at)..<(sound.startIndex + at + size)]) }
+        func loudness(_ at: Int) -> Float { vDSP.rootMeanSquare(Self.floats(sound[(sound.startIndex + at)..<(sound.startIndex + at + size)])) }
         let places = stride(from: max(sound.count - 80_000, 0), through: sound.count - size, by: size / 2)
         return places.min { loudness($0) < loudness($1) }.map { $0 + size / 2 } ?? sound.count
     }
 
-    private func read(_ sound: ArraySlice<Float>) throws -> String {
+    private static func floats(_ sound: ArraySlice<Int16>) -> [Float] {
+        vDSP.multiply(1 / 32768, vDSP.integerToFloatingPoint(sound, floatingPointType: Float.self))
+    }
+
+    private func read(_ sound: ArraySlice<Int16>) throws -> String {
         let input = try MLMultiArray(shape: [1, NSNumber(value: Self.window)], dataType: .float32)
         input.withUnsafeMutableBufferPointer(ofType: Float.self) { room, _ in
             room.update(repeating: 0)
-            _ = room.update(from: sound)
+            _ = room.update(from: Self.floats(sound))
         }
         let length = min(Self.window, sound.count + Self.silence)
         let heard = try hearing.prediction(from: Self.pack(["audio_signal": input, "audio_length": Self.number(length, [1])]))

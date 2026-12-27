@@ -5,7 +5,7 @@ import UIKit
 
 /// Joins the keyboard to the app it is in. Everything it does is in `Board` and `KeyboardView`.
 ///
-/// There is no networking code in this extension. It keeps the emoji picked last, the words it learns and where taps land, and the
+/// There is no networking code in this extension. What is said is written by a model on the phone, and never kept. It keeps the emoji picked last, the words it learns and where taps land, and the
 /// correction log and the clipboard's history when those are on.
 final class KeyboardViewController: UIInputViewController {
     private lazy var document = ProxyDocument { [weak self] in self?.textDocumentProxy }
@@ -33,9 +33,7 @@ final class KeyboardViewController: UIInputViewController {
         private var isDrawn = false
     #endif
 
-    #if MICTEST
-        private let microphone = MicrophoneTest()
-    #endif
+    private let dictator = Dictator()
 
     override func loadView() {
         let view = ClickingView(frame: .zero, inputViewStyle: .keyboard)
@@ -56,16 +54,10 @@ final class KeyboardViewController: UIInputViewController {
             keyboard.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             keyboard.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
-        #if MICTEST
-            microphone.field = { [weak self] in self?.textDocumentProxy.documentIdentifier }
-            microphone.write = { [weak self] in
-                guard let self, isShown else { return }
-                // Something may have been typed while the words were on their way.
-                let isApart = keyboard.board.engine.text.before.last?.isWhitespace ?? true
-                keyboard.board.write((isApart ? "" : " ") + $0)
-            }
-            microphone.add(to: view)
-        #endif
+        dictator.field = { [weak self] in self?.textDocumentProxy.documentIdentifier }
+        dictator.hasAccess = { [weak self] in self?.hasFullAccess ?? false }
+        dictator.write = { [weak self] in if let self, isShown { keyboard.board.write(said: $0) } }
+        dictator.join(keyboard, in: view)
         keyboard.setGlobe(self, #selector(handleInputModeList(from:with:)))
         keyboard.movesVolume = true
         keyboard.board.emojiHistory = memory.emoji
@@ -110,9 +102,7 @@ final class KeyboardViewController: UIInputViewController {
     /// The app went away with the keyboard still open: iOS may end us now, and nothing is wrong with that.
     @objc private func hostLeft(_ note: Notification) {
         guard isShown, isOurs(note) else { return }
-        #if MICTEST
-            microphone.leave()
-        #endif
+        dictator.leave()
         keyboard.isAway = true
         clipboard.end()
         save(last: true)
@@ -132,9 +122,7 @@ final class KeyboardViewController: UIInputViewController {
     /// iOS keeps the input view of every keyboard it has shown, with all that is in it (3 MB each time, on iOS 27.3). So nothing is
     /// left in it.
     isolated deinit {
-        #if MICTEST
-            microphone.leave()
-        #endif
+        dictator.leave()
         viewIfLoaded?.subviews.forEach { $0.removeFromSuperview() }
         #if DEBUG || MEASURE
             speed.say("SPEED left")
@@ -184,6 +172,7 @@ final class KeyboardViewController: UIInputViewController {
                 keyboard.board.write(text)
             }
         case .clipboard: clipboard.open()
+        case .dictation: dictator.begin()
         default: break
         }
     }
@@ -238,9 +227,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        #if MICTEST
-            microphone.leave()
-        #endif
+        dictator.leave()
         guard isShown else { return }
         if keyboard.board.engine.tally != saved { health.note(.typed) }
         let light = keyboard.takeLightCount()
@@ -266,9 +253,7 @@ final class KeyboardViewController: UIInputViewController {
         super.didReceiveMemoryWarning()
         // Before anything is let go.
         health.warned()
-        #if MICTEST
-            microphone.warned()
-        #endif
+        dictator.warned()
         keyboard.trimMemory()
     }
 
@@ -280,9 +265,7 @@ final class KeyboardViewController: UIInputViewController {
         keyboard.pad = field.pad
         keyboard.board.sync(field.traits)
         clipboard.fieldChanged()
-        #if MICTEST
-            microphone.fieldChanged(isAllowed: keyboard.barHeight > 0 && !field.traits.isPrivate)
-        #endif
+        dictator.fieldChanged(isPrivate: field.traits.isPrivate)
     }
 
     private func takeWords() {

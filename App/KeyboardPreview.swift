@@ -16,6 +16,8 @@ struct KeyboardPreview: UIViewRepresentable {
     var showsGlobe = false
     /// Only down to the first letters, fading away under them: for what changes nothing below.
     var isCut = false
+    /// The blocks move as if somebody spoke.
+    var isListening = false
     /// Smaller than there is room for, to be no higher than this.
     var highest = Double.infinity
     /// A tap chooses one of these keys, and no key types.
@@ -30,6 +32,7 @@ struct KeyboardPreview: UIViewRepresentable {
         view.keyboard.picking = picking
         view.keyboard.picked = picked
         (view.keyboard.allowsBar, view.keyboard.samples, view.keyboard.showsGlobe) = (showsBar, words, showsGlobe)
+        view.keyboard.showsExample = isListening
         view.keyboard.accessibilityLabel = label
         // As one picture it is described at once. Keys to choose from are found one by one.
         view.keyboard.isAccessibilityElement = picking == nil

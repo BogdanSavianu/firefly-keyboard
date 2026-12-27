@@ -4,6 +4,8 @@ import UIKit
 
 /// Parts of a look as small pictures, to choose them by.
 public enum LookPicture {
+    public static func microphone(_ which: Style.Microphone) -> UIImage? { MicrophoneView.picture(which) }
+
     /// One letter's key.
     /// - Parameter height: how high it is drawn, in points.
     public static func key(_ letter: String, in style: Style, height: Double, scale: Double) -> UIImage? {

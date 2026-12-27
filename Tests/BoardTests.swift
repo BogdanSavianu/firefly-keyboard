@@ -13,7 +13,7 @@ extension ViewTests {
             var style = Style.night
             style.mode = look == "day" ? .light : .dark
             style[holesInDark: look == "night"] = true
-            (style.hasKnob, style.light.press) = (true, .ring)
+            (style.beside, style.light.press) = (.knob, .ring)
             return style
         }
 
@@ -602,7 +602,7 @@ extension ViewTests {
             Self.turn(knob, by: 0.2)
             #expect(knob.level > 0.6)
             // It goes with the knob.
-            view.board.settings.style.hasKnob = false
+            view.board.settings.style.beside = .nothing
             view.setNeedsLayout()
             view.layoutIfNeeded()
             #expect(view.shownKnob == nil && view.subviews.count == before - 1)

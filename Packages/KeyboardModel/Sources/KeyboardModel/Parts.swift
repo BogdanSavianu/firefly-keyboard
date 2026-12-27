@@ -3,7 +3,7 @@ import Foundation
 /// What can be put back alone: each section of the app, and each part of a look.
 extension Settings {
     public enum Part: CaseIterable, Sendable {
-        case rows, tools, hotkeys, shortcuts, clipboard, text, keys, feel
+        case rows, tools, hotkeys, shortcuts, clipboard, dictation, text, keys, feel
     }
 
     public mutating func reset(_ part: Part) {
@@ -20,6 +20,7 @@ extension Settings {
             let (isOn, clears) = (clipboard.isOn, clipboard.clears)
             clipboard = usual.clipboard
             (clipboard.isOn, clipboard.clears) = (isOn, clears)
+        case .dictation: dictation = usual.dictation
         case .text:
             (corrects, capitalizes) = (usual.corrects, usual.capitalizes)
             (doubleSpacePeriod, smartPunctuation) = (usual.doubleSpacePeriod, usual.smartPunctuation)
@@ -64,7 +65,8 @@ extension Style {
         let original = original
         switch part {
         case .housing:
-            (housing, hasKnob, plate) = (original.housing, original.hasKnob, original.plate)
+            (housing, plate) = (original.housing, original.plate)
+            (beside, microphone) = (original.beside, original.microphone)
             // A copy from when Night and Day were two looks has only one side.
             isNight = original.isBoth && !isBoth ? letters.cap.luminance < 0.18 : original.isNight
         case .keys:

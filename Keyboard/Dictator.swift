@@ -1,0 +1,172 @@
+import KeyboardModel
+import KeyboardViews
+import UIKit
+import os
+
+/// Does what `Dictation` decides, with the phone's microphone and the model that the app downloaded. What was said stays in memory until it is
+/// written, and is never kept.
+final class Dictator {
+    /// Which field this is.
+    var field: () -> UUID? = { nil }
+    var hasAccess: () -> Bool = { false }
+    var write: (String) -> Void = { _ in }
+
+    private weak var keyboard: KeyboardView?
+    private let microphone = Microphone()
+    private var dictation = Dictation()
+    private var reader: SpeechReader?
+    /// One for the whole process: two models at once would be too much.
+    private static var loading: Task<SpeechReader, any Error>?
+    private var reading: Task<Void, Never>?
+    private var resting: Task<Void, Never>?
+    private var watching: Task<Void, Never>?
+    private var health = Health.Speech()
+    private var began = 0.0
+
+    /// What opening it needs to be free, after Hex's figures on a phone, in MB.
+    private static let toLoad = 60.0
+    /// So long after the last time the model goes.
+    private static let rest = Duration.seconds(120)
+
+    /// - Parameter view: where the page with the microphone can be.
+    func join(_ keyboard: KeyboardView, in view: UIView) {
+        (self.keyboard, microphone.place) = (keyboard, view)
+        microphone.tell = { [weak self] in self?.take($0) }
+        keyboard.finishDictation = { [weak self] in self?.take(.finished) }
+        keyboard.cancelDictation = { [weak self] in self?.take(.cancelled) }
+    }
+
+    func begin() { take(.began(field: field(), problem: problem)) }
+    func fieldChanged(isPrivate: Bool) { if dictation.stage.isOn { take(.field(field(), isPrivate: isPrivate)) } }
+    /// The microphone and the model go with the keyboard.
+    func leave() { take(.left) }
+    func warned() { take(.warned) }
+
+    private var problem: Dictation.Problem? {
+        if !hasAccess() { return .noAccess }
+        if !SpeechModel.isHere { return .noModel }
+        return dictation.hasModel || Self.left >= Self.toLoad ? nil : .noMemory
+    }
+
+    private func take(_ event: Dictation.Event) {
+        let before = dictation.stage
+        if case .heard(let sound, let round) = event, round == dictation.round { keyboard?.hear(sound) }
+        let effects = dictation.take(event)
+        let now = dictation.stage
+        if now != before {
+            if !before.isOn { start() }
+            if now == .listening { health.microphone = CACurrentMediaTime() - began }
+            if now == .closing || now == .writing, before.isSpeaking { health.said = dictation.seconds }
+            keyboard?.dictation = now
+        }
+        for effect in effects { act(on: effect) }
+        if !now.isOn, before.isOn { end() }
+    }
+
+    private func act(on effect: Dictation.Effect) {
+        switch effect {
+        case .openMicrophone(let round): microphone.open(round)
+        case .closeMicrophone(let round): microphone.close(round)
+        case .dropMicrophone: microphone.drop()
+        case .openModel: load()
+        case .dropModel:
+            if reader == nil { Self.loading?.cancel() }
+            (reader, asked) = (nil, asked + 1)
+        case .read(let sound, let round): read(sound, round)
+        case .stopReading:
+            reading?.cancel()
+            reading = nil
+        case .write(let text): write(text)
+        case .tell(let problem):
+            health.problems += 1
+            keyboard?.tell(problem)
+        }
+    }
+
+    // MARK: The model
+
+    /// Counts how often it was asked for: one that comes too late is let go.
+    private var asked = 0
+
+    private func load() {
+        guard let folder = SpeechModel.folder else { return take(.modelFailed) }
+        asked += 1
+        let (start, before, number) = (CACurrentMediaTime(), Self.loading, asked)
+        before?.cancel()
+        let task = Task {
+            _ = await before?.result
+            try Task.checkCancellation()
+            #if targetEnvironment(simulator)
+                return try await SpeechReader(folder, usesChip: false)
+            #else
+                return try await SpeechReader(folder)
+            #endif
+        }
+        Self.loading = task
+        Task { [weak self] in
+            let result = await task.result
+            if Self.loading == task { Self.loading = nil }
+            guard let self, asked == number else { return }
+            if case .success(let new) = result {
+                reader = new
+                health.model = max(health.model, CACurrentMediaTime() - start)
+                take(.modelOpened)
+            } else {
+                take(.modelFailed)
+            }
+        }
+    }
+
+    private func read(_ sound: [Int16], _ round: Int) {
+        guard let reader else { return take(.read(nil, round: round)) }
+        let start = CACurrentMediaTime()
+        #if targetEnvironment(simulator)
+            // The simulator hears only a tone. A sentence put beside the model, 16-bit at 16 kHz, takes its place.
+            let sound = Shared.folder.flatMap { try? Data(contentsOf: $0.appending(path: "sentence.pcm")) }
+                .map { $0.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) } } ?? sound
+        #endif
+        reading = Task { [weak self] in
+            let text = try? await reader.words(in: sound)
+            guard !Task.isCancelled, let self else { return }
+            health.writing = CACurrentMediaTime() - start
+            reading = nil
+            take(.read(text, round: round))
+        }
+    }
+
+    // MARK: What it takes
+
+    private func start() {
+        resting?.cancel()
+        (health, began) = (Health.Speech(), CACurrentMediaTime())
+        health.times = 1
+        watching?.cancel()
+        watching = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.look()
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+        }
+    }
+
+    private func look() { (health.mostMemory, health.leastLeft) = (max(health.mostMemory, HealthKeeper.used.megabytes), min(health.leastLeft, Self.left)) }
+
+    private func end() {
+        watching?.cancel()
+        look()
+        HealthKeeper.shared.spoke(health)
+        resting = Task { [weak self] in
+            guard (try? await Task.sleep(for: Self.rest)) != nil, let self, !dictation.stage.isOn else { return }
+            take(.warned)
+            microphone.drop()
+        }
+    }
+
+    private static var left: Double {
+        #if targetEnvironment(simulator)
+            1000
+        #else
+            Double(os_proc_available_memory()) / 1_048_576
+        #endif
+    }
+}

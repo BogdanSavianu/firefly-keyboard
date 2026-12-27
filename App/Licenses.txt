@@ -4,7 +4,7 @@ MIT License, for these:
 
 iikb, the typing engine. Copyright (c) 2026 Bassim Shahidy
 mmBERT-small, trained further here as the sentence model. Copyright (c) 2026 JHU-CLSP
-Hex, which letters some keys hold. Copyright (c) Christopher Langton
+Hex, which letters some keys hold, and how a keyboard gets a microphone. Copyright (c) Christopher Langton
 emojilib, words for emoji. Copyright (c) 2014 Mu-An Chiou
 gemoji, words for emoji. Copyright (c) 2019 GitHub, Inc.
 
@@ -25,6 +25,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+----------------------------------------
+
+What you dictate is written by Parakeet Ultra, by Moondream, made from parakeet-tdt-0.6b-v3 by NVIDIA and converted for
+iPhone by FluidInference. Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Not changed.
+https://huggingface.co/FluidInference/parakeet-ultra-coreml
 
 ----------------------------------------
 

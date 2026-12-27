@@ -134,7 +134,7 @@ extension ViewTests {
                 settings.wear(look)
                 settings.style.light.press = .ring
                 settings.style[holesInDark: look == "night"] = true
-                settings.style.hasKnob = true
+                settings.style.beside = .knob
                 change(&settings.style)
                 let view = KeyboardView(document: Nowhere(), settings: settings)
                 view.overrideUserInterfaceStyle = look == "day" ? .light : .dark
@@ -158,34 +158,42 @@ extension ViewTests {
             }
         }
 
-        /// The board without its knob, for drawings of what could lie there: Tools/look <simulator id> <folder> drawEmptyBoards.
-        /// At rest, without words, with every key down, and with action keys; and where the keys are.
-        @Test(.enabled(if: folder != nil)) func drawEmptyBoards() throws {
+        /// While somebody speaks, as it is on the screen: Tools/look <simulator id> <folder> drawDictation.
+        @Test(.enabled(if: folder != nil)) func drawDictation() async throws {
             let folder = try #require(Self.folder)
-            for look in ["night", "day"] {
-                for name in ["words", "empty", "down", "tools"] {
-                    var settings = Settings()
-                    settings.capitalizes = false
-                    settings.wear(look)
-                    settings.style.light.press = .off
-                    settings.style.light.background = .off
-                    settings.style[holesInDark: look == "night"] = true
-                    settings.style.hasKnob = false
-                    settings.showsTools = name == "tools"
-                    let view = KeyboardView(document: Nowhere(), settings: settings)
-                    view.overrideUserInterfaceStyle = look == "day" ? .light : .dark
-                    view.updateTraitsIfNeeded()
-                    if name == "words" || name == "tools" {
-                        view.samples = [Suggestion("flo", .literal), Suggestion("flows", .correction), Suggestion("flower", .candidate)]
+            let sound = (0..<3 * Dictation.rate).map { at in
+                let time = Double(at) / Double(Dictation.rate)
+                return Int16(5000 * sin(2 * .pi * 170 * time) + 4000 * sin(2 * .pi * (700 + 300 * sin(time * 9)) * time) + 900 * sin(2 * .pi * 3300 * time))
+            }
+            for look in ["night", "day", "taffy", "gelato", "typewriter"] {
+                for place in ["beside", "tool", "key"] {
+                    let (window, view) = ViewTests.show(Field(), width: 452, words: true) {
+                        $0.wear(look)
+                        if look == "night" || look == "day" { $0.style[holesInDark: look == "night"] = true }
+                        $0.style.beside = place == "beside" ? .microphone : .nothing
+                        $0.showsTools = place != "beside"
+                        $0.tools = [.calculator, .clipboard, .undo, .dictation, .left, .right, .close]
+                        $0.suggests = place != "key"
                     }
-                    view.frame = CGRect(x: 0, y: 0, width: 452, height: 200)
-                    view.layoutIfNeeded()
-                    view.fitItsKeys()
-                    let keys = view.board.grid.rows.joined().map { (name: Theme.name(of: $0.key, on: .letters), frame: $0.frame) }
-                    let picture = view.picture(pressed: name == "down" ? keys.map(\.name) : [], age: 0.2)
-                    try #require(picture?.pngData()).write(to: URL(filePath: "\(folder)/empty-\(look)-\(name).png"))
-                    let places = keys.map { "\($0.name)\t\($0.frame.x)\t\($0.frame.y)\t\($0.frame.width)\t\($0.frame.height)" }
-                    try "\(view.keysTop)\n\(places.joined(separator: "\n"))".write(toFile: "\(folder)/empty-\(name).txt", atomically: true, encoding: .utf8)
+                    window.overrideUserInterfaceStyle = look == "night" ? .dark : .light
+                    view.drawsBoard = true
+                    ViewTests.tap("s", in: view)
+                    ViewTests.tap("t", in: view)
+                    for moment in ["rest", "speaking", "writing"] {
+                        if moment == "speaking" {
+                            view.dictation = .listening
+                            for part in 0..<9 {
+                                view.hear(Array(sound[part * 1024..<(part + 1) * 1024]))
+                                try await Task.sleep(for: .milliseconds(64))
+                            }
+                        }
+                        if moment == "writing" { view.dictation = .writing }
+                        try await Task.sleep(for: .milliseconds(moment == "rest" ? 500 : 420))
+                        let picture = UIGraphicsImageRenderer(bounds: view.frame).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
+                        try #require(picture.pngData()).write(to: URL(filePath: "\(folder)/dictation-\(look)-\(place)-\(moment).png"))
+                    }
+                    view.leave()
+                    window.isHidden = true
                 }
             }
         }

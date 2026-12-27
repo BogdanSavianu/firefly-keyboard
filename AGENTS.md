@@ -10,7 +10,7 @@ where the thumbs land. The task is in [PROMPT.md](PROMPT.md), what others do in 
 - **Text is sacred.** No letter lost, doubled or out of order. No correct word replaced. One tap on delete undoes a correction.
 - **Private.** No networking code in the extension. Never log or store what is typed, beyond the words and tap offsets it learns and the
   correction log and the clipboard history (both off until switched on), which can be seen and deleted in the app. Nothing at all from password,
-  code, email and web fields.
+  code, email and web fields. What is dictated stays in memory until it is written.
 - **It works without Full Access.** What needs it is extra, and says so.
 - **Keys never move.** Only the invisible borders between them learn.
 - **Nothing is better until it is measured**, on sentences not used for tuning, beside the baseline. Say if taps are simulated.

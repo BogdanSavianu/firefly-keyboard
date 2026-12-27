@@ -25,10 +25,19 @@ struct HousingPart: View {
                 .disabled(style.housing?.finish.takesHoles == false)
             KeySwitch(title: "Light through the holes", symbol: "rays", isOn: $style.lightsHoles, share: 0.25)
                 .disabled(style.housing?.showsHoles != true)
-            KeySwitch(title: "Volume knob", symbol: "dial.medium", isOn: $style.hasKnob, share: 0.4)
             KeySwitch(title: "Brass screws", symbol: "circle.and.line.horizontal", isOn: $style.hasScrews, share: 0.55).disabled(!hasCase)
             KeySwitch(title: "Line of color below", symbol: "paintbrush.pointed", isOn: $style.hasStrip, share: 0.7).disabled(!hasCase)
             KeySwitch(title: "Smile on the space bar", symbol: "face.smiling", isOn: $style.smiles, share: 0.85).disabled(!hasCase)
+        }
+        Panel(title: "Beside the words", columns: 3) { KeyChoices(values: Style.Beside.allCases, chosen: $style.beside) { $0.title } }
+        if style.beside == .microphone {
+            Tiles {
+                ForEach(Style.Microphone.allCases, id: \.self) { one in
+                    Tile(title: one.title, isChosen: style.microphone == one) { style.microphone = one } picture: {
+                        if let picture = LookPicture.microphone(one) { Image(uiImage: picture).resizable().scaledToFit().frame(height: 52) }
+                    }
+                }
+            }
         }
         Panel(title: "Color of") {
             KeyChoices(values: hasCase ? [false, true] : [true], chosen: hasCase ? $colorsPlate : .constant(true)) {

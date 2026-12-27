@@ -45,6 +45,7 @@ struct TypingView: View {
                         KeyLink(
                             title: "Clipboard history", symbol: "clipboard",
                             value: model.settings.clipboard.isOn ? String(localized: "On") : String(localized: "Off"), isLow: true) { ClipboardView() }.wholeRow()
+                        KeyLink(title: "Dictation", symbol: "mic", value: dictation, isLow: true) { DictationView() }.wholeRow()
                     }
                     RowsSection()
                     TextSection()
@@ -72,6 +73,11 @@ struct TypingView: View {
     private func choose(_ key: String?) { withAnimation(reducesMotion ? nil : .smooth(duration: 0.3)) { chosen = key } }
 
     private var languages: String { model.settings.languages.compactMap { KeyboardLanguage.named($0)?.name }.joined(separator: ", ") }
+
+    private var dictation: String {
+        let isShown = model.settings.showsMicrophone && SpeechModel.isHere
+        return isShown ? String(localized: "On") : String(localized: "Off")
+    }
 
     /// What autocorrect does, in the bar.
     private var words: [Suggestion] {

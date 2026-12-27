@@ -1,8 +1,8 @@
-"""Draws the small microphone for the bar, with fur that moves. One unit is one point on the screen.
+"""Draws the small microphones for the bar, with fur or without. One unit is one point on the screen.
 
     Blender -b --factory-startup -P Tools/Artisans/microphone.py -- <shape> <color> <out folder> [--winds 0,0.35,0.7,1] [--steps 8] [--dots 8] [--samples 48]
 
-Shapes: lean, lying, foam, ball. A picture for each strength of the wind and each step around its loop.
+Shapes: lean, lying, foam, ball, and of bare metal stage, studio, radio. A picture for each strength of the wind and each step around its loop.
 """
 import math
 import os
@@ -15,8 +15,10 @@ from common import *  # noqa: E402,F403
 COLORS = {
     "gray": (0x0C0B0B, 0x7C7876, 0xFFFFFF, 0xC9CBD1), "black": (0x020202, 0x121214, 0x5C5C66, 0xB9BBC2), "cream": (0x7A5F40, 0xE3CFB0, 0xFFFAF0, 0xD9B978),
     "pink": (0x8E1F55, 0xF07FB2, 0xFFE3EF, 0xE6E3EA), "blue": (0x173F78, 0x5F9FE0, 0xE2F2FF, 0xD5DBE4), "red": (0x4A060C, 0xD5202C, 0xFF8A7E, 0xC9CBD1),
+    # Without fur: what is behind the metal, the handle, the band, the metal.
+    "steel": (0x0A0A0C, 0x1D1E22, 0xE4E6EA, 0xD3D6DC), "gold": (0x3A1D08, 0xF6F1EC, 0xFFD08A, 0xFFCB80), "nickel": (0x15120E, 0xD6C7AC, 0xF0EADF, 0xEDE6D8),
 }
-ROOM = {"lean": (46, 44), "foam": (46, 44), "ball": (46, 44), "lying": (80, 44)}
+ROOM = {"lean": (46, 44), "foam": (46, 44), "ball": (46, 44), "stage": (46, 44), "studio": (46, 44), "radio": (46, 44), "lying": (80, 44)}
 
 
 def noise(p, seed):
@@ -138,13 +140,103 @@ def foam(middle, radius, colors):
     put(mesh, middle, (radius, radius, radius * 1.02))
 
 
+def frame(way):
+    """To the side of a thing that points this way, and to its front, which is what one sees."""
+    way = np.array(way)
+    front = TOWARD - (TOWARD @ way) * way
+    front /= np.linalg.norm(front)
+    return np.cross(front, way), front, way
+
+
+def loop(middle, axes, place, radius, material, turns=48):
+    """A closed wire. - place: an angle to (side, front, along)."""
+    cord([np.array(middle) + sum(v * axis for v, axis in zip(place(math.tau * k / turns), axes)) for k in range(turns + 2)], radius, material)
+
+
+def woven(middle, axes, radius, wire, material, count=8):
+    """Wire woven around a ball: the lines of a cube on it, which meet nowhere in one point."""
+    (side, front, way) = axes
+    # Its corners look away, and its lines run across.
+    (a, b) = ((side + front) / math.sqrt(2), (front - side) / math.sqrt(2))
+    lines = [math.tan((k + 0.5) / count * math.pi / 2 - math.pi / 4) for k in range(count)]
+    for out, one, two in ((way, a, b), (a, b, way), (b, a, way), (-a, b, way), (-b, a, way)):
+        for (p, q) in ((one, two), (two, one)):
+            for line in lines:
+                row = [out + p * line + q * math.tan(math.pi / 4 * s) for s in np.linspace(-1, 1, 13)]
+                cord([np.array(middle) + v / np.linalg.norm(v) * (radius + wire * 0.5 * (1 if (k % 2) else -1)) for k, v in enumerate(row)], wire, material)
+
+
+def stage(foot, way, metals):
+    """One to sing into: a ball of woven wire on a handle."""
+    (inside, handle, band, wire) = metals
+    axes, head = frame(way), np.array(foot) + np.array(way) * 20.5
+    tube(foot - way * 1.5, way, [(0, 2.9, handle), (8.6, 4.3, handle), (13.2, 5.6, band), (15.2, 6.2, None)])
+    put(primitive("ball", "inside", inside, detail=5), head, 8.0)
+    woven(head, axes, 8.5, 0.3, wire)
+    put(primitive("ring", "band", band, major=8.7, minor=0.85, squash=1.3), head, 1, way)
+
+
+def studio(foot, way, metals, gold):
+    """One for a studio: what hears is a gold plate behind wire."""
+    (inside, handle, band, wire) = metals
+    axes = frame(way)
+    (side, front, _) = axes
+    tube(foot - way * 1.5, way, [(0, 5.0, band), (1.6, 6.4, handle), (11.2, 6.4, band), (12.8, 6.6, None)])
+    start, long, wide = np.array(foot) + np.array(way) * 11.2, 10.5, 6.3
+    tube(Vector(start), way, [(0, wide - 1.6, inside), (long + 2, wide - 2.6, None)])
+    disc = primitive("ball", "plate", gold, detail=5)
+    put(disc, start + np.array(way) * 6.2 + front * (wide - 1.8), (3.9, 3.9, 0.7), front)
+    put(primitive("ring", "edge", wire, major=4.0, minor=0.4), start + np.array(way) * 6.2 + front * (wide - 1.6), 1, front)
+
+    def outline(z):
+        # Straight, and round at the top.
+        over = max(0.0, (z - (long - 3.0)) / 6.0)
+        return wide * math.sqrt(max(0.0, 1 - over**2))
+
+    for z in np.linspace(1.4, long - 3, 5):
+        loop(start + np.array(way) * z, axes, lambda a: (wide * math.cos(a), wide * math.sin(a), 0), 0.2, wire)
+    for z in (long - 1.0, long + 1.0, long + 2.4):
+        loop(start + np.array(way) * z, axes, lambda a, r=outline(z): (r * math.cos(a), r * math.sin(a), 0), 0.2, wire)
+    for k in range(26):
+        a = math.tau * k / 26
+        cord([start + np.array(way) * z + (side * math.cos(a) + front * math.sin(a)) * outline(z) for z in (0, 3, 6, long - 3, long - 1.5, long, long + 1.4, long + 2.4, long + 2.9)], 0.2, wire)
+    # A bow over the top, and a band around the foot of the wire.
+    cord([start + side * (wide + 0.1) * math.cos(a) + np.array(way) * ((long - 3) + 6.1 * math.sin(a)) for a in np.linspace(0, math.pi, 17)], 0.6, band)
+    for s in (-1, 1):
+        cord([start + side * s * (wide + 0.1), start + side * s * (wide + 0.1) + np.array(way) * (long - 3)], 0.6, band)
+
+
+def radio(foot, way, metals):
+    """An old one for the radio: ribs of polished metal."""
+    (inside, handle, band, wire) = metals
+    axes, middle = frame(way), np.array(foot) + np.array(way) * 17.0
+    tube(foot - way * 1.5, way, [(0, 2.4, band), (4.0, 2.8, handle), (6.0, 4.0, band), (8.4, 5.2, None)])
+    (w, d, h) = (7.4, 5.6, 9.6)
+
+    def power(v, p):
+        return math.copysign(abs(v) ** p, v)
+
+    def rib(x, size=1.0):
+        # Nearly a box, with everything round.
+        s = (1 - abs(x) ** 3.2) ** (1 / 3.2)
+        return lambda a: (x * w * size, d * s * size * power(math.cos(a), 0.8), h * s * size * power(math.sin(a), 0.8))
+
+    rings = [[tuple(middle + sum(v * axis for v, axis in zip(rib(x, 0.95)(math.tau * k / 64), axes))) for k in range(64)] for x in np.sin(np.linspace(-1.5, 1.5, 33))]
+    loft("inside", rings, inside)
+    for x in np.linspace(-0.88, 0.88, 7):
+        loop(middle, axes, rib(x), 0.72, wire)
+    # Two bands across.
+    for z in (-1.4, 1.4):
+        loop(middle + np.array(way) * z, axes, lambda a: ((w + 0.35) * power(math.cos(a), 0.75), (d + 0.45) * power(math.sin(a), 0.75), 0), 0.6, band)
+
+
 def scene(shape, color, wind, turn):
     begin()
     daylight(1.15)
     colors = COLORS[color]
     steel = plastic("steel", colors[3], 0.24, metal=1.0)
     dark = plastic("dark", 0x1B1C20, 0.45, coat=0.3)
-    rubber = plastic("rubber", 0xD8232B if color in ("gray", "black", "red") else 0xF4F4F6, 0.4, coat=0.2)
+    rubber = plastic("rubber", 0xD8232B if color in ("gray", "black", "red", "steel") else 0xF4F4F6, 0.4, coat=0.2)
     hole = plastic("hole", 0x08080A, 0.8, shine=0.1)
     if shape in ("lean", "foam"):
         foot, head = Vector((11, -11.5, 1.2)), Vector((-3.4, 0.6, 12.0))
@@ -156,7 +248,21 @@ def scene(shape, color, wind, turn):
         if shape == "lean":
             fur(head, way, 3.6, 6.8, 4.6, 30000, colors, wind, turn)
         else:
-            foam(head + way * 1.0, 10.0, colors)
+            foam(head + way * 0.6, 9.2, colors)
+    elif shape in ("stage", "studio", "radio"):
+        foot, head = Vector((11, -11.5, 1.2)), Vector((-3.4, 0.6, 12.0))
+        way = (head - foot).normalized()
+        put(primitive("ring", "socket", steel, major=5.0 if shape != "studio" else 7.0, minor=1.0, squash=0.8), (foot.x, foot.y, 0.5))
+        put(primitive("ball", "hole", hole), (foot.x, foot.y, 0.1), (4.8, 4.8, 0.5) if shape != "studio" else (6.6, 6.6, 0.5))
+        shiny = color == "nickel"
+        metals = (plastic("inside", colors[0], 0.8, shine=0.1), plastic("handle", colors[1], 0.35, coat=0.4, metal=1.0 if shiny else 0.0),
+                  plastic("band", colors[2], 0.2, metal=1.0), plastic("wire", colors[3], 0.3, metal=1.0))
+        if shape == "stage":
+            stage(foot, way, metals)
+        elif shape == "studio":
+            studio(foot, way, metals, plastic("gold", 0xF2B04A, 0.35, metal=0.7, glow=0.25))
+        else:
+            radio(foot, way, metals)
     elif shape == "ball":
         put(primitive("ring", "socket", steel, major=11.2, minor=1.7, squash=0.8), (0, 0, 0.8))
         put(primitive("ball", "hole", hole), (0, 0, 0.1), (10.8, 10.8, 0.6))

@@ -105,6 +105,8 @@ final class HealthKeeper {
         change(last: true) { $0.drew(pictures, late: late, quick: quick, quickTime: quickTime, passed: passed) }
     }
 
+    func spoke(_ speech: Health.Speech) { change { $0.spoke(speech) } }
+
     func typed(_ tally: TypingTally, last: Bool) {
         guard tally.reread > 0 || tally.revisedUndone > 0 else { return }
         change(last: last) { $0.typed(tally) }

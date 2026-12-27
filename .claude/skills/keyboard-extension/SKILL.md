@@ -194,9 +194,14 @@ Apple's guide says keyboards have none [Apple 2017], and iOS refuses to record f
 (`ios/HEXKeyboard/KeyboardWebCapture.swift`, `KeyboardLocalDictation.swift`, `ios/docs/dictation.md`). It needs 32 MB free to begin, and Lockdown
 Mode turns it off.
 
-Tried here (`Keyboard/MicrophoneTest.swift`, only with `MICTEST`): in the simulator the first start takes 2.2 s, since the page has to load, and later
-ones 0.07 s. The page costs the keyboard 5 MB. The simulator seems to give a made-up sound, so a real microphone is still to be tried on the phone. The app has
-to ask for the permission, and both need `NSMicrophoneUsageDescription`.
+So does ours (`Keyboard/Microphone.swift`, needs Full Access): it works on the phone, asks nothing in the keyboard, and the app has to have the permission. App and
+extension both need `NSMicrophoneUsageDescription`. The first start takes a second or two, since the page has to load, and later ones 0.1 s: one must see when it
+begins to hear. The page is kept while the keyboard is open. The simulator hears only a tone: a `sentence.pcm` in the App Group (16-bit, 16 kHz) is read in its place.
+
+- `Dictation` (package) decides, `Dictator` (extension) does, `DictationStage` shows. Every answer carries the round it was asked in, since a page, a model and a
+  reader can each answer after somebody cancelled.
+- What was said is written as pasted text is: nothing is learned from it. Never in a private field, and never in another one than it began in.
+- A half-finished `UIVisualEffectView` blur (`Haze`) has to be stopped before it goes. Its mask must be a view.
 
 Which recognizer, measured on the Mac with one clip of each sentence of FLEURS' dev part (147 Romanian, 150 English, people reading), words wrong:
 

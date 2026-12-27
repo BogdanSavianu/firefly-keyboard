@@ -590,3 +590,18 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
 - **Swiping through the looks changes nothing else.** Each is worn by day and by night, and what somebody
   chose for light mode stays, whichever look they pass.
 - **Forget everything** is one button, and the keyboard's own copy goes with it.
+
+## Dictation
+
+- **Parakeet Ultra on the phone**, chosen by measuring four recognizers in both languages (the table is in the `keyboard-extension` skill). It hears by itself which
+  language is spoken. 633 MB, so the app downloads it for who wants it, over Wi-Fi, and checks every part. Nothing goes online while one speaks.
+- **It is off until somebody puts a microphone on the keyboard**: beside the words, where the volume knob can be instead, or on an action key.
+- **Ten small microphones to choose from**, drawn in Blender like the artisan keys: five with fur, one with foam, and bare ones for the stage (steel or gold), the studio and
+  the radio. They belong to the look, and none of them moves: fur that did was frightening.
+- **While one speaks the keys go out of focus** and small blocks move with the voice in the middle of the bar, low tones at the left. No glow: the keyboard has
+  lights already. A tap anywhere says that all was said, the cross stops it, also while it is written. No key types meanwhile. Without suggestions no bar
+  opens: the blocks are in the microphone's key, and the first other action key is the cross.
+- **The blocks have the light's colors**, or colors of their own. Where the light is off they are as the letters. Each color is made darker or lighter until it can be seen on
+  the case.
+- **What was said is fitted to its sentence**: a space where one is missing, a small letter inside a sentence, no period where the sentence goes on. At the end of a line a
+  space follows, as after a picked word: typing on gave "găsi.zd". It is written as pasted text is, so nothing is learned from it. In a private field there is no microphone.

@@ -14,6 +14,6 @@ let package = Package(
                 "KeyboardModel", .product(name: "KeyboardCore", package: "iikb"),
                 .product(name: "KeyboardWords", package: "KeyboardModel"),
             ],
-            resources: [.copy("Artisans")],
+            resources: [.copy("Artisans"), .copy("Microphones")],
             swiftSettings: [.defaultIsolation(MainActor.self)])
     ])
