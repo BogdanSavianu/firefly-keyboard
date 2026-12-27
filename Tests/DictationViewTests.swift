@@ -124,6 +124,24 @@ extension ViewTests {
             window.isHidden = true
         }
 
+        /// A tap that was meant to end it comes just after it ended by itself. Below it may be return.
+        @Test func aLateTapPressesNothing() async throws {
+            let (window, view) = Self.show(.beside)
+            let place = CGPoint(x: view.bounds.midX, y: view.bounds.maxY - 80)
+            view.dictation = .listening
+            view.dictation = .off
+            #expect(view.hitTest(place, with: nil) is DictationStage)
+            try await Task.sleep(for: .milliseconds(700))
+            #expect(!(view.hitTest(place, with: nil) is DictationStage) && view.dictationStage == nil)
+            // Who ended it with a finger types on at once.
+            view.dictation = .listening
+            view.finishDictation = { [weak view] in view?.dictation = .off }
+            let finish = try #require(view.dictationStage?.accessibilityElements?.first as? UIAccessibilityElement)
+            #expect(finish.accessibilityActivate())
+            #expect(!(view.hitTest(place, with: nil) is DictationStage))
+            window.isHidden = true
+        }
+
         @Test func blocksMoveWithTheVoiceAndGo() async throws {
             let (window, view) = Self.show(.beside)
             view.dictation = .listening

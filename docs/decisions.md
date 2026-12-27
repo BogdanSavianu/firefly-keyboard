@@ -593,8 +593,29 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
 
 ## Dictation
 
-- **Parakeet Ultra on the phone**, chosen by measuring four recognizers in both languages (the table is in the `keyboard-extension` skill). It hears by itself which
-  language is spoken. 633 MB, so the app downloads it for who wants it, over Wi-Fi, and checks every part. Nothing goes online while one speaks.
+- **Parakeet Ultra on the phone**, chosen by measuring four recognizers in both languages (the table is in the `keyboard-extension` skill). 633 MB, so the app downloads it for who wants it, over Wi-Fi, and checks every part. Nothing goes online while one speaks.
+- **It listens for the languages of the keyboard.** By itself the model guesses among 25 languages, and in two words it has little to go by: "mă auzi" came out in
+  Cyrillic. Three things help: only letters of the chosen languages, our own word pairs beside the sound (a search over eight readings), and one spoken sentence of each language
+  that the model hears before what was said. It reads the sound without such a sentence too, since after the wrong language it stays silent, and the likeliest wins.
+  Words wrong in percent. The sentences of Common Voice are by other people than in the tuning half. The short phrases are **a computer's voice**, half of them in loud made noise,
+  and the first tries with the weights saw them too. In the mixed ones the voice changes with the language, also a computer's:
+
+  | | Before | Now |
+  |---|---|---|
+  | Romanian, 297 short sentences read by people | 7.7 | 3.4 |
+  | English, 336 of them | 10.3 | 10.2 |
+  | Romanian, 146 long sentences (FLEURS) | 10.2 | 8.7 |
+  | English, 149 of them | 6.3 | 5.6 |
+  | Both in one sentence, 24 | 33 | 34 |
+  | Romanian phrases of one to four words, clear | 19.4 | 8.3 |
+  | The same in noise | 65.3 | 48.6 |
+  | English phrases | 2.0 | 2.0 |
+
+  It takes longer: half of the short sentences 0.34 s on the Mac instead of 0.04 s. On the phone Keyboard health shows it. Only Romanian and English were measured. One kind of
+  mistake is new: a rare word or name may become a usual one ("neînceperea" became "începerea", "Dylan" became "the long"). Learned words and the names of contacts count as known, and so
+  does a little what the model writes with a capital inside a sentence.
+- **It ends by itself** two seconds after the last word, or after six when nobody speaks. Apple's waits 30 s, Google's about three. A small network (Silero) tells a voice from noise: how loud it is
+  did not, in noise it missed most voices. Soft voices are turned up for it: without that it missed 26 of 160 at a thirtieth of their loudness, now none. A tap just after it ended presses nothing. Of 930 read sentences three have a longer pause inside. People who think while they speak pause longer than people who read: to be seen on the phone.
 - **It is off until somebody puts a microphone on the keyboard**: beside the words, where the volume knob can be instead, or on an action key.
 - **Seven small microphones to choose from**, drawn in Blender like the artisan keys: two with fur, one with foam, and bare ones for the stage (steel or gold), the studio and
   the radio. They belong to the look, and none of them moves: fur that did was frightening.

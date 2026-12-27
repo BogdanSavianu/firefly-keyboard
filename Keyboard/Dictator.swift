@@ -1,3 +1,4 @@
+import KeyboardCore
 import KeyboardModel
 import KeyboardViews
 import UIKit
@@ -10,6 +11,8 @@ final class Dictator {
     var field: () -> UUID? = { nil }
     var hasAccess: () -> Bool = { false }
     var write: (String) -> Void = { _ in }
+    /// The languages that were chosen, and their words.
+    var expected: () -> (languages: [String], words: SpokenWords?) = { ([], nil) }
 
     private weak var keyboard: KeyboardView?
     private let microphone = Microphone()
@@ -19,6 +22,9 @@ final class Dictator {
     private static weak var current: Dictator?
     /// One for the whole process.
     private static var loading: Task<SpeechReader, any Error>?
+    /// Opened beside the keys, once.
+    private var detector: Task<VoiceDetector?, Never>?
+    private var detecting: Task<Void, Never>?
     private var reading: Task<Void, Never>?
     private var resting: Task<Void, Never>?
     private var watching: Task<Void, Never>?
@@ -48,7 +54,10 @@ final class Dictator {
     }
     func fieldChanged(isPrivate: Bool) { if dictation.stage.isOn { take(.field(field(), isPrivate: isPrivate)) } }
     /// The microphone and the model go with the keyboard.
-    func leave() { take(.left) }
+    func leave() {
+        take(.left)
+        detector = nil
+    }
     func warned() { take(.warned) }
 
     private var problem: Dictation.Problem? {
@@ -62,6 +71,7 @@ final class Dictator {
         if case .heard(let sound, let round) = event, round == dictation.round {
             health.loudest = max(health.loudest ?? 0, Double(sound.lazy.map { $0.magnitude }.max() ?? 0) / 32768)
             keyboard?.hear(sound)
+            if dictation.stage.isSpeaking { detect(in: sound, round) }
         }
         let effects = dictation.take(event)
         let now = dictation.stage
@@ -129,6 +139,20 @@ final class Dictator {
         }
     }
 
+    /// Comes with the keyboard: a voice in each language, and what tells a voice from noise.
+    private static let speech = Bundle.main.url(forResource: "Speech", withExtension: nil)
+
+    /// Whether somebody still speaks. Without the detector it ends with a tap, as before.
+    private func detect(in sound: [Int16], _ round: Int) {
+        guard let detector else { return }
+        detecting = Task { [weak self, before = detecting] in
+            // One part after another.
+            await before?.value
+            guard let chances = try? await detector.value?.hear(sound), !chances.isEmpty else { return }
+            self?.take(.voice(chances, round: round))
+        }
+    }
+
     private func read(_ sound: [Int16], _ round: Int) {
         guard let reader else { return take(.read(nil, round: round, field: nil)) }
         let start = CACurrentMediaTime()
@@ -137,8 +161,9 @@ final class Dictator {
             let sound = Shared.folder.flatMap { try? Data(contentsOf: $0.appending(path: "sentence.pcm")) }
                 .map { $0.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) } } ?? sound
         #endif
+        let (languages, words) = expected()
         reading = Task { [weak self] in
-            let text = try? await reader.words(in: sound)
+            let text = try? await reader.words(in: sound, expected: .init(languages: languages, words: words, voices: Self.speech))
             guard !Task.isCancelled, let self else { return }
             health.writing = CACurrentMediaTime() - start
             reading = nil
@@ -152,6 +177,13 @@ final class Dictator {
         resting?.cancel()
         (health, began) = (Health.Speech(), CACurrentMediaTime())
         health.times = 1
+        if detector == nil {
+            detector = Task.detached { [speech = Self.speech] in speech.flatMap { try? VoiceDetector($0.appending(path: "voice.mlmodelc")) } }
+        }
+        detecting = Task { [detector, before = detecting] in
+            await before?.value
+            await detector?.value?.begin()
+        }
         watching?.cancel()
         watching = Task { [weak self] in
             while !Task.isCancelled {
@@ -170,6 +202,7 @@ final class Dictator {
         resting = Task { [weak self] in
             guard (try? await Task.sleep(for: Self.rest)) != nil, let self, !dictation.stage.isOn else { return }
             take(.warned)
+            detector = nil
             microphone.drop()
         }
     }

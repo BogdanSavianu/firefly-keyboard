@@ -31,6 +31,8 @@ final class DictationStage: UIView {
     private(set) var isGoing = false
     /// It should be seen, and is as soon as it has its place.
     private var isWanted = false, isSeen = false
+    /// A finger ended it, and not a silence.
+    private var isDone = false
     private var touch: (touch: UITouch, isOnCross: Bool)?
 
     init() {
@@ -130,8 +132,10 @@ final class DictationStage: UIView {
 
     func go(then done: @escaping () -> Void) {
         (isGoing, isWanted) = (true, false)
-        // From here on the keys are touched again.
-        isUserInteractionEnabled = false
+        // The keys are touched again: at once if a finger ended it. It also ends by itself, and a tap that comes a little later was meant to do that,
+        // not to press what is under it, as return.
+        let waits = !isDone && isUserInteractionEnabled
+        isUserInteractionEnabled = waits
         haze.go()
         fade(veil, to: 0, in: 0.2)
         UIView.animate(withDuration: 0.12, delay: 0, options: [.curveEaseIn, .beginFromCurrentState, .allowUserInteraction]) { [self] in
@@ -141,6 +145,7 @@ final class DictationStage: UIView {
             // As long as the keys need to come back into focus.
             try? await Task.sleep(for: .milliseconds(240))
             self?.blocks.stop()
+            if waits { try? await Task.sleep(for: .milliseconds(110)) }
             done()
         }
     }
@@ -155,7 +160,7 @@ final class DictationStage: UIView {
     // MARK: Touches
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard touch == nil, let new = touches.first, let place else { return }
+        guard !isGoing, touch == nil, let new = touches.first, let place else { return }
         touch = (new, place.area.contains(new.location(in: self)))
         if touch?.isOnCross == true { press(true) }
     }
@@ -164,11 +169,17 @@ final class DictationStage: UIView {
         guard let touch, touches.contains(touch.touch), let place else { return }
         let isOn = place.area.insetBy(dx: -12, dy: -12).contains(touch.touch.location(in: self))
         letGo()
-        if !touch.isOnCross { finish() } else if isOn { cancel() }
+        guard !isGoing else { return }
+        if !touch.isOnCross { end(finish) } else if isOn { end(cancel) }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         if let touch, touches.contains(touch.touch) { letGo() }
+    }
+
+    private func end(_ how: () -> Void) {
+        isDone = true
+        how()
     }
 
     private func letGo() {
@@ -201,14 +212,14 @@ final class DictationStage: UIView {
                 return button
             }
             let isSpeaking = blocks.stage.isSpeaking
-            return (isSpeaking ? [button(String(localized: "Finish dictation"), place.plate) { [weak self] in self?.finish() }] : [])
-                + [button(String(localized: "Cancel dictation"), place.area) { [weak self] in self?.cancel() }]
+            return (isSpeaking ? [button(String(localized: "Finish dictation"), place.plate) { [weak self] in self.map { $0.end($0.finish) } }] : [])
+                + [button(String(localized: "Cancel dictation"), place.area) { [weak self] in self.map { $0.end($0.cancel) } }]
         }
         set {}
     }
 
     override func accessibilityPerformEscape() -> Bool {
-        cancel()
+        end(cancel)
         return true
     }
 }

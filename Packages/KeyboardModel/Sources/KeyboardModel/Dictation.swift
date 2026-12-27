@@ -39,6 +39,8 @@ public struct Dictation: Sendable {
         case finished, cancelled
         /// What comes back is of the round it was asked in: a late answer to an earlier one counts for nothing.
         case microphoneOpened(round: Int), microphoneFailed(round: Int), heard([Int16], round: Int), microphoneClosed(round: Int)
+        /// How likely there was a voice in the next parts of the sound (`VoiceDetector`).
+        case voice([Double], round: Int)
         case modelOpened, modelFailed
         /// - Parameter field: the one that would get the words now.
         case read(String?, round: Int, field: UUID?)
@@ -66,6 +68,7 @@ public struct Dictation: Sendable {
     private var field: UUID?
     private var sound: [Int16] = []
     private var loudest: Int16 = 0
+    private var pause = Pause()
     private var model = Model.none
     private var isReading = false
     /// iOS was short of memory while the words were written.
@@ -91,7 +94,7 @@ public struct Dictation: Sendable {
             // Nobody could tell later whether it is still the same one.
             guard field != nil else { return [.tell(.notWritten)] }
             round += 1
-            (stage, self.field, sound, loudest, mustGo) = (.opening, field, [], 0, false)
+            (stage, self.field, sound, loudest, pause, mustGo) = (.opening, field, [], 0, Pause(), false)
             // While one speaks, so that the words are there sooner.
             return [.openMicrophone(round: round)] + openModel()
 
@@ -114,6 +117,12 @@ public struct Dictation: Sendable {
             sound += part.prefix(Self.longest - sound.count)
             loudest = max(loudest, part.lazy.map { $0 == .min ? .max : abs($0) }.max() ?? 0)
             return stage == .listening && sound.count >= Self.longest ? take(.finished) : []
+
+        case .voice(let chances, let round):
+            guard round == self.round, stage == .listening else { return [] }
+            pause.hear(chances)
+            // As with a tap.
+            return pause.isOver ? take(.finished) : []
 
         case .finished:
             switch stage {

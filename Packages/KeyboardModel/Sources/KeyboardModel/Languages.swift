@@ -54,6 +54,9 @@ public struct KeyboardLanguage: Identifiable, Hashable, Sendable {
         return languages.compactMap { named($0)?.letters[letter] }.flatMap { $0.split(separator: " ").map(String.init) }.filter { seen.insert($0).inserted }
     }
 
+    /// The letters it has besides those from a to z.
+    var ownLetters: [Character] { letters.values.flatMap { $0 }.filter { $0 != " " } }
+
     static func domains(of languages: [String]) -> [String] { languages.compactMap { named($0)?.domain } }
 }
 

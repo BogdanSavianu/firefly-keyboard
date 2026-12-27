@@ -62,7 +62,10 @@ targets:
     type: app-extension
     platform: iOS
     sources:
-      - Keyboard
+      - path: Keyboard
+        excludes: [Speech]
+      # For dictation: a voice in each language, and what tells a voice from noise.
+      - { path: Keyboard/Speech, type: folder, buildPhase: resources }
       # Built by Tools/model, not in git: without it the keyboard corrects as before.
       # Named by its folder: a file that is named itself has to be there.
       - path: build/model

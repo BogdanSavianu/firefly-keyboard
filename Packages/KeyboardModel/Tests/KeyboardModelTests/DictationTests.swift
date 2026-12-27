@@ -41,6 +41,45 @@ import Testing
         }
     }
 
+    @Test func itEndsByItselfAfterTheLastWord() {
+        var phone = Phone()
+        phone.speak()
+        phone.take(.modelOpened)
+        let quarter = VoiceDetector.seconds
+        phone.take(.voice([0.9, 0.9], round: 1))
+        // A breath between two words.
+        phone.take(.voice(Array(repeating: 0.02, count: Int(Pause.afterWords / quarter)), round: 1))
+        #expect(phone.dictation.stage == .listening)
+        phone.take(.voice([0.8], round: 1))
+        phone.take(.voice(Array(repeating: 0.02, count: Int(Pause.afterWords / quarter)), round: 1))
+        #expect(phone.dictation.stage == .listening && phone.listens)
+        // Of an earlier round.
+        phone.take(.voice([0, 0, 0], round: 0))
+        #expect(phone.dictation.stage == .listening)
+        #expect(phone.take(.voice([0.02, 0.02], round: 1)) == [.closeMicrophone(round: 1)])
+        phone.take(.voice([0.02], round: 1))
+        phone.take(.microphoneClosed(round: 1))
+        phone.take(.read("Mă auzi?", round: 1, field: Self.field))
+        #expect(phone.written == ["Mă auzi?"] && phone.told.isEmpty)
+    }
+
+    @Test func itWaitsLongerForTheFirstWord() {
+        var pause = Pause()
+        pause.hear(Array(repeating: 0.1, count: 20), each: 0.25)
+        #expect(!pause.isOver && !pause.hasWords)
+        pause.hear(Array(repeating: 0.1, count: 4), each: 0.25)
+        #expect(pause.isOver)
+        // The next time begins anew.
+        var phone = Phone()
+        phone.speak()
+        phone.take(.voice(Array(repeating: 0, count: 20), round: 1))
+        phone.take(.cancelled)
+        phone.take(.microphoneClosed(round: 1))
+        phone.speak()
+        phone.take(.voice(Array(repeating: 0, count: 20), round: 2))
+        #expect(phone.dictation.stage == .listening)
+    }
+
     @Test func whatIsSaidIsWrittenOnce() {
         var phone = Phone()
         phone.speak()

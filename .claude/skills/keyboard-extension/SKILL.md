@@ -209,6 +209,10 @@ begins to hear. The page is kept while the keyboard is open. The simulator hears
 - The first opening takes a second or more, and tests that hear something at once don't see what goes wrong after it: the blocks counted that time as
   owed, and threw away all that was said. Try it with the keyboard just started, too.
 - Another sound can take the microphone away for good [Hex]. The page looks after itself (`heal`) and Keyboard health counts it. Not yet seen on our phone.
+- `SpeechReader` needs `Expected`: the chosen languages, their words, and `Keyboard/Speech` with a sentence in each (a new language needs one there). Numbers in `docs/decisions.md`.
+- Letting only some pieces through can leave no way on: the model is sure of a Cyrillic letter, everything else is hopeless, and there is no reading left. "Nothing here" always stays.
+- A reading of nothing is always the surest one. Readings that began differently can't be compared by their probability alone: each letter has to count.
+- `VoiceDetector` tells when somebody stops. Loudness alone missed the voice in most noisy recordings. Without its file dictation ends only with a tap.
 - A half-finished `UIVisualEffectView` blur (`Haze`) has to be stopped before it goes. Its mask must be a view.
 
 Which recognizer, measured on the Mac with one clip of each sentence of FLEURS' dev part (147 Romanian, 150 English, people reading), words wrong:

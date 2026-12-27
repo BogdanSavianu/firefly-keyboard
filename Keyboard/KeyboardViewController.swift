@@ -57,6 +57,7 @@ final class KeyboardViewController: UIInputViewController {
         dictator.field = { [weak self] in self?.fieldID }
         dictator.hasAccess = { [weak self] in self?.hasFullAccess ?? false }
         dictator.write = { [weak self] in if let self, isShown { keyboard.board.write(said: $0) } }
+        dictator.expected = { [weak self] in self?.learning.expected ?? ([], nil) }
         dictator.join(keyboard, in: view)
         keyboard.setGlobe(self, #selector(handleInputModeList(from:with:)))
         keyboard.movesVolume = true
