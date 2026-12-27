@@ -611,7 +611,7 @@ public final class KeyboardView: UIView {
         let board = theme.board
         var place = DictationStage.Place(
             plate: plate.frame.offsetBy(dx: 0, dy: keysTop), radius: plate.radius, blocks: .zero, share: 1, isInKey: isInKey, cross: .zero, area: .zero, colors: [],
-            ink: reads.letters.legend, ground: reads.letters.legend.mixed(with: board, 0.86), veil: theme.plate, isDark: theme.isDark)
+            ink: reads.letters.legend, ground: reads.letters.legend.mixed(with: board, 0.88), veil: theme.plate, letters: reads.letters.legend, isDark: theme.isDark)
         if isInKey, let key {
             let (middle, colors) = (frame(key), keys[key].cap?.colors ?? theme.sides)
             place.blocks = CGPoint(x: middle.midX, y: middle.midY)
@@ -650,7 +650,7 @@ public final class KeyboardView: UIView {
         guard dictation.isOn else {
             board.isListening = false
             let old = dictationStage
-            old?.blocks.stage = .off
+            old?.stage = .off
             old?.go { [weak self, weak old] in
                 old?.removeFromSuperview()
                 if let self, dictationStage === old { dictationStage = nil }
@@ -680,7 +680,7 @@ public final class KeyboardView: UIView {
             stage.come()
             UIAccessibility.post(notification: .screenChanged, argument: stage)
         }
-        dictationStage?.blocks.stage = dictation
+        dictationStage?.stage = dictation
     }
 
     /// The sound, for the blocks.

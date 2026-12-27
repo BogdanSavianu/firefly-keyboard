@@ -86,6 +86,54 @@ extension ViewTests {
             }
         }
 
+        /// Nothing could write it: a tap tries again, the cross lets it go, and the words over the letters fit and can be read.
+        @Test func anotherTryIsATap() throws {
+            for look in Style.made.map(\.id) {
+                for (place, width) in [(Place.beside, 320.0), (.key, 452), (.tool, 801)] {
+                    let field = Field()
+                    let (window, view) = Self.show(place, field, look: look, width: width, holes: look == "night")
+                    var (again, cancelled) = (0, 0)
+                    view.finishDictation = { again += 1 }
+                    view.cancelDictation = { cancelled += 1 }
+                    view.dictation = .listening
+                    view.layoutIfNeeded()
+                    let stage = try #require(view.dictationStage), laid = try #require(stage.place)
+                    let label = try #require(stage.subviews.compactMap { $0 as? UILabel }.first)
+                    #expect(label.alpha == 0)
+                    view.dictation = .writing
+                    for problem in Dictation.Problem.allCases {
+                        view.dictation = .waiting(problem)
+                        #expect(label.alpha == 1 && label.text?.hasPrefix(problem.title) == true)
+                        // Beside the cross, in the bar if there is one.
+                        #expect(!label.frame.intersects(CGRect(x: laid.cross.x - 14, y: laid.cross.y - 14, width: 28, height: 28)), "\(look) \(width) \(problem)")
+                        if laid.isInKey { #expect(laid.plate.contains(label.frame)) } else { #expect(label.frame.minY >= 1 && label.frame.maxY <= laid.plate.minY && stage.blocks.alpha == 0) }
+                        #expect(label.sizeThatFits(CGSize(width: 1000, height: 1000)).width <= label.bounds.width)
+                    }
+                    #expect(laid.letters.contrast(with: laid.ground) >= 4.5, "\(look)")
+                    // As it is seen: a label without a ground was once drawn on black.
+                    label.layer.removeAllAnimations()
+                    let (width, height) = (Int(label.bounds.width), Int(label.bounds.height))
+                    var dots = [UInt8](repeating: 0, count: width * height * 4)
+                    dots.withUnsafeMutableBytes {
+                        let page = CGContext(data: $0.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+                        page.map { label.layer.render(in: $0) }
+                    }
+                    let middleOfTheEdge = (height / 2 * width + 2) * 4
+                    #expect((dots[middleOfTheEdge + 3] == 0) == !laid.isInKey, "\(look)")
+                    #expect(stage.accessibilityElements?.count == 2)
+                    Self.tap(ViewTests.middle("g", in: view), in: view)
+                    Self.tap(laid.cross, in: view)
+                    #expect((again, cancelled) == (1, 1) && field.text.isEmpty)
+                    // Nothing moves while it waits, and it does again after that.
+                    for _ in 0..<60 where stage.blocks.isRunning { RunLoop.main.run(until: .now + 0.05) }
+                    #expect(!stage.blocks.isRunning)
+                    view.dictation = .writing
+                    #expect(label.alpha == 0 && stage.blocks.alpha == 1 && stage.blocks.isRunning)
+                    window.isHidden = true
+                }
+            }
+        }
+
         /// The cross never lies on the blocks, whatever the look and however few tools there are.
         @Test func allHasItsPlace() throws {
             for look in Style.made.map(\.id) {

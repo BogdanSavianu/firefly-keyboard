@@ -41,7 +41,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         AppGroup: $(APP_GROUP)
-        NSMicrophoneUsageDescription: Firefly writes what you say. The sound never leaves this iPhone and is not kept.
+        NSMicrophoneUsageDescription: Firefly writes what you say. The sound stays on this iPhone, unless you choose a service in the cloud.
         # The light moves at the screen's full rate.
         CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen: {}
@@ -84,7 +84,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         AppGroup: $(APP_GROUP)
-        NSMicrophoneUsageDescription: Firefly writes what you say. The sound never leaves this iPhone and is not kept.
+        NSMicrophoneUsageDescription: Firefly writes what you say. The sound stays on this iPhone, unless you choose a service in the cloud.
         # The light moves at the screen's full rate.
         CADisableMinimumFrameDurationOnPhone: true
         NSExtension:

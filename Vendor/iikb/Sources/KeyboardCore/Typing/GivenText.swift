@@ -30,6 +30,11 @@ public struct GivenText: Hashable, Sendable {
     mutating func add(_ count: Int, endingBack end: Int = 0, text: String = "") {
         guard count > 0 else { return }
         stretches = stretches.suffix(Self.mostStretches - 1) + [Stretch(count: count, end: end, isTyped: text.isEmpty)]
+        remember(text)
+    }
+
+    /// To be found when it is written.
+    mutating func remember(_ text: String) {
         let new = text.split(whereSeparator: \.isNewline).map { Array($0.suffix(Self.longestLine)) }.filter { !lines.contains($0) }
         lines = (lines + new).suffix(Self.mostLines)
     }

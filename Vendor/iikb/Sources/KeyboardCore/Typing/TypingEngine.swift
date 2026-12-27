@@ -161,12 +161,14 @@ public struct TypingEngine {
             return
         case .undo:
             guard panel == nil, canUndo else { return }
+            guard stands(history.undoes?.inserted, in: document) else { return }
             return replay(
-                history.undo(before: text.before, in: learner).map { ($0.removed, $0.inserted.count) }, in: document)
+                history.undo(before: text.before, in: learner).map { ($0.removed, $0.inserted.count, $0.isCleaned) }, in: document)
         case .redo:
             guard panel == nil, canRedo else { return }
+            guard stands(history.redoes?.removed, in: document) else { return }
             return replay(
-                history.redo(before: text.before, in: learner).map { ($0.inserted, $0.removed.count) }, in: document)
+                history.redo(before: text.before, in: learner).map { ($0.inserted, $0.removed.count, $0.isCleaned) }, in: document)
         case .character, .space, .return, .tab, .delete, .snippetPrefix:
             break
         }
@@ -336,12 +338,14 @@ public struct TypingEngine {
     }
 
     /// Writes back what an undo or redo gives, as its own step, which typing next doesn't join.
-    private mutating func replay(_ edit: (string: String, replacing: Int)?, in document: some TextDocument) {
+    private mutating func replay(_ edit: (string: String, replacing: Int, isCleaned: Bool)?, in document: some TextDocument) {
         guard let edit else { return }
         forgetWord()
         replaying = true
         write(edit.string, replacing: edit.replacing, in: document)
         replaying = false
+        // Ours: what was heard is the longer one, and a field may refuse it.
+        if edit.isCleaned { replacement?.isWhole = true }
         // Ours: what came whole did so the second time too, and a shortcut that was brought back is meant.
         text.given.find(before: text.before, after: text.after ?? "", keeps: true)
         keepShortcut()
@@ -726,7 +730,10 @@ public struct TypingEngine {
         if isSure { text.forgetEdits() }
         let report = reconcile(document)
         if report == .changed {
-            if replacement?.isRefused(document.textBeforeInput) != true { replacement = nil }
+            let shown = document.textBeforeInput
+            if replacement?.isRefused(shown) != true { replacement = nil }
+            // Measured in the simulator: an app refuses within 35 ms. Nobody taps its Send as fast.
+            if let done = replacement, let clock, (shown ?? "").isEmpty, clock() - done.time < 0.15 { replacement?.leftNothing = true }
             leaveVisited(known)
             deleteHeld = false
             deleteSlide = nil
@@ -820,6 +827,14 @@ public struct TypingEngine {
         return false
     }
 
+    /// Ours: `makeSure` looks at the last letters only. A step can be a page of dictation, so all of it that the app shows has to be there.
+    private mutating func stands(_ written: String?, in document: some TextDocument) -> Bool {
+        guard clock != nil, let written, let shown = document.textBeforeInput, !shown.hasSuffix(written), !written.hasSuffix(shown) else { return true }
+        history.clear()
+        suggestionsChanged()
+        return false
+    }
+
     /// Something typed that was replaced, until the app was seen to take what took its place.
     struct Replacement {
         var head: String
@@ -828,15 +843,18 @@ public struct TypingEngine {
         /// What was typed after it.
         var since = ""
         var time: Double
-        /// A shortcut's text can be longer than all a field takes. Then nothing is left in it.
-        var isShortcut = false
+        /// A shortcut's text, or a dictation's, can be longer than all a field takes. Then nothing is left in it.
+        var isWhole = false
+
+        /// The field was empty at once: it refused the text. One that is emptied later was sent.
+        var leftNothing = false
 
         /// The app shows the text without it, though we deleted what was there.
         func isRefused(_ shown: String?) -> Bool {
             let shown = shown ?? ""
-            if shown.isEmpty { return isShortcut && head.isEmpty && since.count <= 1 && since != "\n" }
+            if shown.isEmpty { return isWhole && head.isEmpty && since.count <= 1 && since != "\n" }
             // A short field shows only the space that came after it, and that could be the end of the long text too.
-            if isShortcut, shown == head + since, shown.count < written.count { return true }
+            if isWhole, shown == head + since, shown.count < written.count { return true }
             guard !(head + written + since).hasSuffix(shown) else { return false }
             return (head + since).hasSuffix(shown) || head.hasSuffix(shown)
         }
@@ -852,7 +870,7 @@ public struct TypingEngine {
         replacement = nil
         let shown = document.textBeforeInput ?? ""
         guard done.isRefused(shown), text.selected.isEmpty, !done.since.contains("\n") else { return }
-        if shown.isEmpty, !text.isShown || !(document.textAfterInput ?? "").isEmpty { return }
+        if shown.isEmpty, !done.leftNothing || !text.isShown || !(document.textAfterInput ?? "").isEmpty { return }
         if !shown.isEmpty, (done.head + done.since).hasSuffix(shown), !done.since.isEmpty { document.deleteBackward(done.since.count) }
         // One after the other: a full field takes the word and refuses the space, as it did before.
         for part in [done.original, done.since] where !part.isEmpty { document.insert(part) }
@@ -860,7 +878,7 @@ public struct TypingEngine {
         text = TextState()
         text.given = given
         attach(document)
-        if done.isShortcut { text.given.add(done.original.count, endingBack: done.since.count) }
+        if done.isWhole { text.given.add(done.original.count, endingBack: done.since.count) }
         history.clear()
         forgetWord()
         suggestionsChanged()
@@ -1012,14 +1030,23 @@ extension TypingEngine {
 
     /// Ours: writes what was dictated as pasted text is, fitted to where the caret is. At the end of a line a space follows, as after a word that was
     /// picked: the next letter begins a new word, and a comma takes its place.
-    public mutating func write(said heard: String, in document: some TextDocument) {
+    /// - Parameter heard: what a language model made `said` of, for the way back.
+    public mutating func write(said: String, heard: String? = nil, in document: some TextDocument) {
         attach(document)
         makeSure(of: document)
-        let fitted = Self.fitted(heard, between: text.before, and: text.after, lexicon: corrector?.lexicon, capitals: traits.autocapitalization)
         let isLast = text.after?.first?.isNewline ?? true
-        let spaces = isLast && fitted.last?.isWhitespace == false
-        paste(fitted + (spaces ? " " : ""), in: document)
-        if spaces { lastSpace = .picked }
+        func fit(_ words: String) -> (text: String, spaces: Bool) {
+            let fitted = Self.fitted(words, between: text.before, and: text.after, lexicon: corrector?.lexicon, capitals: traits.autocapitalization)
+            let spaces = isLast && fitted.last?.isWhitespace == false
+            return (fitted + (spaces ? " " : ""), spaces)
+        }
+        let (new, other) = (fit(said), heard.map { fit($0).text })
+        paste(new.text, in: document)
+        if let other, other != new.text {
+            history.divide(heard: other)
+            text.given.remember(other)
+        }
+        if new.spaces { lastSpace = .picked }
     }
 
     /// What dictation heard, fitted between the text around the caret. The speech model writes every dictation as

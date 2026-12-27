@@ -1,5 +1,5 @@
 import Foundation
-import KeyboardCore
+@testable import KeyboardCore
 import Testing
 
 @testable import KeyboardModel
@@ -118,6 +118,89 @@ import Testing
         #expect(phone.written.count == 3 && phone.told == [.notWritten])
     }
 
+    /// A service in the cloud says why it can't. Read ahead it only failed once, and is asked again at the end.
+    @Test func whyNothingIsWritten() {
+        var phone = Phone()
+        phone.dictation.isPaid = true
+        phone.speak()
+        phone.take(.modelOpened)
+        #expect(phone.take(.voice([0.9, 0, 0, 0], round: 1)).isEmpty, "each time costs money")
+        #expect(phone.take(.voice([0], round: 1)) == [.read(Self.voice, round: 1)])
+        phone.take(.notRead(.offline, round: 1))
+        #expect(phone.told.isEmpty && phone.dictation.stage == .listening)
+        phone.take(.voice([0, 0, 0, 0], round: 1))
+        #expect(phone.take(.microphoneClosed(round: 1)) == [.read(Self.voice, round: 1)])
+        phone.take(.notRead(.wrongKey, round: 0))
+        #expect(phone.dictation.stage == .writing)
+        // Then it is still there, as often as one wants.
+        for problem in [Dictation.Problem.offline, .noCredit, .wrongKey, .notWritten] {
+            phone.take(.notRead(problem, round: 1))
+            #expect(phone.dictation.stage == .waiting(problem) && phone.told.isEmpty && phone.written.isEmpty)
+            // Late, or of no use now.
+            for event in [Dictation.Event.notRead(.offline, round: 1), .microphoneClosed(round: 1), .microphoneFailed(round: 1), .heard([1, 2], round: 1), .voice([0.9], round: 1)] {
+                #expect(phone.take(event).isEmpty)
+            }
+            // The model may be gone by then.
+            if problem == .notWritten {
+                #expect(phone.take(.warned) == [.dropModel])
+                #expect(phone.take(.finished) == [.openModel])
+                #expect(phone.take(.modelFailed).isEmpty && phone.dictation.stage == .waiting(.notWritten))
+                #expect(phone.take(.finished) == [.openModel])
+                #expect(phone.take(.modelOpened) == [.read(Self.voice, round: 1)])
+            } else {
+                #expect(phone.take(.finished) == [.read(Self.voice, round: 1)])
+            }
+            #expect(phone.dictation.stage == .writing)
+        }
+        phone.take(.read("Bună", round: 1, field: Self.field))
+        #expect(phone.written == ["Bună"] && phone.dictation.stage == .off)
+    }
+
+    /// The cross, another field and the keyboard going away end it.
+    @Test func whatWaitsCanBeLeft() {
+        for event in [Dictation.Event.cancelled, .left, .field(UUID(), isPrivate: false), .field(nil, isPrivate: true)] {
+            var phone = Phone()
+            phone.speak()
+            phone.take(.modelOpened)
+            phone.take(.finished)
+            phone.take(.microphoneClosed(round: 1))
+            phone.take(.notRead(.offline, round: 1))
+            #expect(!phone.take(event).contains(.closeMicrophone(round: 1)) && phone.dictation.stage == .off)
+            phone.speak()
+            #expect(phone.dictation.stage == .listening && phone.dictation.round == 2)
+        }
+    }
+
+    /// Paid again after every breath, so only what is short.
+    @Test func aLongOneIsSentOnce() {
+        for (isPaid, seconds, isAhead) in [(true, 9, true), (true, 11, false), (false, 11, true), (false, 31, false)] {
+            var phone = Phone()
+            phone.dictation.isPaid = isPaid
+            phone.take(.began(field: Self.field, problem: nil))
+            phone.take(.modelOpened)
+            for _ in 0..<seconds { phone.take(.heard(Self.voice, round: 1)) }
+            let effects = phone.take(.voice([0.9, 0, 0, 0, 0], round: 1))
+            #expect(effects.contains { if case .read = $0 { true } else { false } } == isAhead)
+        }
+    }
+
+    @Test(arguments: [Dictation.Problem.wrongKey, .noCredit, .offline]) func thePhoneWritesInItsPlace(problem: Dictation.Problem) {
+        var phone = Phone()
+        for round in 1...2 {
+            phone.speak()
+            phone.take(.modelOpened)
+            // While it reads ahead, and nobody has finished yet.
+            phone.take(.voice([0.9, 0, 0, 0, 0], round: round))
+            if round == 1 { phone.take(.helped(problem, round: 1)) }
+            phone.take(.read("Bună", round: round, field: Self.field))
+            #expect(phone.told.isEmpty == (round == 1 || problem == .offline), "not before the words, and not again after the next ones")
+            phone.take(.voice([0, 0, 0, 0, 0, 0], round: round))
+            phone.take(.read("Bună", round: round, field: Self.field))
+            #expect(phone.written.count == round)
+            #expect(phone.told == (problem == .offline ? [] : [problem]), "a key that doesn’t work has to be known")
+        }
+    }
+
     @Test func itWaitsLongerForTheFirstWord() {
         var pause = Pause()
         pause.hear(Array(repeating: 0.1, count: 20), each: 0.25)
@@ -202,9 +285,14 @@ import Testing
         phone.take(.finished)
         phone.take(.microphoneClosed(round: 2))
         #expect(phone.told.last == .nothingHeard && phone.dictation.stage == .off)
+        // The model couldn't be opened: one speaks on, and it is tried again at the end.
         phone.speak()
+        #expect(phone.take(.modelFailed).isEmpty && phone.listens)
+        phone.take(.finished)
+        #expect(phone.take(.microphoneClosed(round: 3)) == [.openModel])
         phone.take(.modelFailed)
-        #expect(phone.told.last == .notWritten && !phone.listens && phone.written.isEmpty)
+        #expect(phone.dictation.stage == .waiting(.notWritten) && phone.written.isEmpty)
+        phone.take(.cancelled)
         // Tapped twice, before anything was said: nothing happened.
         let before = phone.told
         phone.take(.began(field: phone.field, problem: nil))
@@ -275,7 +363,7 @@ import Testing
             for _ in 0..<60 {
                 let round = max(phone.dictation.round - Int.random(in: 0...1, using: &random), 0)
                 let wasOn = phone.dictation.stage.isOn
-                let event: Dictation.Event = switch Int.random(in: 0..<17, using: &random) {
+                let event: Dictation.Event = switch Int.random(in: 0..<18, using: &random) {
                 case 0, 1: .began(field: phone.field, problem: nil)
                 case 2: .finished
                 case 3: .cancelled
@@ -284,8 +372,9 @@ import Testing
                 case 7, 8: .microphoneClosed(round: round)
                 case 9: .modelOpened
                 case 10: Bool.random(using: &random) ? .modelFailed : .microphoneFailed(round: round)
-                case 11: .read(String(round), round: round, field: Self.field)
+                case 11: Int.random(in: 0..<4, using: &random) == 0 ? .notRead(.offline, round: round) : .read(String(round), round: round, field: Self.field)
                 case 12: .warned
+                case 16: .helped([.wrongKey, .offline].randomElement(using: &random)!, round: round)
                 case 13...15: .voice([[0.9], [0, 0], [0, 0, 0, 0, 0]].randomElement(using: &random)!, round: round)
                 default: Bool.random(using: &random) ? .left : .field(UUID(), isPrivate: false)
                 }
@@ -347,6 +436,44 @@ import Testing
         #expect(after("x") == "Da ne vedem mâine x")
         #expect(after(",") == "Da ne vedem mâine, " || after(",") == "Da ne vedem mâine,")
         #expect(after("", undone: true) == "Da")
+    }
+
+    /// One tap brings back what was heard, the next undo takes that away too, and redo goes the same way.
+    @Test func whatWasHeardIsATapAway() {
+        let field = Field("Da")
+        let board = Board(document: field, settings: Settings(), corrector: WordTests.lists.corrector())
+        board.layOut(Place(width: 452, isShort: false))
+        board.sync(InputTraits(autocapitalization: .sentences))
+        let (clean, heard) = ("Da ne vedem la opt. ", "Da ne vedem, ne vedem la șapte, nu, la opt. ")
+        board.write(said: "Ne vedem la opt.", heard: "Ne vedem, ne vedem la șapte, nu, la opt.")
+        #expect(field.string == clean && heard.hasSuffix(board.undoable ?? "-"))
+        board.undoCorrection(to: "something else")
+        #expect(field.string == clean)
+        board.undoCorrection(to: board.undoable ?? "")
+        #expect(field.string == heard && board.undoable == nil)
+        board.perform(.redo)
+        #expect(field.string == clean && board.undoable != nil)
+        for _ in 0..<2 { board.perform(.undo) }
+        #expect(field.string == "Da")
+        for _ in 0..<2 { board.perform(.redo) }
+        #expect(field.string == clean)
+        board.perform(.undo)
+        // It was spoken, not typed: nothing of it is learned, whatever comes after it.
+        for key in ["x", " "] { board.engine.handle(.type(Key(key == " " ? .space : .character(key)), Tap(x: 0, y: 0, key: key)), in: field) }
+        #expect(["ne", "vedem", "șapte", "opt"].allSatisfy { board.engine.corrector!.memory.count(of: $0) == 0 })
+    }
+
+    @Test func theWayBackEndsWithTheNextKey() {
+        let field = Field()
+        let board = Board(document: field, settings: Settings(), corrector: WordTests.lists.corrector())
+        board.layOut(Place(width: 452, isShort: false))
+        board.sync(InputTraits(autocapitalization: .sentences))
+        board.write(said: "Bine.", heard: "Bine.")
+        #expect(board.undoable == nil, "nothing was cleaned up")
+        board.write(said: "Vin mâine.", heard: "Um, vin mâine.")
+        #expect(board.undoable != nil)
+        board.engine.handle(.type(Key(.character("d")), Tap(x: 0, y: 0, key: "d")), in: field)
+        #expect(board.undoable == nil && field.string == "Bine. Vin mâine. D")
     }
 
     /// A key for it does nothing in a field for passwords.

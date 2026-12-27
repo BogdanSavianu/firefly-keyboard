@@ -5,8 +5,8 @@ import UIKit
 
 /// Joins the keyboard to the app it is in. Everything it does is in `Board` and `KeyboardView`.
 ///
-/// There is no networking code in this extension. What is said is written by a model on the phone, and never kept. It keeps the emoji picked last, the words it learns and where taps land, and the
-/// correction log and the clipboard's history when those are on.
+/// What is said is written by a model on the phone, or by a service somebody chose (`ElevenLabs`, the only code here that goes online), and never
+/// kept. It keeps the emoji picked last, the words it learns and where taps land, and the correction log and the clipboard's history when those are on.
 final class KeyboardViewController: UIInputViewController {
     private lazy var document = ProxyDocument { [weak self] in self?.textDocumentProxy }
     private lazy var keyboard = KeyboardView(document: document, settings: Shared.settings.read() ?? Settings())
@@ -56,7 +56,9 @@ final class KeyboardViewController: UIInputViewController {
         ])
         dictator.field = { [weak self] in self?.fieldID }
         dictator.hasAccess = { [weak self] in self?.hasFullAccess ?? false }
-        dictator.write = { [weak self] in if let self, isShown { keyboard.board.write(said: $0) } }
+        dictator.write = { [weak self] in if let self, isShown { keyboard.board.write(said: $0, heard: $1) } }
+        dictator.service = { [weak self] in self?.keyboard.board.settings.speechService ?? .phone }
+        dictator.cleansUp = { [weak self] in self?.keyboard.board.settings.cleansSpeech ?? false }
         dictator.expected = { [weak self] in self?.learning.expected ?? ([], nil) }
         dictator.join(keyboard, in: view)
         keyboard.setGlobe(self, #selector(handleInputModeList(from:with:)))

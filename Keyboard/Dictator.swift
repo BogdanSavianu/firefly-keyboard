@@ -10,7 +10,12 @@ final class Dictator {
     /// Which field this is.
     var field: () -> UUID? = { nil }
     var hasAccess: () -> Bool = { false }
-    var write: (String) -> Void = { _ in }
+    /// The words, and what was heard if they were cleaned up.
+    var write: (String, String?) -> Void = { _, _ in }
+    /// Who writes it, and the key for a service in the cloud.
+    var service: () -> SpeechService = { .phone }
+    /// Whether a language model in the cloud may clean up what it wrote.
+    var cleansUp: () -> Bool = { false }
     /// The languages that were chosen, and their words.
     var expected: () -> (languages: [String], words: SpokenWords?) = { ([], nil) }
 
@@ -18,6 +23,9 @@ final class Dictator {
     private let microphone = Microphone()
     private var dictation = Dictation()
     private var reader: SpeechReader?
+    /// In place of the model, when it was chosen.
+    private var cloud: ElevenLabs?
+    private var used = SpeechService.phone
     /// The one that was used last. iOS may not say that its keyboard went, and two microphones or models at once would be too much.
     private static weak var current: Dictator?
     /// One for the whole process.
@@ -26,6 +34,8 @@ final class Dictator {
     private var detector: Task<VoiceDetector?, Never>?
     private var detecting: Task<Void, Never>?
     private var reading: Task<Void, Never>?
+    /// What was cleaned up last, until it is written.
+    private var cleaned: (text: String, heard: String)?
     private var resting: Task<Void, Never>?
     private var watching: Task<Void, Never>?
     private var health = Health.Speech()
@@ -50,18 +60,31 @@ final class Dictator {
     func begin() {
         come()
         Self.current = self
+        if !dictation.stage.isOn { choose(service()) }
         take(.began(field: field(), problem: problem))
+    }
+
+    private func choose(_ wanted: SpeechService) {
+        cloud = wanted == .phone ? nil : ServiceKey.read().flatMap(ElevenLabs.init)
+        // Until there is a key the phone writes it.
+        let service = cloud == nil && SpeechModel.isHere ? .phone : wanted
+        // The model of the other one is no help.
+        if service != used { take(.warned) }
+        used = service
+        dictation.isPaid = service != .phone
     }
     func fieldChanged(isPrivate: Bool) { if dictation.stage.isOn { take(.field(field(), isPrivate: isPrivate)) } }
     /// The microphone and the model go with the keyboard.
     func leave() {
         take(.left)
         detector = nil
+        cloud = nil
     }
     func warned() { take(.warned) }
 
     private var problem: Dictation.Problem? {
         if !hasAccess() { return .noAccess }
+        if used != .phone { return cloud == nil ? .noKey : nil }
         if !SpeechModel.isHere { return .noModel }
         return dictation.hasModel || Self.left >= Self.toLoad ? nil : .noMemory
     }
@@ -92,6 +115,11 @@ final class Dictator {
             if !before.isOn { start() }
             if now == .listening { health.microphone = CACurrentMediaTime() - began }
             if now == .closing || now == .writing, before.isSpeaking { health.said = dictation.seconds }
+            if now.isWaiting {
+                health.problems += 1
+                watching?.cancel()
+                rest()
+            } else if before.isWaiting, now.isOn { watch() }
             keyboard?.dictation = now
         }
         for effect in effects { act(on: effect) }
@@ -106,13 +134,13 @@ final class Dictator {
         case .openModel: load()
         case .dropModel:
             if reader == nil { Self.loading?.cancel() }
-            (reader, asked) = (nil, asked + 1)
+            (reader, helper, asked) = (nil, nil, asked + 1)
         case .read(let sound, let round): read(sound, round)
         case .stopReading:
             reading?.cancel()
             reading = nil
         case .confirm(let text, let round): take(.read(text, round: round, field: field()))
-        case .write(let text): write(text)
+        case .write(let text): write(text, cleaned?.text == text ? cleaned?.heard : nil)
         case .tell(let problem):
             health.problems += 1
             keyboard?.tell(problem)
@@ -125,9 +153,20 @@ final class Dictator {
     private var asked = 0
 
     private func load() {
+        // There is nothing to open.
+        if cloud != nil { return take(.modelOpened) }
         guard let folder = SpeechModel.folder else { return take(.modelFailed) }
         asked += 1
-        let (start, before, number) = (CACurrentMediaTime(), Self.loading, asked)
+        Task { [weak self, asked] in
+            guard let isOpen = await self?.open(folder, asked) else { return }
+            self?.take(isOpen ? .modelOpened : .modelFailed)
+        }
+    }
+
+    /// - Returns: whether it is there now, or nil if nobody waits for it any more.
+    private func open(_ folder: URL, _ number: Int) async -> Bool? {
+        guard asked == number else { return nil }
+        let (start, before) = (CACurrentMediaTime(), Self.loading)
         before?.cancel()
         let task = Task {
             _ = await before?.result
@@ -139,18 +178,30 @@ final class Dictator {
             #endif
         }
         Self.loading = task
-        Task { [weak self] in
-            let result = await task.result
-            if Self.loading == task { Self.loading = nil }
-            guard let self, asked == number else { return }
-            if case .success(let new) = result {
-                reader = new
-                health.model = max(health.model, CACurrentMediaTime() - start)
-                take(.modelOpened)
-            } else {
-                take(.modelFailed)
-            }
+        let result = await task.result
+        if Self.loading == task { Self.loading = nil }
+        guard asked == number else { return nil }
+        guard case .success(let new) = result else { return false }
+        reader = new
+        health.model = max(health.model, CACurrentMediaTime() - start)
+        return true
+    }
+
+    /// Opens the phone's model for the cloud's work.
+    private var helper: Task<Bool?, Never>?
+
+    /// The cloud didn't answer. What was said is written here, if the model was downloaded.
+    private func help() async -> SpeechReader? {
+        if let reader { return reader }
+        if helper == nil, SpeechModel.isHere, Self.left >= Self.toLoad, let folder = SpeechModel.folder {
+            // Goes on when one speaks on: the next try would need it too.
+            asked += 1
+            helper = Task { [weak self, asked] in await self?.open(folder, asked) ?? nil }
         }
+        let mine = helper
+        _ = await mine?.value
+        if helper == mine { helper = nil }
+        return reader
     }
 
     /// Comes with the keyboard: a voice in each language, and what tells a voice from noise.
@@ -168,16 +219,38 @@ final class Dictator {
     }
 
     private func read(_ sound: [Int16], _ round: Int) {
-        guard let reader else { return take(.read(nil, round: round, field: nil)) }
-        let start = CACurrentMediaTime()
+        let (start, cloud) = (CACurrentMediaTime(), cloud)
         let (languages, words) = expected()
-        reading = Task { [weak self, detector] in
-            let expected = SpeechReader.Expected(languages: languages, words: words, voices: Self.speech)
-            let text = try? await reader.words(in: sound, expected: expected, detector: detector?.value)
+        reading = Task { [weak self, detector, reader] in
+            var (reader, text, problem) = (reader, String?.none, Dictation.Problem.notWritten)
+            if cloud != nil, let self, service() == .phone || ServiceKey.read() == nil {
+                // It was allowed when one began to speak, and isn't any more.
+                reader = await help()
+            } else if let cloud {
+                do {
+                    let said = try await cloud.words(in: sound, languages: languages, detector: detector?.value)
+                    let clean = self?.cleansUp() == true && !said.isEmpty ? await cloud.cleaned(said) : said
+                    if clean == nil, !Task.isCancelled, let self { health.uncleaned = (health.uncleaned ?? 0) + 1 }
+                    text = clean ?? said
+                    if let clean, clean != said, !Task.isCancelled { self?.cleaned = (clean, said) }
+                } catch {
+                    problem = .init(error)
+                    guard !Task.isCancelled else { return }
+                    reader = await self?.help()
+                    if let self, reader != nil {
+                        if dictation.stage == .writing { health.fellBack = (health.fellBack ?? 0) + 1 }
+                        take(.helped(problem, round: round))
+                    }
+                }
+            }
+            if text == nil, let reader {
+                let expected = SpeechReader.Expected(languages: languages, words: words, voices: Self.speech)
+                text = try? await reader.words(in: sound, expected: expected, detector: detector?.value)
+            }
             guard !Task.isCancelled, let self else { return }
             health.writing = CACurrentMediaTime() - start
             reading = nil
-            take(.read(text, round: round, field: field()))
+            take(text.map { .read($0, round: round, field: field()) } ?? .notRead(problem, round: round))
         }
     }
 
@@ -198,6 +271,11 @@ final class Dictator {
             await before?.value
             await detector?.value?.begin()
         }
+        watch()
+    }
+
+    private func watch() {
+        resting?.cancel()
         watching?.cancel()
         watching = Task { [weak self] in
             while !Task.isCancelled {
@@ -211,12 +289,19 @@ final class Dictator {
 
     private func end() {
         watching?.cancel()
+        cleaned = nil
         look()
         HealthKeeper.shared.spoke(health)
+        rest()
+    }
+
+    /// Later nothing stays open, but what was said and waits.
+    private func rest() {
+        resting?.cancel()
         resting = Task { [weak self] in
-            guard (try? await Task.sleep(for: Self.rest)) != nil, let self, !dictation.stage.isOn else { return }
+            guard (try? await Task.sleep(for: Self.rest)) != nil, let self, !dictation.stage.isOn || dictation.stage.isWaiting else { return }
             take(.warned)
-            detector = nil
+            if !dictation.stage.isOn { detector = nil }
             microphone.drop()
         }
     }

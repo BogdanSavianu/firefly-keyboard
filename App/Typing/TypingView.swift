@@ -75,7 +75,7 @@ struct TypingView: View {
     private var languages: String { model.settings.languages.compactMap { KeyboardLanguage.named($0)?.name }.joined(separator: ", ") }
 
     private var dictation: String {
-        let isShown = model.settings.showsMicrophone && SpeechModel.isHere
+        let isShown = model.settings.showsMicrophone && (SpeechModel.isHere || model.settings.speechService != .phone && ServiceKey.read() != nil)
         return isShown ? String(localized: "On") : String(localized: "Off")
     }
 

@@ -59,7 +59,7 @@ struct LanguagesView: View {
                             .accessibilityValue(share.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "")
                         }
                     }
-                    Note("They come from this app’s page on GitHub. The keyboard itself never goes online.")
+                    Note("They come from this app’s page on GitHub.")
                 }
             }
         }

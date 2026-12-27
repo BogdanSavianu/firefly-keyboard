@@ -132,6 +132,7 @@ public struct TextState: Hashable, Sendable {
         let (host, hostSelected) = (host ?? "", hostSelected ?? "")
         if hostSelected == selected, Self.agree(host, before, reach: reach), Self.agree(after: hostAfter, after) {
             unconfirmed.removeAll { now - $0.time > 0.5 }
+            if !host.isEmpty { isShown = true }
             return nil
         }
         let shown = unconfirmed.first {

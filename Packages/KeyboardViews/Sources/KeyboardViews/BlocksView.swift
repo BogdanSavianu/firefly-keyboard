@@ -24,7 +24,7 @@ final class BlocksView: UIView {
     private var columns: [[CALayer]] = []
     private var link: CADisplayLink?
     private var last = 0.0
-    var stage = Dictation.Stage.off
+    var stage = Dictation.Stage.off { didSet { if oldValue.isWaiting, stage.isOn { run() } } }
     /// The app shows it without a microphone.
     var isExample = false
     private var time = 0.0
@@ -86,7 +86,10 @@ final class BlocksView: UIView {
     @objc private func tick(_ link: CADisplayLink) {
         step(min(link.targetTimestamp - last, 0.05))
         last = link.targetTimestamp
+        if stage.isWaiting, blocks.isAtRest { stop() }
     }
+
+    var isRunning: Bool { link != nil }
 
     func step(_ seconds: Double) {
         guard seconds > 0 else { return }

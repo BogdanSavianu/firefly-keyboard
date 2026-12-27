@@ -3,7 +3,7 @@ import Foundation
 import KeyboardCore
 import KeyboardModel
 
-/// Downloads languages, removes them, and makes the file of words the keyboard reads. The keyboard itself never goes online.
+/// Downloads languages, removes them, and makes the file of words the keyboard reads.
 @MainActor @Observable final class LanguageStore {
     static let shared = LanguageStore()
 

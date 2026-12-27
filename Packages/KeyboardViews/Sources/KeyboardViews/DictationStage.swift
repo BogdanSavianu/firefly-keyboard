@@ -13,6 +13,8 @@ final class DictationStage: UIView {
         /// The middle of the cross, and where a finger means it.
         var cross: CGPoint, area: CGRect
         var colors: [Tint], ink: Tint, ground: Tint, veil: Tint
+        /// Of what is written on the ground.
+        var letters: Tint
         var isDark: Bool
         /// Closes the holes behind them.
         var cover: SuggestionBar.Cover?
@@ -20,12 +22,21 @@ final class DictationStage: UIView {
 
     var finish: () -> Void = {}
     var cancel: () -> Void = {}
+    var stage = Dictation.Stage.off {
+        didSet {
+            blocks.stage = stage
+            if stage != oldValue { say() }
+        }
+    }
     private let haze = Haze(0.15)
     private let veil = CAShapeLayer()
     private let front = UIView()
     private let cross = UIView()
     private let ground = CALayer(), lines = CAShapeLayer()
     private let covers = [CALayer(), CALayer()]
+    /// Why nothing was written yet, in place of the blocks. Without a bar it is over the letters.
+    private let words = UILabel()
+    private var isTold = false
     private(set) var blocks = BlocksView(.bar)
     private(set) var place: Place?
     private(set) var isGoing = false
@@ -60,8 +71,47 @@ final class DictationStage: UIView {
         }
         (lines.path, lines.lineWidth, lines.lineCap, lines.fillColor) = (path.cgPath, 1.9, .round, nil)
         for part in [ground, lines] { cross.layer.addSublayer(part) }
-        for view in [front, blocks, cross] { view.alpha = 0 }
+        (words.numberOfLines, words.textAlignment, words.isUserInteractionEnabled) = (0, .center, false)
+        (words.layer.cornerCurve, words.clipsToBounds) = (.continuous, true)
+        addSubview(words)
+        for view in [front, blocks, cross, words] { view.alpha = 0 }
         veil.opacity = 0
+    }
+
+    /// What was said is still there, and a tap tries again.
+    private func say() {
+        var text: String?
+        if case .waiting(let problem) = stage { text = problem.title + "\n" + String(localized: "Tap to try again") }
+        if let text {
+            words.text = text
+            isTold = true
+            UIAccessibility.post(notification: .layoutChanged, argument: nil)
+            UIAccessibility.post(notification: .announcement, argument: text)
+        } else if isTold { isTold = false } else { return }
+        guard let place, !isGoing else { return }
+        spread(place)
+        UIView.animate(withDuration: 0.18, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { [self] in
+            words.alpha = isTold ? 1 : 0
+            blocks.alpha = isTold && !place.isInKey ? 0 : 1
+        }
+    }
+
+    private func spread(_ place: Place) {
+        let isOnKeys = place.isInKey || place.plate.contains(place.blocks)
+        words.font = .systemFont(ofSize: isOnKeys ? 15 : 13, weight: .medium)
+        (words.textColor, words.backgroundColor) = (UIColor(cgColor: place.letters.cg), isOnKeys ? UIColor(cgColor: place.ground.cg) : .clear)
+        words.layer.cornerRadius = isOnKeys ? 14 : 0
+        let room = words.sizeThatFits(CGSize(width: place.plate.width - 80, height: place.plate.height))
+        words.bounds.size = isOnKeys ? CGSize(width: ceil(room.width) + 32, height: ceil(room.height) + 20) : CGSize(width: ceil(room.width), height: ceil(room.height))
+        words.center = isOnKeys ? CGPoint(x: place.plate.midX, y: place.plate.midY) : place.blocks
+        let middle = isTold && !isOnKeys ? words.bounds.width : blocks.size.whole.width * place.share
+        for (cover, (at, width)) in zip(covers, [(place.blocks.x, middle), (place.cross.x, 0)]) {
+            cover.isHidden = place.cover == nil || place.isInKey
+            guard let made = place.cover else { continue }
+            cover.contents = made.picture
+            cover.frame = CGRect(x: 0, y: 0, width: max(width + 2 * made.beside, made.size.width), height: made.size.height)
+            cover.position.x = at
+        }
     }
 
     required init?(coder: NSCoder) { nil }
@@ -94,13 +144,8 @@ final class DictationStage: UIView {
         lines.strokeColor = place.ink.cg
         ground.backgroundColor = place.ground.cg
         ground.isHidden = place.isInKey
-        for (cover, (middle, width)) in zip(covers, [(place.blocks.x, blocks.size.whole.width * place.share), (place.cross.x, 0)]) {
-            cover.isHidden = place.cover == nil || place.isInKey
-            guard let made = place.cover else { continue }
-            cover.contents = made.picture
-            cover.frame = CGRect(x: 0, y: 0, width: max(width + 2 * made.beside, made.size.width), height: made.size.height)
-            cover.position.x = middle
-        }
+        spread(place)
+        if isSeen, !isGoing { blocks.alpha = isTold && !place.isInKey ? 0 : 1 }
         CATransaction.commit()
         if isWanted { come() }
     }
@@ -139,7 +184,7 @@ final class DictationStage: UIView {
         haze.go()
         fade(veil, to: 0, in: 0.2)
         UIView.animate(withDuration: 0.12, delay: 0, options: [.curveEaseIn, .beginFromCurrentState, .allowUserInteraction]) { [self] in
-            for view in [front, blocks, cross] { view.alpha = 0 }
+            for view in [front, blocks, cross, words] { view.alpha = 0 }
         }
         Task { [weak self] in
             // As long as the keys need to come back into focus.
@@ -211,8 +256,9 @@ final class DictationStage: UIView {
                 (button.accessibilityLabel, button.accessibilityTraits, button.accessibilityFrameInContainerSpace, button.act) = (name, .button, frame, act)
                 return button
             }
-            let isSpeaking = blocks.stage.isSpeaking
-            return (isSpeaking ? [button(String(localized: "Finish dictation"), place.plate) { [weak self] in self.map { $0.end($0.finish) } }] : [])
+            var main: String? = stage.isSpeaking ? String(localized: "Finish dictation") : nil
+            if case .waiting = stage { main = String(localized: "Try again") }
+            return (main.map { [button($0, place.plate) { [weak self] in self.map { $0.end($0.finish) } }] } ?? [])
                 + [button(String(localized: "Cancel dictation"), place.area) { [weak self] in self.map { $0.end($0.cancel) } }]
         }
         set {}

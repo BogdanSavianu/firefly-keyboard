@@ -53,17 +53,25 @@ struct KeyboardAbove<Keyboard: View>: View {
 /// Plates with keys, under the keyboard they change or beside it.
 struct Panels<Content: View>: View {
     @ViewBuilder var content: Content
+    @State private var writtenIn: UUID?
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 18) { content }
-                .frame(maxWidth: 620)
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 28)
-                .frame(maxWidth: .infinity)
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(spacing: 18) { content }
+                    .frame(maxWidth: 620)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 28)
+                    .frame(maxWidth: .infinity)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .onPreferenceChange(WrittenIn.self) { writtenIn = $0 }
+            // iOS makes room for a keyboard of its own height, and ours is taller a moment later.
+            .onScrollGeometryChange(for: CGFloat.self, of: \.contentInsets.bottom) { before, now in
+                if let writtenIn, now > before { withAnimation { reader.scrollTo(writtenIn, anchor: .bottom) } }
+            }
         }
-        .scrollDismissesKeyboard(.interactively)
     }
 }
 

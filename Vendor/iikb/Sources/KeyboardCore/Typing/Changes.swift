@@ -25,8 +25,14 @@ extension TypingEngine {
         return change
     }
 
+    /// What was heard, as long as what a language model made of it is the last thing that was written.
+    private var heard: String? {
+        guard panel == nil, text.selected.isEmpty, let step = history.cleaned, text.before.hasSuffix(step.inserted) else { return nil }
+        return step.removed
+    }
+
     /// What the button would bring back, nil when there is nothing to take back.
-    public var undoable: String? { lastChange?.original }
+    public var undoable: String? { heard ?? lastChange?.original }
 
     /// A correction was written, and nothing after it yet.
     mutating func changed(_ original: String, to replacement: String, trailing: Int = 0, typed: String? = nil, isRevised: Bool = false) {
@@ -48,7 +54,12 @@ extension TypingEngine {
     @discardableResult
     public mutating func undoChange(to shown: String, in document: some TextDocument) -> Bool {
         attach(document)
-        guard makeSure(of: document), let change = lastChange, change.original == shown else { return false }
+        guard makeSure(of: document) else { return false }
+        if let heard, heard == shown {
+            perform(.undo, in: document)
+            return self.heard == nil && history.canRedo
+        }
+        guard let change = lastChange, change.original == shown else { return false }
         let tail = String(text.before.suffix(text.owned - change.end))
         // They are learned from where they stand, so they are taken out and put in again.
         let later = history.words(after: change.end)

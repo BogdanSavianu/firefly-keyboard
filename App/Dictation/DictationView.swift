@@ -20,6 +20,7 @@ struct DictationView: View {
         } settings: { keyboard in
             Panels {
                 keyboard.keyboard
+                ServicePart()
                 if !download.isHere { getting }
                 if isRefused {
                     VStack(spacing: 8) {
@@ -36,7 +37,7 @@ struct DictationView: View {
                         KeySwitch(title: "Beside the words", symbol: "mic", isOn: isBesideWords, share: 0.3, isLow: true)
                         KeySwitch(title: "On an action key", symbol: "rectangle.topthird.inset.filled", isOn: isTool, share: 0.6, isLow: true)
                     }
-                    Note("It needs Full Access. Your voice stays on this phone.")
+                    Note("It needs Full Access.")
                 }
                 Panel(title: "Color of the blocks", columns: 3, isChanged: !model.settings.isUsual(.dictation)) { withAnimation { model.settings.reset(.dictation) } } content: {
                     KeyChoices(values: DictationChoice.Colors.allCases, chosen: $model.settings.dictation.colors) { $0.title }
@@ -52,8 +53,10 @@ struct DictationView: View {
                         }
                     }
                 }
-                if download.isHere {
+                if download.isHere || model.settings.speechService != .phone {
                     Panel(title: "Try it here", columns: 1) { Entry { TextField("Speak", text: $text, axis: .vertical).lineLimit(2...6) } }
+                }
+                if download.isHere {
                     Plate(columns: 1) { KeyButton(title: "Remove the model", symbol: "trash", isDestructive: true) { asksToRemove = true } }
                 }
             }
@@ -61,7 +64,7 @@ struct DictationView: View {
         .onStage()
         .navigationTitle("Dictation")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Remove the model? Dictation needs it.", isPresented: $asksToRemove, titleVisibility: .visible) {
+        .confirmationDialog("Remove the model? Dictation without internet needs it.", isPresented: $asksToRemove, titleVisibility: .visible) {
             Button("Remove", role: .destructive) { download.remove() }
         }
         .onChange(of: phase, initial: true) { isRefused = AVAudioApplication.shared.recordPermission == .denied }
@@ -80,7 +83,11 @@ struct DictationView: View {
                     }
                 }
             }
-            if let problem = download.problem { Note("\(problem)", isWrong: true) } else { Note("It writes down what you say. Only over Wi-Fi.") }
+            if let problem = download.problem { Note("\(problem)", isWrong: true) } else if model.settings.speechService == .phone {
+                Note("It writes down what you say. Only over Wi-Fi.")
+            } else {
+                Note("It writes when there is no internet.")
+            }
         }
     }
 

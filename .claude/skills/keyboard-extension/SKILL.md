@@ -81,7 +81,8 @@ phone, change its mark and add the date.
   nothing learned, logged or counted there (`FieldTraits`).
 - **An app can refuse letters or take them away** (a full field, a sent message). A correction made then deletes what was there before. The proxy
   shows our own edits at once, whether or not the app takes them, and `textDidChange` is not called for them. If the app made something else of
-  them, the truth comes with a `textDidChange` 20 to 35 ms later [ours, measured, simulator 27.3].
+  them, the truth comes with a `textDidChange` 20 to 35 ms later [ours, measured, simulator 27.3]. A field that is empty by then refused
+  the text; one that empties later was sent, and nothing may be put back into it.
   So nothing is replaced while the proxy shows another text than we think (`TypingEngine.makeSure`), and 0.3 s after a correction we look whether
   the app took it (`checkReplacement`). Delete after a return never brings a correction back: in a chat it would send [ours, tests].
 - Delete removes a whole visible character (emoji, letters with marks), not one code point.
@@ -172,7 +173,7 @@ teach, and no test of ours would see it.
 | Reading the App Group | yes [Apple] | yes |
 | Writing to the App Group (statistics and heat map shown in the app) | no [Apple] | yes |
 | Haptics | no [iikb] | yes |
-| Network | no [Apple] | yes, and we still do not use it |
+| Network | no [Apple] | yes, used only for dictation in the cloud, when somebody chose it |
 | Key clicks (`playInputClick`) | [check]: Apple's 2017 guide says no | yes |
 
 - **Clipboard**: `UIPasteboard` gives a keyboard nothing without Full Access. With it, iOS asks the person before each reading, until "Paste from
@@ -190,7 +191,17 @@ teach, and no test of ours would see it.
   `isExcludedFromBackup`, after each write, since an atomic write makes a new file.
 - **Everything important must work without it.** Check `hasFullAccess` each time the keyboard appears; it can change.
 - The container of an App Group can be nil (wrong signing). Every read on the way to showing keys has a fallback.
-- The extension has no networking code at all. That is a promise to the user that anybody can check in the source.
+- The extension's only networking code is `ElevenLabs.swift`. That is a promise to the user that anybody can check in the source, and `PromiseTests`
+  does. It gets sound, a key, the names of the languages, and to clean them up the words that came back for that sound. Nothing that was typed. A key that begins with `sk-or-` goes to OpenRouter with the sound, any other to
+  ElevenLabs, never both, and what is no key of either to nobody.
+- What a language model gives back is checked before it is written (`CleanUp.keeps`): it may answer, translate or stop halfway, whatever it was told. If in doubt, or if it takes too
+  long, the words stay as they were heard. No check finds every wrong answer, so what was heard is one tap away (`EditHistory.divide`). In one line: a new line sends the message in some fields.
+- A key for a service is in the Keychain (`ServiceKey`), never in the settings: those are a plain file that goes into backups. The App Group's name works as the
+  Keychain's access group, so the app writes it and the keyboard reads it, with no entitlement of its own [ours, simulator 27.3; on the phone: check].
+- A cloud that refuses or doesn't answer: the model on the phone writes the words, if it was downloaded and 60 MB are free, and a refused key is told after them. Otherwise the
+  sound waits in memory for another tap.
+- `URLSession`: a task made in a session that was closed raises an exception that Swift can't catch, and the keyboard is gone in every app. So nothing closes it by
+  hand: its owner is a class, and closes it when the last question has let go.
 
 ## Microphone
 
