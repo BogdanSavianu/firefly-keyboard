@@ -93,4 +93,5 @@ For everybody:
 - `Corrector.spelledOut`: "heisst" reads as "heißt" and "vaere" as "være".
 - One letter before a hyphen gets no accent ("a-t-il").
 - An apostrophe is ’ in every language: German had its closing quotation mark there ("geht‘s"). One test follows this.
+- `TouchModel.Shift`: how far the last taps on all letters together are from where they usually land. After a change of grip it moves the rare keys too. One test follows this.
 - `NetworkTests.swift`: two casts, since `expected(after:)` now gives either kind of prediction.

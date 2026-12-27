@@ -5,10 +5,11 @@ import KeyboardWords
 
 /// Do the borders between the keys go to where somebody taps, and do they get more words right for it?
 /// Everybody types the same sentences twice: once as the keyboard is, and once without learning where the taps land. Words are learned
-/// both times. After 1,000 words the grip changes to its mirror image. Simulated, on the half for tuning. `google` and `vertanen` are
+/// both times. After 1,000 words the grip changes: `moved` puts the whole hand elsewhere, `mirrored` has each key missed on its other side, and the
+/// others are mirrored and land 0.15 of a key higher. Simulated, on the half for tuning unless it says `report`. `google` and `vertanen` are
 /// people's own taps, in their order, where no grip is changed by us.
 ///
-///     Tools/bench taps [crooked] [own way] [straight] [google] [vertanen]
+///     Tools/bench taps [report] [crooked] [own way] [straight] [moved] [mirrored] [google] [vertanen]
 enum Taps {
     /// How many taps the drawn keys read as the letter that was meant, and how many the borders as they were just then.
     struct Hits {
@@ -22,8 +23,10 @@ enum Taps {
         var hits = Hits()
     }
 
-    static let ends = [100, 500, 1000, 1020, 1050, 1100, 1500]
-    static let turned = 1000
+    /// `GRIPS=48` asks only about the change of grip: that many people, who change it after 300 words, and only with learning.
+    static let grips = ProcessInfo.processInfo.environment["GRIPS"].flatMap(Int.init)
+    static let ends = grips == nil ? [100, 500, 1000, 1020, 1050, 1100, 1500] : [100, 300, 320, 350, 400, 600]
+    static let turned = grips == nil ? 1000 : 300
 
     /// Everybody misses in a way of their own: each key a bit to one side, all of them low.
     static func thumbs(_ kind: String, _ seed: UInt64) -> Thumbs {
@@ -31,7 +34,7 @@ enum Taps {
         var thumbs = Thumbs(random: Random(state: seed + 100))
         switch kind {
         case "straight": (thumbs.drift, thumbs.others) = ([:], (0, 0))
-        case "own way":
+        case "own way", "moved", "mirrored":
             thumbs.others = (random.gaussian() * 0.12, 0.1 + random.gaussian() * 0.12)
             thumbs.drift = Dictionary(uniqueKeysWithValues: "abcdefghijklmnopqrstuvwxyz".map {
                 ($0, (thumbs.others.x + random.gaussian() * 0.12, thumbs.others.y + random.gaussian() * 0.12))
@@ -49,7 +52,7 @@ enum Taps {
         var words = 0
         for sentence in sentences {
             guard let at = ends.firstIndex(where: { words < $0 }) else { break }
-            if words >= turned, ends[at] == 1020, blocks[at].score.meant == 0 { typist.thumbs?.turn() }
+            if words >= turned, at > 0, ends[at - 1] == turned, blocks[at].score.meant == 0 { typist.thumbs?.change(kind) }
             typist.clear(after: "Bine. ")
             typist.hits = Hits()
             if !learns { corrector.changeMemory { $0.touches = TouchModel() } }
@@ -70,12 +73,13 @@ enum Taps {
     }
 
     static func run(_ chosen: [String]) {
-        let simulated = ["crooked", "own way", "straight"]
+        let simulated = ["crooked", "own way", "straight", "moved", "mirrored"]
         for kind in chosen.isEmpty ? simulated + ["google", "vertanen"] : chosen {
             let parts: [ArraySlice<Sentence>]
             if simulated.contains(kind) {
-                let sentences = zip(lines("ro-tune.txt"), lines("en-tune.txt")).flatMap { [$0, $0, $1] }.map { Sentence(text: $0) }
-                parts = (0..<8).map { sentences[($0 * 400)..<(($0 + 1) * 400)] }
+                let sentences = zip(lines("ro-\(half).txt"), lines("en-\(half).txt")).flatMap { [$0, $0, $1] }.map { Sentence(text: $0) }
+                let each = grips == nil ? 400 : 160
+                parts = (0..<(grips ?? 8)).map { sentences[($0 * each)..<(($0 + 1) * each)] }
             } else {
                 parts = TypingBench.people(kind).chunked { $0.person == $1.person }
             }
@@ -83,9 +87,9 @@ enum Taps {
             print("\(kind), \(people) people")
             nonisolated(unsafe) var sums: [Bool: [Block]] = [:]
             let lock = NSLock()
-            DispatchQueue.concurrentPerform(iterations: people * 2) { place in
-                let (person, learns) = (place / 2, place.isMultiple(of: 2))
-                let blocks = type(sentences[person], kind, seed: UInt64(person) + 7, learns: learns)
+            DispatchQueue.concurrentPerform(iterations: grips == nil ? people * 2 : people) { place in
+                let (person, learns) = grips == nil ? (place / 2, place.isMultiple(of: 2)) : (place, true)
+                let blocks = type(sentences[person], kind, seed: UInt64(person) + (half == "tune" ? 7 : 1007), learns: learns)
                 lock.withLock {
                     guard var sum = sums[learns] else { return sums[learns] = blocks }
                     for at in sum.indices {
@@ -99,7 +103,14 @@ enum Taps {
             }
             func share(_ part: Int, _ whole: Int) -> Double { 100 * Double(part) / Double(max(whole, 1)) }
             for (at, end) in ends.enumerated() where sums[true]![at].score.meant > 0 {
-                let (with, without) = (sums[true]![at], sums[false]![at])
+                let (with, without) = (sums[true]![at], sums[false]?[at] ?? Block())
+                if grips != nil {
+                    print(
+                        String(
+                            format: "  to word %4d%@: taps on the right key %.1f %%, words right %.1f %% (%d)", end, end > turned ? " (new grip)" : "",
+                            share(with.hits.learned, with.hits.taps), 100 - share(with.score.wrong, with.score.meant), with.score.meant))
+                    continue
+                }
                 print(
                     String(
                         format: "  to word %4d%@: taps on the right key %.1f %% drawn, %.1f %% without learning, %.1f %% with; words right %.1f %% without, %.1f %% with (%d)",
@@ -116,5 +127,22 @@ extension Thumbs {
     mutating func turn() {
         drift = drift.mapValues { (-$0.x, $0.y - 0.15) }
         others = (-others.x, others.y - 0.15)
+    }
+
+    mutating func change(_ kind: String) {
+        switch kind {
+        case "moved": move()
+        case "mirrored": (drift, others) = (drift.mapValues { (-$0.x, $0.y) }, (-others.x, others.y))
+        default: turn()
+        }
+    }
+
+    /// The whole hand somewhere else, and each key a little on its own.
+    mutating func move() {
+        let by = (x: random.gaussian() * 0.25, y: random.gaussian() * 0.25)
+        others = (others.x + by.x, others.y + by.y)
+        for (letter, at) in drift.sorted(by: { $0.key < $1.key }) {
+            drift[letter] = (at.x + by.x + random.gaussian() * 0.06, at.y + by.y + random.gaussian() * 0.06)
+        }
     }
 }

@@ -96,7 +96,9 @@ struct TouchModelTests {
             }, on: grid)
         let after = model.logLikelihood(x: w.midX, y: w.midY, for: "q", on: grid)!
         #expect(after < before - 5)
-        #expect(model.center(of: "q", on: grid) == (0, 0))
+        // All letters share a shift, so an untapped key may move, but by next to nothing when the taps land in the middle.
+        let center = model.center(of: "q", on: grid)
+        #expect(abs(center.x) < 0.01 && abs(center.y) < 0.01)
     }
 
     @Test func anUntouchedKeyAimsAtItsCenterAndMostlyLandsOnItself() throws {

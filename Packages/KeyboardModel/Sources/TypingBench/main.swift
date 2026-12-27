@@ -434,7 +434,7 @@ if arguments.first == "habits" {
 }
 
 if arguments.first == "taps" {
-    Taps.run(Array(arguments.dropFirst()))
+    Taps.run(arguments.dropFirst().filter { $0 != "report" })
     exit(0)
 }
 
@@ -490,7 +490,8 @@ for suite in suites where chosen.isEmpty || chosen.contains(where: { suite.name.
             print("    \(lost.times)  \(why)".padding(toLength: 44, withPad: " ", startingAt: 0), lost.text)
         }
     } else if half == "tune", !chosen.isEmpty, !arguments.contains("quiet") {
-        for (mistake, times) in total.mistakes.sorted(by: { ($1.value.times, $0.key) < ($0.value.times, $1.key) }).sorted(by: { $0.key.hasSuffix("(was right)") && !$1.key.hasSuffix("(was right)") }).prefix(80) {
+        for (mistake, times) in total.mistakes.sorted(by: { ($1.value.times, $0.key) < ($0.value.times, $1.key) }).sorted(by: { $0.key.hasSuffix("(was right)") && !$1.key.hasSuffix("(was right)") })
+            .prefix(ProcessInfo.processInfo.environment["ALL"] == nil ? 80 : .max) {
             print("    \(times.times)  \(mistake)".padding(toLength: 44, withPad: " ", startingAt: 0), times.text)
         }
     }

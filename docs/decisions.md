@@ -198,6 +198,8 @@ typed with other people's real taps, moved onto our keys (**simulated** typing):
 - **The bench had a fault that made margins look better than they are.** One stray tap opened the clipboard, and the simulated typist wrote its next 97
   sentences into it, which moved Romanian by 4 points. The typist closes what it opens now.
 - What is still broken in English: endings of known words ("shakings"), names, and a Romanian word that fits an English slip ("crate", "crește").
+  The last is rare: with the sentence model 8 of 333 wrong words in Romanian text were English, 12 of 268 the other way round (4,800 and 5,300 words, tuning
+  half, taps simulated from real people's misses). Looking again when the next word shows the language could gain 2 in 1,000 at most, so it wasn't built.
 
 **A word can be removed from the suggestions**, on request: hold it, and the bar asks. It is neither offered nor put in again, but whoever types it
 keeps it. The app lists these words under Learned, and deleting one there brings it back. So does typing it and tapping it in quotes, which also works
@@ -317,8 +319,24 @@ With the last step of the training, on the reporting half, simulated typing with
   in the second thousand than in the first, but most is learned within the first hundred words, so the two hardly differ. Met on Google's taps,
   no difference on Vertanen and Kristensson's.
 - **A new grip costs about 50 words.** After 3,000 words in one grip (a longer run: `Tools/bench taps` now changes it after 1,000 and stops at 1,500), its mirror image had 90.6 % right in its first 20 words, against 98.0 %
-  without learning (simulated, 149 words). By word 50 both were equal, after 100 the learned borders were ahead. Not tried: a shift that all
-  keys share, so that a few taps move the rare keys too.
+  without learning (simulated, 149 words). By word 50 both were equal, after 100 the learned borders were ahead.
+- **Now a few taps anywhere move all letters** (`Shift`): how far the last 14 or so landed from where each key's taps usually do, for as long as that predicts
+  better than the keys' own memories, and at most a third of a key. Words right in the first 20 after a change of grip, report half, simulated thumbs of 40
+  people, 810 words in each row:
+
+  | The change | Before | With it |
+  |---|---|---|
+  | the whole hand moves | 86.2 % | 90.5 % |
+  | each key is missed on its other side | 91.2 % | 93.5 % |
+  | the same, and all taps land 0.15 of a key higher | 90.0 % | 93.0 % |
+  | m, b and o are missed on their other side, and all taps land 0.15 higher | 89.5 % | 88.5 % |
+
+  The first is what the shift was made for, so it gains the most. The last is 8 words fewer, too few to tell from chance. After 100 words the first is still 0.4
+  ahead and the others are equal. Real people's taps, who keep one grip, show no difference beyond chance, report half, before and with it: Google's people 96.3 and
+  95.8 % of their first 1,032 words, then 96.2 and 96.3 % of 3,248; Vertanen and Kristensson's 96.3 and 96.2 % of 2,640. Ordinary sentences: Romanian 90.51 and
+  90.54 %, English 93.15 and 93.17 %, mixed 91.15 and 91.19 %, correct words broken 10.05 and 10.23, 2.08 and 2.19, 6.88 and 7.00 in 1,000. The time for a letter stayed at
+  0.09 ms on the Mac. Only the folded keyboard was measured: on a split one, one shift serves both hands.
+  `GRIPS=40 Tools/bench taps report moved mirrored "own way" crooked` measures it, with `TUNE=shift=0` before it for without.
 - **The edge of delete and shift is the letter beside it, when that is what comes next.** An "m" that landed a little too far right took the space
   before it away: "of migratory" became "ofigratory". Now a tap there is weighed: delete is 4 % of the keys, shift hardly any, and a letter as likely as
   the word makes it. Not while deleting, nor when delete would take a correction back. Held there, delete deletes. On the tuning half 0.07 % of

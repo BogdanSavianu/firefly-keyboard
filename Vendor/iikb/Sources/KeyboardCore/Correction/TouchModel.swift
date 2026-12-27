@@ -24,6 +24,7 @@ public struct TouchModel: Codable, Hashable, Sendable {
     private var layouts: [String: [String: KeyTouches]] = [:]
     private(set) var recent: [String: [String: [Offset]]] = [:]
     private var hits: [String: Hits] = [:]
+    private var shifts: [String: Shift] = [:]
 
     /// Ours: of the taps learned on a layout, how many landed on the key they were meant for: as the keys are drawn, and by the
     /// borders as they were before each word was learned.
@@ -54,6 +55,7 @@ public struct TouchModel: Codable, Hashable, Sendable {
         layouts = try container.decode([String: [String: KeyTouches]].self, forKey: .layouts)
         recent = try container.decodeIfPresent([String: [String: [Offset]]].self, forKey: .recent) ?? [:]
         hits = try container.decodeIfPresent([String: Hits].self, forKey: .hits) ?? [:]
+        shifts = try container.decodeIfPresent([String: Shift].self, forKey: .shifts) ?? [:]
     }
 
     public var isEmpty: Bool { layouts.isEmpty }
@@ -65,6 +67,7 @@ public struct TouchModel: Codable, Hashable, Sendable {
         var model = self
         // Ours: one that was forgotten stays there, empty.
         model.layouts = layouts.mapValues { $0.filter { $0.value.isFinite } }.filter { !$0.value.isEmpty || layouts[$0.key]?.isEmpty == true }
+        model.shifts = shifts.filter { $0.value.isFinite }
         model.recent = recent.mapValues { $0.mapValues { $0.filter { $0.x.isFinite && $0.y.isFinite } } }
         return model
     }
@@ -84,7 +87,7 @@ public struct TouchModel: Codable, Hashable, Sendable {
 
     /// Ours: everything learned on one layout goes. It begins anew, not with what another arrangement of rows learned.
     public mutating func forget(_ signature: String) {
-        (layouts[signature], recent[signature], hits[signature]) = ([:], nil, nil)
+        (layouts[signature], recent[signature], hits[signature], shifts[signature]) = ([:], nil, nil, nil)
     }
 
     /// Ours: the same letters with other rows above them are tapped another way, and each arrangement learns alone (`folded+numbers-letters`).
@@ -122,7 +125,7 @@ public struct TouchModel: Codable, Hashable, Sendable {
             taps.append(Offset(x: (u * 1000).rounded() / 1000, y: (v * 1000).rounded() / 1000))
             recent[grid.signature, default: [:]][sample.intended] = Array(taps.suffix(Self.recentTaps))
         }
-        if !model.keys.isEmpty { layouts[grid.signature] = model.keys }
+        if !model.keys.isEmpty { (layouts[grid.signature], shifts[grid.signature]) = (model.keys, model.shift) }
     }
 
     /// The layouts you've typed on, most taps first.
@@ -132,7 +135,7 @@ public struct TouchModel: Codable, Hashable, Sendable {
 
     /// The model for one keyboard layout, with the shared spreads worked out once.
     public func layout(_ grid: KeyGrid) -> Layout {
-        Layout(grid: grid, keys: keys(grid.signature))
+        Layout(grid: grid, keys: keys(grid.signature), shift: shifts[grid.signature] ?? Shift())
     }
 
     public func logLikelihood(x: Double, y: Double, for label: String, on grid: KeyGrid) -> Double? {
@@ -150,11 +153,13 @@ public struct TouchModel: Codable, Hashable, Sendable {
     public struct Layout {
         let grid: KeyGrid
         private(set) var keys: [String: KeyTouches]
+        private(set) var shift: Shift
         private var letters: Spread
         private var space: Spread
 
-        init(grid: KeyGrid, keys: [String: KeyTouches]) {
+        init(grid: KeyGrid, keys: [String: KeyTouches], shift: Shift = Shift()) {
             self.grid = grid
+            self.shift = shift
             self.keys = keys
             letters = Spread(pooling: keys.lazy.filter { $0.key != " " }.map(\.value.all))
             space = Spread(pooling: keys[" "].map { [$0.all] } ?? [])
@@ -165,6 +170,8 @@ public struct TouchModel: Codable, Hashable, Sendable {
         mutating func learn(_ sample: TapSample) -> (Double, Double)? {
             guard let frame = grid.frame(of: sample.intended, nearX: sample.tap.x, y: sample.tap.y) else { return nil }
             let (u, v) = TouchModel.offset(x: sample.tap.x, y: sample.tap.y, in: grid.cell(of: frame))
+            let key = keys[sample.intended] ?? KeyTouches()
+            if sample.intended != " " { shift.add(u, v, own: key.posterior(letters), all: key.memories(letters).all) }
             keys[sample.intended, default: KeyTouches()].add(u, v, spread: spread(sample.intended))
             pool(sample.intended)
             return (u, v)
@@ -201,7 +208,12 @@ public struct TouchModel: Codable, Hashable, Sendable {
         }
 
         func posterior(_ label: String) -> Posterior {
-            (keys[label] ?? KeyTouches()).posterior(spread(label))
+            let key = keys[label] ?? KeyTouches()
+            let (all, lately, now) = key.memories(spread(label))
+            let own = Posterior(blending: all, lately, now, by: key.weights)
+            guard label != " ", shift.weight > 0.02 else { return own }
+            let moved = all.moved(by: shift)
+            return Posterior(blending: own, moved, moved, by: SIMD3(1 - shift.weight, shift.weight, 0))
         }
 
         func memories(_ label: String) -> (all: Posterior, lately: Posterior, now: Posterior, weights: SIMD3<Double>) {
@@ -287,6 +299,31 @@ struct KeyTouches: Codable, Hashable, Sendable {
         suppose(u, v)
         self.lately.add(u, v, memory: TouchModel.lately)
         self.now.add(u, v, memory: TouchModel.now)
+    }
+}
+
+/// Ours: how far the last taps on all letters together landed from where each key's taps usually do. Another grip moves every key at once, and a few
+/// taps anywhere then say where the rare keys are too. It counts as much as it has predicted better than the keys' own memories.
+struct Shift: Codable, Hashable, Sendable {
+    /// In key widths and heights.
+    static let most = 1.0 / 3
+
+    private(set) var count = 0.0
+    private(set) var x = 0.0, y = 0.0
+    private(set) var weight = 0.0
+
+    var isFinite: Bool { [count, x, y, weight].allSatisfy(\.isFinite) }
+
+    /// - Parameter own: where the key's own memories expected this tap, and `all` where all its taps center.
+    mutating func add(_ u: Double, _ v: Double, own: Posterior, all: Posterior) {
+        let memory = Corrector.tuning["shift"]
+        guard memory > 0 else { return }
+        let (switching, before) = (Corrector.tuning["shiftSwitching"], max(weight, 0.0001))
+        let odds = before / (1 - min(before, 0.9999)) * Math.exp(min(max(all.moved(by: self).logPredictive(u, v) - own.logPredictive(u, v), -20), 20))
+        weight = (1 - switching) * odds / (1 + odds) + switching / 2
+        count = count * (1 - 1 / memory) + 1
+        x += (u - all.mean.x - x) / count
+        y += (v - all.mean.y - y) / count
     }
 }
 
@@ -405,6 +442,14 @@ struct Posterior {
         let mean = ((self.mean.x + drift.count * drift.x) / kappa, (self.mean.y + drift.count * drift.y) / kappa)
         let rescale = (kappa + 1) / kappa * self.kappa / (self.kappa + 1)
         return Posterior(mean: mean, kappa: kappa, dof: dof, xx: xx * rescale, xy: xy * rescale, yy: yy * rescale)
+    }
+
+    /// The same steadiness with every key moved alike. A shift from few taps moves less, and none moves a key further than `Shift.most`: else a tap
+    /// in the middle of a key that was never tapped would speak for its neighbor.
+    func moved(by shift: Shift) -> Posterior {
+        let share = shift.count / (shift.count + 1)
+        func limited(_ way: Double) -> Double { min(max(share * way, -Shift.most), Shift.most) }
+        return Posterior(mean: (mean.x + limited(shift.x), mean.y + limited(shift.y)), kappa: kappa, dof: dof, xx: xx, xy: xy, yy: yy)
     }
 
     func logPredictive(_ u: Double, _ v: Double) -> Double {

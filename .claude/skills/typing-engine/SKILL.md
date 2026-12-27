@@ -29,6 +29,7 @@ Most bad fixes come from changing one stage to repair another. Say which stage f
 - Per key, a 2D normal distribution of where its taps land, measured in key widths and heights, starting at the key's center and a
   spread everybody shares. Few taps: stay near the start. Many: trust them. iikb does this with a Normal-Inverse-Wishart prior and
   three memories (all taps, about the last 30, about the last 3), so a new grip is learned within a few taps.
+  Ours adds one that all letters share (`Shift`), since another grip moves every key at once: the rare keys move before they are tapped.
 - Separate models for each layout: folded, open, open and turned, split, one-handed, and for each choice of rows above the letters. A thumb lands
   elsewhere in each. A new choice of rows begins with a hint of what the others learned, worth ten taps.
 - `ROWS=none|tools|numbers Tools/bench …` types under other rows. A few percent up or down in one suite of 1,000 words is chance.
@@ -38,8 +39,9 @@ Most bad fixes come from changing one stage to repair another. Say which stage f
 - A character outside the lexicon makes every word impossible, not unlikely. A digit in a word has to become a letter before anything looks for words
   (`Digits.swift`), and `Words.isCorrectable` decides which words are looked at at all. In fewer than five
   letters a digit is never one tap too many ("ap1a" is an apartment).
-- Limits, so learning can never make a key unusable [Hex]: a center moves at most about a third of a key, two neighbors never swap,
-  and **a tap in the middle of a key always types that key**.
+- The limit that keeps every key usable: **a tap in the middle of a key always types that key** (`KeyMap.key`). Hex also lets no center move more than about a
+  third of a key; ours has that only for the shared shift (`Shift.most`). The corrector reads the centers without passing through `KeyMap`, so whatever moves
+  keys that nobody has tapped needs a limit of its own.
 - Delete and shift take the letters beside them away: an "m" on delete's edge deleted the space before it, which breaks two words. Their edges have
   odds of their own (`KeyMap.edgeOdds`). Held there, delete still has to delete, and after a delete the next tap is most likely another one.
 - What the next letter is likely to be may shift the borders a little, never past that middle.
@@ -170,6 +172,8 @@ Nothing got better until this says so. Two halves, never mixed: one to tune with
 - After changing the lists, run the model's tests too: one that names an ambiguous word ("cat", "o să …") breaks without anything being wrong.
 - Counts from web pages know shops better than messages. Pairs from sentences in which somebody says "I" or "you" are counted apart and weigh as
   much as all others.
+- **Count how often a kind of mistake happens before building against it** (`ALL=1` lists every one). Words from the other language looked like a big one, and were
+  2 in 1,000.
 - Print the 30 worst mistakes of every run and read them. Fix a kind of mistake, never a single word from the list.
 - **A new kind of mistake goes into the counts and the tests, never into a list of exceptions.** Chat words ("vb", "thx") were changed into real
   ones, since web pages in full sentences hardly have them. So comments and forums are counted too (`Tools/words/count.py … casual`), and casual
