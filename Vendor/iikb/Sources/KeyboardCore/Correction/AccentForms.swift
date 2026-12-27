@@ -237,9 +237,12 @@ extension Corrector {
         if keeps, zip(readings, weights).allSatisfy({ !$0.word.contains("-") || weights[now] - $1 > Self.tuning["sentence"] }) {
             return written
         }
-        guard let best = weights.indices.max(by: { weights[$0] < weights[$1] }), best != now, mayOffer(readings[best].word),
-            weights[best] - weights[now] > Self.tuning["sentence"] + (isTyped ? Self.tuning["sentenceTyped"] : 0)
-        else { return nil }
+        // The taps say nothing about an accent that wasn't typed, so there it needs less.
+        func margin(_ word: String) -> Double {
+            isAccentAway(word, from: came) ? Self.tuning["sentenceAccent"] : Self.tuning["sentence"] + (isTyped ? Self.tuning["sentenceTyped"] : 0)
+        }
+        let gains = readings.indices.map { $0 == now ? 0 : weights[$0] - weights[now] - margin(readings[$0].word) }
+        guard let best = gains.indices.max(by: { gains[$0] < gains[$1] }), best != now, gains[best] > 0, mayOffer(readings[best].word) else { return nil }
         return Words.matchCase(readings[best].word, to: written[...])
     }
 

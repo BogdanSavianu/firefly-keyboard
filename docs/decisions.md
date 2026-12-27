@@ -204,6 +204,28 @@ typed with other people's real taps, moved onto our keys (**simulated** typing):
   The last is rare: with the sentence model 8 of 333 wrong words in Romanian text were English, 12 of 268 the other way round (4,800 and 5,300 words, tuning
   half, taps simulated from real people's misses). Looking again when the next word shows the language could gain 2 in 1,000 at most, so it wasn't built.
 
+**Measured on 27 December 2026**: an accent needs less, and a delete can have been an "m". The report half, with the sentence model, sentences typed
+with other people's real taps (**simulated** typing). First as it was, then with the accents, then with both. Broken is in 1,000:
+
+| | Words | Right before | Accents | Both | Broken before | Accents | Both |
+|---|---|---|---|---|---|---|---|
+| Romanian | 5,500 | 91.22 % | 91.42 % | 91.42 % | 12.6 | 11.2 | 11.2 |
+| English | 6,100 | 94.25 % | 94.25 % | 94.30 % | 3.4 | 3.4 | 3.4 |
+| Mixed | 6,179 | 91.44 % | 91.45 % | 91.52 % | 10.5 | 10.5 | 10.5 |
+| Romanian, with mistakes that are deleted | 5,500 | 88.24 % | 88.42 % | 88.45 % | 8.6 | 7.5 | 7.5 |
+| English, with mistakes that are deleted | 6,100 | 91.80 % | 91.80 % | 91.80 % | 3.4 | 3.4 | 3.4 |
+
+- First the kinds were counted, on the tuning half. In Romanian the largest one of our own was a wrong accent ("mașină" for "mașina"). In both languages about a
+  quarter of the broken words came from an "m" that landed on delete. Endings ("shakings") and "crate" for "crește" are rare.
+- **An accent needs a margin of 1 instead of 3** from the sentence model. The taps say nothing about an accent that wasn't typed, so there is less to
+  overrule. On the tuning half 0.5 and 0 were no better. Typed exactly but without accents, 98.73 % of 5,500 words became 98.89 % (report half).
+- **A delete that was an "m" is seen when the word is finished**: "a mistake" had become "aistake", which no key can tell while the finger lands. The word is
+  read again with the letter in it and what was deleted back, and wins only when that is likelier than a delete that was meant. It gains little: beyond the table, on the
+  tuning half in English (9,164 words) 95.07 % became 95.21 %, and broken 3.1 became 2.4.
+- **What it must not do is undo a delete that was meant.** The last two rows delete a wrong letter or an early space, one letter in 25, and don't join words. For that,
+  306 pairs were joined by deleting the space, about one in seven of them near "m": none got a letter. Nor does a word with a capital inside ("myName"), and one tap
+  on delete takes it back.
+
 **A word can be removed from the suggestions**, on request: hold it, and the bar asks. It is neither offered nor put in again, but whoever types it
 keeps it. The app lists these words under Learned, and deleting one there brings it back. So does typing it and tapping it in quotes, which also works
 without Full Access. Not in private fields and on web pages, since nothing is kept from them.

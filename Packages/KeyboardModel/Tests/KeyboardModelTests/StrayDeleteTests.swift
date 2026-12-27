@@ -1,0 +1,174 @@
+import KeyboardCore
+import KeyboardWords
+import Testing
+
+@testable import KeyboardModel
+
+/// An "m" that lands on delete takes the space or the letter before it away. The word that comes of it says so.
+struct StrayDeleteTests {
+    static let lists = WordLists()
+
+    /// Types on a keyboard of its own, where "<" is a tap on delete near m, "[" one in delete's middle, "{" delete held, and "^" caps lock.
+    private func typed(_ text: String, corrects: Bool = true, share: Double = 0.11) -> (field: Field, board: Board, time: Double) {
+        let field = Field()
+        var settings = plain
+        settings.corrects = corrects
+        let board = Board(document: field, settings: settings, corrector: Self.lists.corrector())
+        board.ranksElsewhere = true
+        board.layOut(places[0])
+        board.sync(InputTraits(autocapitalization: .none, smartPunctuation: false))
+        var time = 0.0
+        for character in text {
+            switch character {
+            case "<":
+                let key = board.frame("delete")
+                board.fingers.land(1, x: key.x + key.width * share, y: key.midY, at: time)
+                board.fingers.lift(1, x: key.x + key.width * share, y: key.midY, at: time + 0.05)
+                time += 0.4
+            case "[": board.tap("delete", at: &time)
+            case "{": board.hold("delete", for: 0.6, at: &time)
+            case "^":
+                for _ in 0..<2 {
+                    board.tap("shift", at: &time)
+                    time -= 0.25
+                }
+                time += 0.5
+            case _ where character.isUppercase:
+                board.tap("shift", at: &time)
+                board.type(character.lowercased(), at: &time)
+            default: board.type(String(character), at: &time)
+            }
+        }
+        return (field, board, time)
+    }
+
+    @Test(arguments: [
+        ("she made a <istake ", "she made a mistake ", "aistake"), ("see you on <onday ", "see you on Monday ", "ononday"),
+        ("this <atter ", "this matter ", "thisatter"), ("ma duc cu <asina ", "mă duc cu mașina ", "cuasina"), ("cel <ai ", "cel mai ", "celai"),
+        // It took a letter.
+        ("my fa<ily ", "my family ", "fily"), ("a new co<puter ", "a new computer ", "cputer"), ("i re<ember ", "i remember ", "rember"),
+        ("din ro<ania ", "din românia ", "rania"),
+    ])
+    func theLetterAndWhatWasTakenComeBack(text: String, wanted: String, left: String) {
+        let (field, board, _) = typed(text)
+        #expect(field.string == wanted)
+        #expect(board.undoable == left)
+    }
+
+    /// Whoever deletes on purpose keeps what comes of it, also near the edge.
+    @Test(arguments: [
+        ("some <thing ", "something "), ("some [thing ", "something "), ("she went in <to ", "she went into "), ("an <other ", "another "),
+        ("tj<he ", "the "), ("tj[he ", "the "), ("can <not ", "cannot "), ("ca <re ", "care "), ("goof<d ", "good "), ("goof[d ", "good "),
+        // In delete's middle.
+        ("she made a [istake ", "she made aistake "),
+    ])
+    func whatWasDeletedStaysDeleted(text: String, wanted: String) {
+        #expect(typed(text).field.string == wanted)
+    }
+
+    /// A capital inside a word was put there on purpose, and so was the word: it ends as after a delete in its middle.
+    @Test(arguments: ["my <Name ", "mai <Mult ", "casa <Verde ", "Casa <Mea ", "Casa <Verde "])
+    func namesThatWereJoinedGetNoLetter(text: String) {
+        #expect(typed(text).field.string == typed(text.replacing("<", with: "[")).field.string)
+    }
+
+    @Test func capitalsStay() {
+        #expect(typed("^she made a <istake ").field.string == "SHE MADE A MISTAKE ")
+        #expect(typed("A <istake ").field.string == "A mistake ")
+    }
+
+    /// Whoever deletes a space on purpose, anywhere on delete, and goes on without a capital, hardly ever gets an "m".
+    @Test func joinedWordsHardlyEverGetTheLetter() {
+        let words = "casa verde home page my name data base mare soare web site foto club auto parc super star".split(separator: " ").map(String.init)
+        var (count, changed) = (0, [String]())
+        for (place, first) in words.enumerated() {
+            for second in words where second != first {
+                let share = Double((place * 7 + count) % 20) / 20 + 0.025
+                let end = typed("\(first) <\(second) ", share: share).field.string
+                count += 1
+                if end.contains("m" + second) || end.contains(" m") && !second.hasPrefix("m") { changed.append(end) }
+            }
+        }
+        print("MEASURED \(changed.count) of \(count) joined words got a letter that wasn't typed: \(changed)")
+        #expect(changed.count * 100 <= count)
+    }
+
+    /// The delete was in a word that is gone, so it says nothing about the next one.
+    @Test func aPickedWordEndsIt() {
+        func text(_ deletes: Bool) -> String {
+            var (field, board, time) = typed(deletes ? "e <" : "e")
+            board.accept(Suggestion("este", .candidate))
+            for character in "oana " { board.type(String(character), at: &time) }
+            return field.string
+        }
+        #expect(text(true) == text(false))
+    }
+
+    @Test func theWordsAreCountedOnce() {
+        #expect(typed("she made a <istake ").board.takeLog().tally.words == 4)
+    }
+
+    /// Two deletes in a row, or one that is held, were no letter. Nor is anything changed for somebody who corrects nothing.
+    @Test func onlyOneTapMayBeALetter() {
+        #expect(!typed("she made a s<<istake ").field.string.contains("a mistake"))
+        #expect(!typed("she made a {istake ").field.string.contains("a mistake"))
+        #expect(typed("she made a <istake ", corrects: false).field.string == "she made aistake ")
+    }
+
+    /// One tap on delete, or the button, brings back what was there.
+    @Test func itIsTakenBack() {
+        var (field, board, time) = typed("she made a <istake ")
+        board.tap("delete", at: &time)
+        #expect(field.string == "she made aistake ")
+        (field, board, time) = typed("she made a <istake today")
+        #expect(field.string == "she made a mistake today" && board.undoable == "aistake")
+        board.undoCorrection(to: "aistake")
+        #expect(field.string == "she made aistake today")
+    }
+
+    /// However many there were among other corrections, taking all of them back leaves what the taps had left.
+    @Test(arguments: [1, 2, 3] as [UInt64]) func allOfItComesBack(seed: UInt64) {
+        var random = SplitMix(seed)
+        let words = "a mistake made me some more of the same mai mult ca o masa mare cu mine teh wrok nu mai stiu".split(separator: " ").map(String.init)
+        var repaired = 0
+        for _ in 0..<30 {
+            var (field, board, time) = typed("")
+            var left = ""
+            for _ in 0..<7 {
+                for character in words.randomElement(using: &random)! {
+                    // Right after a correction, delete takes it back.
+                    if character == "m", !left.isEmpty, board.undoable == nil || left.last != " ", Bool.random(using: &random) {
+                        let key = board.frame("delete")
+                        board.fingers.land(1, x: key.x + key.width * 0.11, y: key.midY, at: time)
+                        board.fingers.lift(1, x: key.x + key.width * 0.11, y: key.midY, at: time + 0.05)
+                        time += 0.4
+                        left.removeLast()
+                    } else {
+                        board.type(String(character), at: &time)
+                        left.append(character)
+                    }
+                }
+                board.type(" ", at: &time)
+                left += " "
+            }
+            repaired += field.string.split(separator: " ").count > left.split(separator: " ").count ? 1 : 0
+            var undone = 0
+            while board.undoable != nil, undone < 20 {
+                board.undoCorrection(to: board.undoable ?? "")
+                undone += 1
+            }
+            #expect(field.string == left)
+        }
+        #expect(repaired > 3, "\(repaired)")
+    }
+
+    /// The bar says what the space will write.
+    @Test func theBarShowsIt() throws {
+        let board = typed("she made a <istake").board
+        var job = try #require(board.suggestionJob())
+        job.run()
+        board.finish(job)
+        #expect(board.suggestions.first { $0.kind == .correction }?.text == "a mistake")
+        #expect(board.suggestions.count { $0.kind == .correction } == 1)
+    }
+}

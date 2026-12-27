@@ -59,6 +59,19 @@ struct SentenceModelTests {
         #expect(field.string == "Bine. " + wanted)
     }
 
+    /// Taps say nothing about an accent that wasn't typed, so the model needs less to change one.
+    @Test(arguments: [
+        ("din pacate prezenta este foarte redusa ", "din păcate prezența este foarte redusă "),
+        ("sa luam spre exemplu politica externa ", "să luăm spre exemplu politica externă "),
+        ("echipa de securitate a verificat masina de explozibili ", "echipa de securitate a verificat mașina de explozibili "),
+    ])
+    func anAccentNeedsLess(text: String, wanted: String) {
+        let field = Field("Bine. ")
+        var time = 0.0
+        board(field).type(text, at: &time)
+        #expect(field.string == "Bine. " + wanted)
+    }
+
     /// Words that are right only with the one after them. Which of these the model is sure enough of changes when it is trained again.
     static let choices = ["as putea ", "were going ", "its not ", "fata ta ", "as vrea ", "tara mea "]
 

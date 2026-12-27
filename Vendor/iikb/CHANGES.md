@@ -103,3 +103,6 @@ For everybody:
 - `EditHistory.divide`, `TypingEngine.write(said:heard:)`: what a language model made of a dictation is undone in two steps, first to what was heard. The button that takes a
   correction back does the first of them (`undoable`). A field that refuses what was heard, which is longer, gets the shorter text back.
 - Undo and redo replace nothing when the app shows something else than what was written, however far back (`stands`).
+- `sentenceChoice`: a reading that differs only in accents has a margin of its own (`tuning["sentenceAccent"]`), smaller than the others'.
+- `Typing/StrayDelete.swift` (new), `TypingEngine.deleteTap`: a single delete on the edge beside a letter may have been that letter. When the word is
+  finished and reads better with the letter there and what was deleted back, it is written so ("aistake" is "a mistake"). One tap on delete undoes it.
