@@ -21,7 +21,7 @@ import Testing
         }
         #expect(seen > 50)
         #expect(found == ["ElevenLabs.swift"])
-        // The second is no place at all: the page with the microphone needs a name.
-        #expect(addresses == ["api.elevenlabs.io", "microphone.invalid"])
+        // The last is no place at all: the page with the microphone needs a name.
+        #expect(addresses == ["api.elevenlabs.io", "openrouter.ai", "microphone.invalid"])
     }
 }

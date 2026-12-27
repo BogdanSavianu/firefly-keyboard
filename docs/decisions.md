@@ -638,8 +638,24 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
   reach it. The sound goes to Scribe v3 with the keyboard's languages, after the last word. As long as it is under ten seconds it is also sent in a pause of 0.9 s, so that the
   words are there sooner, and paid again if one speaks on. A sound without a voice isn't sent. Sending while one speaks (their "realtime"
   service) would take a connection that stays open and costs more. Without internet, credit or a good key the phone's model writes it, and if the key is the
-  reason, it says so after the words. **No request has succeeded yet**, because that needs a real key: the names of its fields and what it says about errors are from
-  their documentation, a wrong key was refused as expected, and how much better and how fast it is was not measured.
+  reason, it says so after the words. **With a key from ElevenLabs itself no request was made yet**: the names of its fields and what it says about errors are
+  from their documentation, and a wrong key was refused as expected.
+- **A key from OpenRouter works too**, for somebody who has an account there: they sell the same Scribe v3 for recordings, for about 20 cents an hour. The key's beginning says
+  whose it is, so there is nothing to choose. The voice then passes through one more company, which the line above the key says as soon as such a key is pasted, and the question at the start says too. Each request allows only
+  ElevenLabs and only services that keep nothing ("zero data retention"), and OpenRouter refuses it if that can't be: tried with one that keeps things. ElevenLabs gives that to companies only, so here a key from
+  OpenRouter is the more private one. What is surely a key of neither goes to nobody. The languages after the first are handed on to ElevenLabs as an option. An unknown one is accepted
+  without a word, and 17 English and mixed phrases came back with the same words without it, so what it does isn't known. OpenRouter sets credit aside for each open question: eight at once were refused as "exceeds your credits" with nearly 5
+  dollars there, one after eight cancelled ones was not. So such an answer is asked again twice, and never called "no credit".
+- **Measured with a real key**, 199 short phrases by the Mac's voices, from the half on which the phone's part was tuned. In some, both lose the same last word: the
+  voice itself swallows it, as it seems. "3:00" for "trei" counts as wrong:
+
+  | Phrases wholly right | The phone | Scribe v3 |
+  |---|---|---|
+  | Romanian, 119 | 66 % | 84 % |
+  | English, 48 | 94 % | 92 % |
+  | Both in one phrase, 32 | 53 % | 75 % |
+
+  Half the answers came within 0.74 s on this Mac's Wi-Fi, 95 % within 1.5 s. Real people's short phrases, and the phone, were not measured.
 - **What was said isn't lost when nothing can write it**, as without internet and without the phone's model. It stays in memory, and where the blocks were the keyboard says
   why: a tap tries again, the cross lets it go.
 - **Reading begins in the first short silence**, 0.4 s after a word, and starts anew when one speaks on. When it ends by itself the words are there at once. After a tap it is

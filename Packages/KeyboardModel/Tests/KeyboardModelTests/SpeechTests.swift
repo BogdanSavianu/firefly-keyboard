@@ -48,7 +48,7 @@ import Testing
     @Test func aVoiceIsToldFromNoise() async throws {
         let detector = try VoiceDetector(Self.folder.appending(path: "voice.mlmodelc"))
         let voice = try #require(SpeechReader.Expected(languages: ["ro"], words: nil, voices: Self.folder).voices.first)
-        var random = SystemRandomNumberGenerator()
+        var random = SplitMix(2)
         let room = (0..<48_000).map { _ in Int16.random(in: -150...150, using: &random) }
         var pause = Pause()
         // As the page sends it.
@@ -71,7 +71,10 @@ import Testing
     @Test func nobodySpokeInAnEmptyRoom() async throws {
         let detector = try VoiceDetector(Self.folder.appending(path: "voice.mlmodelc"))
         let voice = try #require(SpeechReader.Expected(languages: ["ro"], words: nil, voices: Self.folder).voices.first)
-        var random = SystemRandomNumberGenerator()
+        // The same rooms each time. In 8 of 1,000 it hears somebody.
+        var random = SplitMix(1), heard = 0
+        for _ in 0..<300 where try await detector.hasVoice(in: (0..<40_000).map { _ in Int16.random(in: -60...60, using: &random) }[...]) { heard += 1 }
+        #expect(heard <= 6)
         let room = (0..<40_000).map { _ in Int16.random(in: -60...60, using: &random) }
         #expect(try await !detector.hasVoice(in: room[...]))
         #expect(try await detector.hasVoice(in: (room + voice.map { $0 / 30 } + room)[...]))

@@ -60,7 +60,7 @@ final class Dictator {
     }
 
     private func choose(_ wanted: SpeechService) {
-        cloud = wanted == .phone ? nil : ServiceKey.read().map(ElevenLabs.init)
+        cloud = wanted == .phone ? nil : ServiceKey.read().flatMap(ElevenLabs.init)
         // Until there is a key the phone writes it.
         let service = cloud == nil && SpeechModel.isHere ? .phone : wanted
         // The model of the other one is no help.

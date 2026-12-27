@@ -38,8 +38,8 @@ public struct Dictation: Sendable {
             case .nothingHeard: "Nothing heard"
             case .notWritten: "That didn’t work"
             case .noKey: "Add your key in the app"
-            case .wrongKey: "ElevenLabs refused your key"
-            case .noCredit: "No ElevenLabs credit left"
+            case .wrongKey: "Your key was refused"
+            case .noCredit: "No credit left"
             case .offline: "No connection"
             }
         }

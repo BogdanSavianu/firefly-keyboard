@@ -6,7 +6,8 @@ struct ServicePart: View {
     @Environment(SettingsModel.self) private var model
     @Environment(\.openURL) private var openURL
     @State private var asks = false
-    @State private var hasKey = false
+    /// Where the kept key is from.
+    @State private var kept: ElevenLabs.Seller?
     @State private var key = ""
     @State private var checking: Task<Void, Never>?
     @State private var problem: LocalizedStringKey?
@@ -18,16 +19,20 @@ struct ServicePart: View {
             if model.settings.speechService == .phone {
                 Note("Your voice stays on this phone.")
             } else {
-                Note("What you say is sent to ElevenLabs, which may keep it and charges your account.")
+                if seller == .openRouter {
+                    Note("What you say is sent through OpenRouter to ElevenLabs, on condition that neither keeps it. OpenRouter charges your account.")
+                } else {
+                    Note("What you say is sent to ElevenLabs, which may keep it and charges your account.")
+                }
                 keyPart
             }
         }
         .confirmationDialog("Send your voice to ElevenLabs?", isPresented: $asks, titleVisibility: .visible) {
             Button("Allow") { withAnimation { model.settings.speechService = .elevenLabs } }
         } message: {
-            Text("What you dictate goes to ElevenLabs over the internet, and they may keep it. What you type never does.")
+            Text("What you dictate goes to ElevenLabs over the internet, through OpenRouter if your key is from there. They may keep it. What you type never does.")
         }
-        .onAppear { hasKey = ServiceKey.read() != nil }
+        .onAppear { kept = ServiceKey.read().flatMap(ElevenLabs.Seller.init) }
         .onDisappear { checking?.cancel() }
     }
 
@@ -37,26 +42,30 @@ struct ServicePart: View {
         }
     }
 
+    /// Told as soon as a key is pasted, before it is used.
+    private var seller: ElevenLabs.Seller? { kept ?? ElevenLabs.Seller(key: typed) }
+
     @ViewBuilder private var keyPart: some View {
         Plate(columns: 1) {
-            if hasKey {
+            if kept != nil {
                 KeyButton(title: "Remove your key", symbol: "key.slash", isDestructive: true) {
                     ServiceKey.delete()
-                    hasKey = false
+                    kept = nil
                 }
             } else {
                 Entry {
-                    SecureField("Your ElevenLabs key", text: $key).textContentType(nil).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    SecureField("ElevenLabs or OpenRouter key", text: $key).textContentType(nil).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .focused($isTyping).submitLabel(.done).onSubmit(save)
                 }
                 KeyButton(title: checking == nil ? "Save" : "Checking…", symbol: "checkmark", action: save).disabled(typed.isEmpty || checking != nil)
-                KeyButton(title: "Get a key", symbol: "arrow.up.right") {
-                    if let url = URL(string: "https://elevenlabs.io/app/developers/api-keys") { openURL(url) }
-                }
+                KeyButton(title: "Get a key from ElevenLabs", symbol: "arrow.up.right") { open("https://elevenlabs.io/app/developers/api-keys") }
+                KeyButton(title: "Get a key from OpenRouter", symbol: "arrow.up.right") { open("https://openrouter.ai/keys") }
             }
         }
-        if let problem { Note(problem, isWrong: true) } else if !hasKey, SpeechDownload.shared.isHere { Note("Without a key, the phone writes it.") }
+        if let problem { Note(problem, isWrong: true) } else if kept == nil, SpeechDownload.shared.isHere { Note("Without a key, the phone writes it.") }
     }
+
+    private func open(_ address: String) { if let url = URL(string: address) { openURL(url) } }
 
     private var typed: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -65,18 +74,24 @@ struct ServicePart: View {
         guard !typed.isEmpty, checking == nil else { return }
         // What comes of it would stand behind the keyboard.
         (isTyping, problem) = (false, nil)
+        guard let seller = ElevenLabs.Seller(key: typed), let cloud = ElevenLabs(key: typed) else {
+            problem = "This is no key from ElevenLabs or OpenRouter."
+            return
+        }
         checking = Task { [typed, languages = model.settings.languages] in
             do {
-                try await ElevenLabs(key: typed).check(languages)
+                try await cloud.check(languages)
                 guard !Task.isCancelled else { return }
-                (hasKey, key) = (ServiceKey.write(typed), "")
-                if !hasKey { problem = "The key couldn’t be saved." }
+                (kept, key) = (ServiceKey.write(typed) ? seller : nil, "")
+                if kept == nil { problem = "The key couldn’t be saved." }
             } catch {
                 switch error as? ElevenLabs.Failure {
                 case .offline: problem = "No connection."
-                case .refused: problem = "ElevenLabs refused this key. It has to allow Speech to Text."
+                case .refused where seller == .elevenLabs: problem = "ElevenLabs refused this key. It has to allow Speech to Text."
+                case .refused: problem = "OpenRouter refused this key."
                 case .noCredit: problem = "This key has no credit left."
-                case .failed: problem = "ElevenLabs didn’t answer as expected."
+                case .busy: problem = "\(seller.name) is busy. Try again in a minute."
+                case .failed: problem = "\(seller.name) didn’t answer as expected."
                 case nil: break
                 }
             }

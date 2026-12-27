@@ -13,7 +13,7 @@ public enum SpeechService: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// Somebody's own key for a service in the cloud. It lies in the phone's keychain, where the app and the keyboard can read it, and in no backup.
+/// Somebody's own key for a service in the cloud, from any `ElevenLabs.Seller`. It lies in the phone's keychain, where the app and the keyboard can read it, and in no backup.
 public enum ServiceKey {
     private static var place: [CFString: Any]? {
         guard let group = Bundle.main.object(forInfoDictionaryKey: "AppGroup") as? String, !group.isEmpty else { return nil }
