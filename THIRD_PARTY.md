@@ -38,6 +38,9 @@ Every piece that comes in gets a line here: what, from where, which commit or da
 | The sentence model, `sentence.model`, built by `Tools/model` | [mmBERT-small](https://huggingface.co/jhu-clsp/mmBERT-small) | December 2026 | MIT, © Johns Hopkins University CLSP | its vocabulary cut to 48,025 pieces, trained further to choose among a word's readings, weights rounded to 8 bits |
 | What the sentence model was trained on | FineWeb-2 `ron_Latn` and FineWeb's `10BT` sample, one file each, typed by the engine with people's taps (below) | December 2026 | ODC-By 1.0, as above | only the model's weights come out of it, no text |
 | How people's taps are read, in `Tools/words/taps.py` | iikb's `scripts/realtyping.py` | `36c225d` | MIT | rewritten, both sets in one file |
+| The model that writes down speech, only in test builds (`MICTEST`) and downloaded by the app | [Parakeet Ultra](https://huggingface.co/FluidInference/parakeet-ultra-coreml) by Moondream, from NVIDIA's parakeet-tdt-0.6b-v3, converted by FluidInference | `95eaa59` | CC BY 4.0 | none |
+| How its parts work together, in `SpeechReader.swift` | Mobile Dive's `SpeechModel` | | Apache 2.0 | rewritten |
+| A keyboard's microphone through a web page, in `MicrophoneTest.swift` | Hex, as above | `cf8a0e9` | MIT, © Christopher Langton | the idea; written anew |
 
 All of these notices are in the app, under Licenses ([Licenses.txt](App/Licenses.txt)): a new line here needs one there. The words' are also in [WORDS-LICENSE](Packages/KeyboardModel/Sources/KeyboardWords/Resources/WORDS-LICENSE).
 

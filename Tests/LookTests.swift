@@ -158,6 +158,38 @@ extension ViewTests {
             }
         }
 
+        /// The board without its knob, for drawings of what could lie there: Tools/look <simulator id> <folder> drawEmptyBoards.
+        /// At rest, without words, with every key down, and with action keys; and where the keys are.
+        @Test(.enabled(if: folder != nil)) func drawEmptyBoards() throws {
+            let folder = try #require(Self.folder)
+            for look in ["night", "day"] {
+                for name in ["words", "empty", "down", "tools"] {
+                    var settings = Settings()
+                    settings.capitalizes = false
+                    settings.wear(look)
+                    settings.style.light.press = .off
+                    settings.style.light.background = .off
+                    settings.style[holesInDark: look == "night"] = true
+                    settings.style.hasKnob = false
+                    settings.showsTools = name == "tools"
+                    let view = KeyboardView(document: Nowhere(), settings: settings)
+                    view.overrideUserInterfaceStyle = look == "day" ? .light : .dark
+                    view.updateTraitsIfNeeded()
+                    if name == "words" || name == "tools" {
+                        view.samples = [Suggestion("flo", .literal), Suggestion("flows", .correction), Suggestion("flower", .candidate)]
+                    }
+                    view.frame = CGRect(x: 0, y: 0, width: 452, height: 200)
+                    view.layoutIfNeeded()
+                    view.fitItsKeys()
+                    let keys = view.board.grid.rows.joined().map { (name: Theme.name(of: $0.key, on: .letters), frame: $0.frame) }
+                    let picture = view.picture(pressed: name == "down" ? keys.map(\.name) : [], age: 0.2)
+                    try #require(picture?.pngData()).write(to: URL(filePath: "\(folder)/empty-\(look)-\(name).png"))
+                    let places = keys.map { "\($0.name)\t\($0.frame.x)\t\($0.frame.y)\t\($0.frame.width)\t\($0.frame.height)" }
+                    try "\(view.keysTop)\n\(places.joined(separator: "\n"))".write(toFile: "\(folder)/empty-\(name).txt", atomically: true, encoding: .utf8)
+                }
+            }
+        }
+
         /// Artisan keys in every look: Tools/look <simulator id> <folder> drawArtisans.
         @Test(.enabled(if: folder != nil)) func drawArtisans() throws {
             let folder = try #require(Self.folder)

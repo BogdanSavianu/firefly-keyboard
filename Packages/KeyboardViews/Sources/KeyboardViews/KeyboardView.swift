@@ -165,7 +165,7 @@ public final class KeyboardView: UIView {
         render()
     }
 
-    var barHeight: Double {
+    public var barHeight: Double {
         board.searchesEmoji || board.panel != nil || allowsBar && pad == nil && board.showsSuggestions ? board.metrics.barHeight : 0
     }
 

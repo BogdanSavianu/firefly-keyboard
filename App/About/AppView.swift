@@ -8,6 +8,9 @@ struct AppView: View {
                 IconsPanel()
                 Plate {
                     KeyLink(title: "Turn on the keyboard", symbol: "power") { SetupView() }
+                    #if MICTEST
+                        KeyLink(title: "Dictation test", symbol: "mic") { SpeechTestView() }
+                    #endif
                     KeyLink(title: "Licenses", symbol: "doc.text") { LicensesView() }
                     Display { LabeledContent("Version", value: version) }.wholeRow()
                 }

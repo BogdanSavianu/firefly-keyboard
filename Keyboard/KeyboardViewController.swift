@@ -57,6 +57,13 @@ final class KeyboardViewController: UIInputViewController {
             keyboard.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         #if MICTEST
+            microphone.field = { [weak self] in self?.textDocumentProxy.documentIdentifier }
+            microphone.write = { [weak self] in
+                guard let self, isShown else { return }
+                // Something may have been typed while the words were on their way.
+                let isApart = keyboard.board.engine.text.before.last?.isWhitespace ?? true
+                keyboard.board.write((isApart ? "" : " ") + $0)
+            }
             microphone.add(to: view)
         #endif
         keyboard.setGlobe(self, #selector(handleInputModeList(from:with:)))
@@ -103,6 +110,9 @@ final class KeyboardViewController: UIInputViewController {
     /// The app went away with the keyboard still open: iOS may end us now, and nothing is wrong with that.
     @objc private func hostLeft(_ note: Notification) {
         guard isShown, isOurs(note) else { return }
+        #if MICTEST
+            microphone.leave()
+        #endif
         keyboard.isAway = true
         clipboard.end()
         save(last: true)
@@ -122,6 +132,9 @@ final class KeyboardViewController: UIInputViewController {
     /// iOS keeps the input view of every keyboard it has shown, with all that is in it (3 MB each time, on iOS 27.3). So nothing is
     /// left in it.
     isolated deinit {
+        #if MICTEST
+            microphone.leave()
+        #endif
         viewIfLoaded?.subviews.forEach { $0.removeFromSuperview() }
         #if DEBUG || MEASURE
             speed.say("SPEED left")
@@ -253,6 +266,9 @@ final class KeyboardViewController: UIInputViewController {
         super.didReceiveMemoryWarning()
         // Before anything is let go.
         health.warned()
+        #if MICTEST
+            microphone.warned()
+        #endif
         keyboard.trimMemory()
     }
 
@@ -264,6 +280,9 @@ final class KeyboardViewController: UIInputViewController {
         keyboard.pad = field.pad
         keyboard.board.sync(field.traits)
         clipboard.fieldChanged()
+        #if MICTEST
+            microphone.fieldChanged(isAllowed: keyboard.barHeight > 0 && !field.traits.isPrivate)
+        #endif
     }
 
     private func takeWords() {
