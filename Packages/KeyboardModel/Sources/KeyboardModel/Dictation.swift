@@ -40,7 +40,8 @@ public struct Dictation: Sendable {
         /// What comes back is of the round it was asked in: a late answer to an earlier one counts for nothing.
         case microphoneOpened(round: Int), microphoneFailed(round: Int), heard([Int16], round: Int), microphoneClosed(round: Int)
         case modelOpened, modelFailed
-        case read(String?, round: Int)
+        /// - Parameter field: the one that would get the words now.
+        case read(String?, round: Int, field: UUID?)
         case field(UUID?, isPrivate: Bool)
         /// The keyboard goes away.
         case left
@@ -87,6 +88,8 @@ public struct Dictation: Sendable {
         case .began(let field, let problem):
             guard stage == .off else { return [] }
             if let problem { return [.tell(problem)] }
+            // Nobody could tell later whether it is still the same one.
+            guard field != nil else { return [.tell(.notWritten)] }
             round += 1
             (stage, self.field, sound, loudest, mustGo) = (.opening, field, [], 0, false)
             // While one speaks, so that the words are there sooner.
@@ -136,8 +139,9 @@ public struct Dictation: Sendable {
             model = .none
             return stage.isOn ? stop() + [.tell(.notWritten)] : []
 
-        case .read(let text, let round):
+        case .read(let text, let round, let field):
             guard round == self.round, isReading else { return [] }
+            let text = field == self.field ? text : nil
             (isReading, stage) = (false, .off)
             let end: Effect = text.map { $0.isEmpty ? .tell(.nothingHeard) : .write($0) } ?? .tell(.notWritten)
             return [end] + (mustGo ? dropModel() : [])
@@ -145,7 +149,8 @@ public struct Dictation: Sendable {
         case .cancelled: return stop()
 
         case .field(let field, let isPrivate):
-            return stage.isOn && (isPrivate || field != self.field) ? stop() : []
+            // None may be one that is just changing. Where the words go is looked at again before they are written.
+            return stage.isOn && (isPrivate || field != nil && field != self.field) ? stop() : []
 
         case .left: return stop() + [.dropMicrophone] + dropModel()
 

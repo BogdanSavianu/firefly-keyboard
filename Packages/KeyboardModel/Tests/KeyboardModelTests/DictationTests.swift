@@ -5,6 +5,7 @@ import Testing
 @testable import KeyboardModel
 
 @Suite struct DictationTests {
+    private static let field = UUID()
     private static let voice = (0..<16_000).map { Int16(8000 * sin(Double($0) / 9)) }
 
     /// Does what it is told, as the keyboard does, and remembers it.
@@ -12,7 +13,7 @@ import Testing
         var dictation = Dictation()
         var written: [String] = [], told: [Dictation.Problem] = []
         var listens = false, hasModel = false, isReading = false
-        var field: UUID? = UUID()
+        var field: UUID? = DictationTests.field
 
         @discardableResult mutating func take(_ event: Dictation.Event) -> [Dictation.Effect] {
             // The page switched it off itself.
@@ -51,8 +52,8 @@ import Testing
         phone.take(.heard(Self.voice, round: 1))
         let effects = phone.take(.microphoneClosed(round: 1))
         #expect(effects == [.read(Self.voice + Self.voice, round: 1)] && phone.dictation.stage == .writing)
-        phone.take(.read("Ne vedem la șapte.", round: 1))
-        phone.take(.read("Ne vedem la șapte.", round: 1))
+        phone.take(.read("Ne vedem la șapte.", round: 1, field: Self.field))
+        phone.take(.read("Ne vedem la șapte.", round: 1, field: Self.field))
         #expect(phone.written == ["Ne vedem la șapte."] && phone.dictation.stage == .off && phone.told.isEmpty)
         // The model stays for the next time.
         #expect(phone.take(.began(field: phone.field, problem: nil)) == [.openMicrophone(round: 2)])
@@ -65,21 +66,21 @@ import Testing
         #expect(phone.take(.microphoneClosed(round: 1)).isEmpty && phone.dictation.stage == .writing)
         #expect(phone.take(.modelOpened) == [.read(Self.voice, round: 1)])
         // A warning took it while somebody spoke: it is opened again.
-        phone.take(.read("Da.", round: 1))
+        phone.take(.read("Da.", round: 1, field: Self.field))
         phone.speak()
         #expect(phone.take(.warned) == [.dropModel])
         phone.take(.finished)
         #expect(phone.take(.microphoneClosed(round: 2)) == [.openModel])
         #expect(phone.take(.warned).isEmpty, "what was said would be lost")
         phone.take(.modelOpened)
-        phone.take(.read("Nu.", round: 2))
+        phone.take(.read("Nu.", round: 2, field: Self.field))
         #expect(phone.written == ["Da.", "Nu."])
     }
 
     /// At every moment, and nothing is written after it.
     @Test func cancelWritesNothing() {
         let steps: [Dictation.Event] = [
-            .microphoneOpened(round: 1), .heard(Self.voice, round: 1), .finished, .microphoneClosed(round: 1), .modelOpened, .read("Da.", round: 1),
+            .microphoneOpened(round: 1), .heard(Self.voice, round: 1), .finished, .microphoneClosed(round: 1), .modelOpened, .read("Da.", round: 1, field: Self.field),
         ]
         for count in 0..<steps.count {
             for end in [Dictation.Event.cancelled, .left, .field(UUID(), isPrivate: false), .field(nil, isPrivate: true)] {
@@ -126,14 +127,14 @@ import Testing
             if finishes { phone.take(.finished) }
             #expect(phone.take(.microphoneFailed(round: 1)) == [.dropMicrophone, .read(Self.voice, round: 1)])
             phone.take(.microphoneClosed(round: 1))
-            phone.take(.read("Da.", round: 1))
+            phone.take(.read("Da.", round: 1, field: Self.field))
             #expect(phone.written == ["Da."] && phone.told.isEmpty && phone.dictation.stage == .off)
         }
     }
 
     /// The model goes as soon as nobody waits for it.
     @Test func aWarningIsRemembered() {
-        for end in [Dictation.Event.read("Da.", round: 1), .cancelled] {
+        for end in [Dictation.Event.read("Da.", round: 1, field: Self.field), .cancelled] {
             var phone = Phone()
             phone.speak()
             phone.take(.modelOpened)
@@ -142,6 +143,26 @@ import Testing
             #expect(phone.take(.warned).isEmpty && phone.hasModel)
             #expect(phone.take(end).last == .dropModel && !phone.dictation.hasModel)
         }
+    }
+
+    /// The words go where they were said, or nowhere, and then it is told.
+    @Test func wordsKeepToTheirField() {
+        for field in [nil, UUID(), Self.field] {
+            var phone = Phone()
+            phone.speak()
+            // Between two readings of it the field may have no name.
+            phone.take(.field(nil, isPrivate: false))
+            #expect(phone.dictation.stage == .listening && phone.listens)
+            phone.take(.modelOpened)
+            phone.take(.finished)
+            phone.take(.microphoneClosed(round: 1))
+            phone.take(.read("Da.", round: 1, field: field))
+            #expect(phone.written == (field == Self.field ? ["Da."] : []) && phone.told == (field == Self.field ? [] : [.notWritten]))
+            #expect(phone.dictation.stage == .off)
+        }
+        var phone = Phone()
+        phone.take(.began(field: nil, problem: nil))
+        #expect(phone.told == [.notWritten] && !phone.listens)
     }
 
     @Test func itEndsByItselfAfterFiveMinutes() {
@@ -169,7 +190,7 @@ import Testing
                 case 7, 8: .microphoneClosed(round: round)
                 case 9: .modelOpened
                 case 10: Bool.random(using: &random) ? .modelFailed : .microphoneFailed(round: round)
-                case 11: .read(String(round), round: round)
+                case 11: .read(String(round), round: round, field: Self.field)
                 case 12: .warned
                 default: Bool.random(using: &random) ? .left : .field(UUID(), isPrivate: false)
                 }

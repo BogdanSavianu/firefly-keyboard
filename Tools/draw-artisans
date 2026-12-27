@@ -10,7 +10,7 @@ names=() choices=() out=""
 # Tools/draw-artisans microphones [name …]: the small microphones beside the suggestions instead, two at a time, as they are light.
 if [[ ${1:-} == microphones ]]; then
     shift
-    typeset -A looks=(gray "lean gray" black "lean black" cream "lean cream" pink "lean pink" blue "lean blue"
+    typeset -A looks=(gray "lean gray" pink "lean pink"
         foam "foam red" stage "stage steel" gold "stage gold" studio "studio nickel" radio "radio steel")
     names=(${@:-${(k)looks}}) folder=build/microphones
     mkdir -p $folder

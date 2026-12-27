@@ -126,7 +126,7 @@ final class Dictator {
     }
 
     private func read(_ sound: [Int16], _ round: Int) {
-        guard let reader else { return take(.read(nil, round: round)) }
+        guard let reader else { return take(.read(nil, round: round, field: nil)) }
         let start = CACurrentMediaTime()
         #if targetEnvironment(simulator)
             // The simulator hears only a tone. A sentence put beside the model, 16-bit at 16 kHz, takes its place.
@@ -138,9 +138,7 @@ final class Dictator {
             guard !Task.isCancelled, let self else { return }
             health.writing = CACurrentMediaTime() - start
             reading = nil
-            // Another field would have been told of. If it wasn't, the words still don't go there.
-            if dictation.stage.isOn { take(.field(field(), isPrivate: false)) }
-            take(.read(text, round: round))
+            take(.read(text, round: round, field: field()))
         }
     }
 

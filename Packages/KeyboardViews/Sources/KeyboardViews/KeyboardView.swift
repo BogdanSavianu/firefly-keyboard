@@ -121,6 +121,7 @@ public final class KeyboardView: UIView {
     private weak var globeTarget: AnyObject?
     private var listKeyboards: Selector?
     private var leftGlobe = false
+    private var resting: Task<Void, Never>?
     private var elements: (shown: Shown, top: Double, keys: [KeyElement])?
     private var emoji: EmojiPanel?
     private var searchBar: EmojiSearchBar?
@@ -1140,6 +1141,12 @@ public final class KeyboardView: UIView {
             let at = touch.location(in: self)
             // The bar above the keys is not theirs, apart from its lowest part: thumbs land a little high.
             guard at.y > keysTop - barEdge else { continue }
+            // Nobody sees the keys under a message: the tap only takes it away.
+            if !note.isHidden, note.frame.contains(at), at.y > keysTop {
+                quiet()
+                wordsReturn()
+                continue
+            }
             lastTouch += 1
             touches[touch] = (lastTouch, nil)
             board.fingers.land(lastTouch, x: at.x, y: at.y - keysTop, at: touch.timestamp)
@@ -1270,13 +1277,15 @@ public final class KeyboardView: UIView {
     @objc private func globeTouched(_ button: UIControl, with event: UIEvent) {
         if let touch = event.touches(for: button)?.first {
             let isOn = button.bounds.contains(touch.location(in: button))
-            if touch.phase == .began { leftGlobe = false }
+            if touch.phase == .began {
+                leftGlobe = false
+                resting?.cancel()
+            }
             if touch.phase == .moved, !isOn { leftGlobe = true }
             if board.posture == .openTurned || button !== globeButton && !stickersAreNext, touch.phase == .ended, isOn, !leftGlobe {
                 // The list believes that the finger is still there, under its edge, and scrolls. In its middle it doesn't.
-                Task { [weak self, weak button] in
-                    try? await Task.sleep(for: .milliseconds(550))
-                    guard let self, let button, button.window != nil else { return }
+                resting = Task { [weak self, weak button] in
+                    guard (try? await Task.sleep(for: .milliseconds(550))) != nil, let self, let button, isActive, button.window != nil else { return }
                     _ = globeTarget?.perform(listKeyboards, with: button, with: Resting(over: button))
                 }
                 return
@@ -1446,6 +1455,7 @@ public final class KeyboardView: UIView {
     public func leave() {
         board.leave()
         toRead = nil
+        resting?.cancel()
         timer?.invalidate()
         timer = nil
         touches = [:]

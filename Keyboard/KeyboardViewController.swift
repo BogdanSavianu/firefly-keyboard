@@ -112,6 +112,7 @@ final class KeyboardViewController: UIInputViewController {
     @objc private func hostCame(_ note: Notification) {
         guard isShown, isOurs(note) else { return }
         keyboard.come()
+        dictator.come()
         // Another app's keyboard may have been there meanwhile, and this one gave its pictures back.
         keyboard.layoutIfNeeded()
         startHaptics()

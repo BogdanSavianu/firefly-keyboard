@@ -206,6 +206,11 @@ extension ViewTests {
             view.tell(.noAccess)
             let note = view.noteFrame
             #expect(view.shownNote == Dictation.Problem.noAccess.title && note.height > 20 && note.width > 300 && view.bounds.contains(note))
+            // A tap on it takes it away, and doesn't press the key that nobody sees.
+            Self.tap(CGPoint(x: note.minX + 20, y: note.midY), in: view)
+            #expect(view.shownNote == nil && view.board.panel == nil)
+            Self.tap(CGPoint(x: note.minX + 20, y: note.midY), in: view)
+            #expect(view.board.panel == .calculator)
             window.isHidden = true
         }
 

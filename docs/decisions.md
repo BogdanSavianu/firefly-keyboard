@@ -596,7 +596,7 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
 - **Parakeet Ultra on the phone**, chosen by measuring four recognizers in both languages (the table is in the `keyboard-extension` skill). It hears by itself which
   language is spoken. 633 MB, so the app downloads it for who wants it, over Wi-Fi, and checks every part. Nothing goes online while one speaks.
 - **It is off until somebody puts a microphone on the keyboard**: beside the words, where the volume knob can be instead, or on an action key.
-- **Ten small microphones to choose from**, drawn in Blender like the artisan keys: five with fur, one with foam, and bare ones for the stage (steel or gold), the studio and
+- **Seven small microphones to choose from**, drawn in Blender like the artisan keys: two with fur, one with foam, and bare ones for the stage (steel or gold), the studio and
   the radio. They belong to the look, and none of them moves: fur that did was frightening.
 - **While one speaks the keys go out of focus** and small blocks move with the voice in the middle of the bar, low tones at the left. No glow: the keyboard has
   lights already. A tap anywhere says that all was said, the cross stops it, also while it is written. No key types meanwhile. Without suggestions no bar

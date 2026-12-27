@@ -183,18 +183,15 @@ extension Style {
         }
     }
 
-    /// The small ones to choose from: five with fur, one with foam, and four of bare metal.
+    /// The small ones to choose from: two with fur, one with foam, and four of bare metal.
     public enum Microphone: String, Codable, CaseIterable, Sendable {
-        case gray, black, cream, pink, blue
+        case gray, pink
         case foam, stage, gold, studio, radio
 
         public var title: String {
             switch self {
-            case .gray: "Gray"
-            case .black: "Black"
-            case .cream: "Cream"
-            case .pink: "Pink"
-            case .blue: "Blue"
+            case .gray: "Gray fur"
+            case .pink: "Pink fur"
             case .foam: "Foam"
             case .stage: "Stage"
             case .gold: "Gold"
