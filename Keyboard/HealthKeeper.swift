@@ -24,9 +24,20 @@ final class HealthKeeper {
         Kept.later(last: last) { Self.write(change) }
     }
 
+    /// Whether this process has written before. Only where files are written.
+    private nonisolated(unsafe) static var hasWritten = false
+
     private nonisolated static func write(_ change: (inout Health) -> Void) {
         var health = Kept.health.copy() ?? .init(Health())
-        health.value.use(build: build)
+        if health.value.build != build {
+            // A newer keyboard came while this one runs. The numbers are its now.
+            guard !hasWritten else { return }
+            var earlier = Kept.earlierHealth.copy() ?? .init(EarlierHealth())
+            if health.value.use(build: build, earlier: &earlier.value) { Kept.earlierHealth.write(earlier) }
+        } else if !hasWritten {
+            Kept.earlierHealth.gather()
+        }
+        hasWritten = true
         change(&health.value)
         Kept.health.write(health)
     }
@@ -142,7 +153,10 @@ final class HealthKeeper {
         if !unfinished.isEmpty {
             Task {
                 guard (try? await Task.sleep(for: .seconds(5))) != nil, case let left = crumbs.settle(unfinished), !left.isEmpty else { return }
-                change { $0.settle(left) }
+                change {
+                    var earlier = Kept.earlierHealth.copy() ?? .init(EarlierHealth())
+                    if $0.settle(left, earlier: &earlier.value) { Kept.earlierHealth.write(earlier) }
+                }
             }
         }
         Task { [process] in

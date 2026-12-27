@@ -252,6 +252,71 @@ struct KeptTests {
         #expect((before.count, before.first.megabytes, before.last.megabytes) == (3, 46, 119))
     }
 
+    /// Somebody who installs often would never gather enough of anything.
+    @Test func anInstallPutsTheNumbersAside() throws {
+        var (health, earlier) = (Health(), EarlierHealth())
+        #expect(!health.use(build: "1", earlier: &earlier) && earlier.builds.isEmpty)
+        for _ in 0..<3 { health.open() }
+        health.opened(with: Health.Memory(megabytes: 120, graphics: 5), isNew: true)
+        health.mark(Health.Mark(process: "a", isOpen: true))
+        #expect(!health.use(build: "1", earlier: &earlier) && health.opened == 3)
+        let before = health
+        #expect(health.use(build: "2", earlier: &earlier))
+        #expect(health.opened == 0 && health.build == "2" && health.mostMemory == nil)
+        #expect(earlier.builds.map(\.build) == ["1"] && earlier.builds[0].opened == 3 && earlier.builds[0].mostMemory == 120)
+        // It was open when the new one came, and is not one that iOS ended.
+        #expect(earlier.builds[0].marks.isEmpty)
+        // iOS ended us before the new one was saved: the same once more.
+        var again = before
+        #expect(again.use(build: "2", earlier: &earlier) && earlier.builds.count == 1)
+        health.open()
+        #expect(health.use(build: "3", earlier: &earlier))
+        let kept = try JSONDecoder().decode(EarlierHealth.self, from: JSONEncoder().encode(earlier))
+        #expect(kept.builds.map(\.build) == ["2", "1"])
+        let report = try JSONSerialization.jsonObject(with: HealthReport(health, kept.builds).file()) as? [String: [[String: Any]]]
+        #expect(report?["builds"]?.compactMap { $0["build"] as? String } == ["3", "2", "1"])
+        // A build that was never opened says nothing.
+        #expect(!health.use(build: "4", earlier: &earlier) && earlier.builds.count == 2)
+        for build in 5..<60 {
+            health.open()
+            _ = health.use(build: String(build), earlier: &earlier)
+        }
+        #expect(earlier.builds.count == EarlierHealth.capacity && earlier.builds.first?.build == "58")
+    }
+
+    /// A start that failed before the install belongs to the build before.
+    @Test func whatFailedBeforeAnInstallIsNotTheNewBuilds() {
+        var (health, earlier) = (Health(), EarlierHealth())
+        _ = health.use(build: "1", earlier: &earlier, now: Date(timeIntervalSince1970: 1000))
+        health.open()
+        _ = health.use(build: "2", earlier: &earlier, now: Date(timeIntervalSince1970: 2000))
+        let found = [1500.0, 2500].map { Crumbs.Found(date: Date(timeIntervalSince1970: $0), isOurs: true, url: URL(filePath: "/")) }
+        #expect(health.settle(found, earlier: &earlier))
+        #expect(health.failedToStart.map(\.timeIntervalSince1970) == [2500] && earlier.builds[0].failedToStart.map(\.timeIntervalSince1970) == [1500])
+        #expect(!health.settle([found[1]], earlier: &earlier))
+    }
+
+    @Test func aBuildThatCannotBeReadTakesNoOtherAlong() throws {
+        let saved = #"{"builds":[{"build":"3","opened":5,"starts":[],"failedToStart":[],"ended":[],"memoryWarnings":0,"marks":[]},{"build":"2","opened":"many"}]}"#
+        #expect(try JSONDecoder().decode(EarlierHealth.self, from: Data(saved.utf8)).builds.map(\.build) == ["3"])
+    }
+
+    /// Written without Full Access, and wanted by the app once it is on.
+    @Test func earlierBuildsMoveToWhereTheAppSeesThem() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let (shared, own) = (folder.appending(path: "shared"), folder.appending(path: "own"))
+        for each in [shared, own] { try FileManager.default.createDirectory(at: each, withIntermediateDirectories: true) }
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var (health, earlier) = (Health(), EarlierHealth())
+        health.open()
+        _ = health.use(build: "1", earlier: &earlier)
+        KeptFile<EarlierHealth>("a", shared: nil, own: own).write(.init(earlier))
+        let app = KeptFile<EarlierHealth>("a", shared: shared, own: nil)
+        #expect(app.read() == nil)
+        KeptFile<EarlierHealth>("a", shared: shared, own: own).gather()
+        #expect(app.read()?.builds.count == 1 && KeptFile<EarlierHealth>("a", shared: nil, own: own).read() == nil)
+    }
+
     /// iOS writes nothing down when it ends a keyboard for its memory, so our own note has to say what took it.
     @Test func whatTookTheMemoryIsKept() throws {
         func short(_ megabytes: Double, _ process: String = "a", graphics: Double = 5, warnings: Int = 1, open: Set<Health.Part> = []) -> Health.Shortage {
@@ -326,10 +391,11 @@ struct KeptTests {
         health.drew(60, late: 0, quick: 60, quickTime: 0.5, passed: 4)
         #expect(health.light(passed: 4)?.rate == 120)
         // Numbers of two builds are never mixed.
-        health.use(build: "1")
-        #expect(health.light(passed: 4) == nil && health.build == "1")
+        var earlier = EarlierHealth()
+        #expect(health.use(build: "1", earlier: &earlier))
+        #expect(health.light(passed: 4) == nil && health.build == "1" && earlier.builds.first?.light(passed: 4)?.rate == 120)
         health.drew(60, late: 0, passed: 2)
-        health.use(build: "1")
+        #expect(!health.use(build: "1", earlier: &earlier))
         #expect(health.light(passed: 2)?.pictures == 60)
     }
 }

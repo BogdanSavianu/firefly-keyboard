@@ -146,7 +146,7 @@ teach, and no test of ours would see it.
 - iOS can warn a hundred times a second. Write nothing to a file for each, and answer once a second at most: what is dropped and drawn again
   each time takes more memory than it gives.
 - **iOS writes no report when it ends a keyboard for its memory.** So the keyboard writes a note at the first warning (`Health.Shortage`): how much, for
-  what (`vm_region_recurse_64`, by kind), what was open. Ask for the health page first, not for the phone's logs.
+  what (`vm_region_recurse_64`, by kind), what was open. Ask for the file that the health page shares first (`Tools/read-health` reads it), not for the phone's logs.
 - **Never end the process ourselves, not even hidden.** When it ended twice within seconds while nobody saw it, iOS showed Apple's keyboard from then
   on [ours, simulator, iOS 27.3]. An own process that is killed while hidden may be why Apple's keyboard sometimes comes up instead.
 - A thread with a run loop of its own needs an `autoreleasepool` around each turn and each callback, or what Metal leaves there can stay.

@@ -3,7 +3,10 @@ import SwiftUI
 
 /// How the keyboard is doing. Numbers only.
 struct HealthView: View {
+    /// The numbers of a build from before. Otherwise those of the keyboard as it is now.
+    var before: Health?
     @State private var health: Health?
+    @State private var earlier: [Health] = []
 
     var body: some View {
         Panels {
@@ -90,6 +93,7 @@ struct HealthView: View {
                         ForEach(bad, id: \.self) { Text($0, format: .dateTime) }
                     }
                 }
+                if !earlier.isEmpty { EarlierBuilds(now: health, earlier: earlier) }
             }
         }
         .overlay {
@@ -102,7 +106,13 @@ struct HealthView: View {
         .onStage()
         .navigationTitle("Keyboard health")
         .navigationBarTitleDisplayMode(.inline)
-        .task { health = Kept.health.read() }
+        .toolbar {
+            if before == nil, let health { ShareLink(item: HealthReport(health, earlier), preview: SharePreview("Keyboard health")) }
+        }
+        .task {
+            health = before ?? Kept.health.read()
+            if before == nil { earlier = Kept.earlierHealth.read()?.builds ?? [] }
+        }
     }
 
     private func size(_ openings: Health.Openings) -> Double { openings.last.megabytes - openings.first.megabytes }
@@ -114,8 +124,45 @@ struct HealthView: View {
     private func seconds(_ value: Double) -> String { Measurement(value: value, unit: UnitDuration.seconds).formatted(.measurement(width: .abbreviated, numberFormatStyle: .number.precision(.fractionLength(2)))) }
 }
 
+/// Written only when it is shared, and not kept.
+nonisolated extension HealthReport: @retroactive Transferable {
+    nonisolated public static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .json) { try $0.file() }
+            .suggestedFileName("keyboard-health.json")
+    }
+}
+
 private extension String {
     func ifEmpty(_ other: String) -> String { isEmpty ? other : self }
+}
+
+/// Each install is a new build with numbers of its own. Together they say how often something happens.
+private struct EarlierBuilds: View {
+    var now: Health
+    var earlier: [Health]
+
+    var body: some View {
+        let all = [now] + earlier
+        Readings("All builds together") {
+            LabeledContent("Builds", value: all.count, format: .number)
+            LabeledContent("Opened", value: sum(all) { $0.opened }, format: .number)
+            LabeledContent("Didn't finish opening", value: sum(all) { $0.failedToStart.count }, format: .number)
+            LabeledContent("Ended before it began", value: sum(all) { $0.neverBegan.count }, format: .number)
+            LabeledContent("Ended while open", value: sum(all) { $0.ended.count }, format: .number)
+            LabeledContent("Low memory warnings", value: sum(all) { $0.memoryWarnings }, format: .number)
+            if let most = all.compactMap(\.mostMemory).max() { LabeledContent("Most memory", value: "\(Int(most)) MB") }
+        }
+        VStack(alignment: .leading, spacing: 6) {
+            SectionHeader(title: "Earlier builds")
+            Plate(columns: 1) {
+                ForEach(earlier, id: \.self) { health in
+                    KeyLink(title: "Build \(health.build ?? "")", value: String(localized: "Opened \(health.opened)"), isLow: true) { HealthView(before: health) }
+                }
+            }
+        }
+    }
+
+    private func sum(_ all: [Health], _ count: (Health) -> Int) -> Int { all.reduce(0) { $0 + count($1) } }
 }
 
 /// A display with a few numbers, and what they are about.

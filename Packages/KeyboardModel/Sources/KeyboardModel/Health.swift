@@ -242,11 +242,27 @@ public struct Health: Codable, Hashable, Sendable {
     /// The keyboard these numbers are about.
     public private(set) var build: String?
 
-    /// A new one starts from nothing: numbers of two mixed say nothing about either.
-    public mutating func use(build: String) {
-        guard build != self.build else { return }
+    /// Every install is a new build, and numbers of two mixed say nothing about either. So a new one starts from nothing, and those of the one before
+    /// are put aside.
+    /// - Returns: whether something was put aside. That has to be saved before this is.
+    public mutating func use(build: String, earlier: inout EarlierHealth, now: Date = .now) -> Bool {
+        guard build != self.build else { return false }
+        let isWorthKeeping = opened > 0 || !failedToStart.isEmpty || !neverBegan.isEmpty || !stalls.isEmpty || memoryWarnings > 0
+        // A keyboard that was open when the new one was installed didn't fail.
+        forgetMarks()
+        if isWorthKeeping { earlier.add(self) }
         self = Health()
-        self.build = build
+        (self.build, since) = (build, now)
+        return isWorthKeeping
+    }
+
+    /// When this build was first seen.
+    private var since: Date?
+
+    /// The most memory it was seen with.
+    public var mostMemory: Double? {
+        let read = [shortage?.most, openings?.first, openings?.last, openingsBefore?.first, openingsBefore?.last].compactMap(\.self) + (memory ?? [:]).values
+        return (read.map(\.megabytes) + starts.map(\.megabytes)).max()
     }
 
     public private(set) var opened = 0
@@ -275,6 +291,8 @@ public struct Health: Codable, Hashable, Sendable {
         marks.removeAll { $0.process == mark.process }
         marks.append(mark)
     }
+
+    mutating func forgetMarks() { marks = [] }
 
     public mutating func unmark(process: String) { marks.removeAll { $0.process == process } }
 
@@ -308,6 +326,14 @@ public struct Health: Codable, Hashable, Sendable {
     /// Ended before any code of ours ran.
     public var neverBegan: [Date] { unbegun ?? [] }
 
+    /// - Parameter earlier: a start from before this build came was the last one's.
+    /// - Returns: whether one was.
+    public mutating func settle(_ crumbs: [Crumbs.Found], earlier: inout EarlierHealth) -> Bool {
+        let old = crumbs.filter { $0.date < since ?? .distantPast }
+        settle(crumbs.filter { $0.date >= since ?? .distantPast })
+        return !old.isEmpty && earlier.settle(old)
+    }
+
     public mutating func settle(_ crumbs: [Crumbs.Found]) {
         failedToStart = (failedToStart + crumbs.filter(\.isOurs).map(\.date)).suffix(Self.capacity)
         unbegun = (neverBegan + crumbs.filter { !$0.isOurs }.map(\.date)).suffix(Self.capacity)
@@ -316,4 +342,55 @@ public struct Health: Codable, Hashable, Sendable {
     /// The middle one, and the slowest of the last fifty.
     public var usualStart: Double? { starts.isEmpty ? nil : starts.map(\.seconds).sorted()[starts.count / 2] }
     public var slowestStart: Double? { starts.map(\.seconds).max() }
+}
+
+/// What the builds before this one had, the newest first.
+public struct EarlierHealth: Codable, Hashable, Sendable {
+    public private(set) var builds: [Health] = []
+
+    static let capacity = 30
+
+    public init() {}
+
+    /// One that can't be read, from another version of this, takes none of the others along.
+    public init(from decoder: any Swift.Decoder) throws {
+        struct Read: Decodable {
+            var health: Health?
+            init(from decoder: any Swift.Decoder) throws { health = try? Health(from: decoder) }
+        }
+        builds = try decoder.container(keyedBy: CodingKeys.self).decode([Read].self, forKey: .builds).compactMap(\.health)
+    }
+
+    mutating func settle(_ crumbs: [Crumbs.Found]) -> Bool {
+        guard !builds.isEmpty else { return false }
+        builds[0].settle(crumbs)
+        return true
+    }
+
+    /// A build is there once: iOS may have ended the keyboard between saving this and saving the new one.
+    mutating func add(_ health: Health) {
+        builds.removeAll { $0.build == health.build && $0.starts.first == health.starts.first }
+        builds = Array(([health] + builds).prefix(Self.capacity))
+    }
+}
+
+/// All builds together, for a file somebody can send. Numbers and times, never a word.
+public struct HealthReport: Codable, Sendable {
+    /// The newest first.
+    public private(set) var builds: [Health]
+
+    public init(_ now: Health, _ earlier: [Health]) {
+        builds = ([now] + earlier).map {
+            var health = $0
+            health.forgetMarks()
+            return health
+        }
+    }
+
+    public func file() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        return try encoder.encode(self)
+    }
 }

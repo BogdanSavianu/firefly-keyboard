@@ -73,6 +73,12 @@ public struct KeptFile<Value: Codable & Sendable & Forgetting>: Sendable {
         if shared.write(copy) { own.delete() } else { own.write(copy) }
     }
 
+    /// For the keyboard: what it wrote without Full Access moves to where the app can see it. Files that are written often do so by themselves.
+    public func gather() {
+        guard own.written != nil, let copy = copy() else { return }
+        write(copy)
+    }
+
     /// For the app: what is left without these parts.
     public func delete(_ parts: [String], after clears: Int = 0) -> Value? {
         guard var copy = shared.read(), copy.clears >= clears else { return nil }
@@ -145,6 +151,10 @@ extension Health: Forgetting {
     public mutating func forget(_ part: String) {}
 }
 
+extension EarlierHealth: Forgetting {
+    public mutating func forget(_ part: String) {}
+}
+
 public enum Kept {
     /// Files are written one after another here, off the main thread.
     static let queue = DispatchQueue(label: "dev.savianu.keyboard.saving", qos: .utility)
@@ -170,4 +180,6 @@ public enum Kept {
     public static var memory: KeptFile<TypingMemory> { KeptFile("learned.json") }
     public static var log: KeptFile<CorrectionLog> { KeptFile("corrections.json") }
     public static var health: KeptFile<Health> { KeptFile("health.json") }
+    /// Of the builds before. Written once for each install.
+    public static var earlierHealth: KeptFile<EarlierHealth> { KeptFile("health-earlier.json") }
 }

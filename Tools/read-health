@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Reads the health of all builds, shared from the app's page: Tools/read-health keyboard-health.json"""
+import json
+import sys
+from datetime import datetime
+
+builds = json.load(open(sys.argv[1]))["builds"]
+
+
+def memories(b):
+    found = [(b.get(k) or {}).get(w) for k in ("openings", "openingsBefore") for w in ("first", "last")]
+    found += [(b.get("shortage") or {}).get("most"), *(b.get("memory") or {}).values(), *b.get("starts", [])]
+    return [m["megabytes"] for m in found if m]
+
+
+def local(date):
+    return datetime.fromisoformat(date).astimezone().strftime("%d %b %H:%M:%S")
+
+
+def row(name, group):
+    count = lambda key: sum(len(b.get(key) or []) for b in group)
+    total = lambda key: sum(b.get(key) or 0 for b in group)
+    most = max((m for b in group for m in memories(b)), default=0)
+    slow = max((s["seconds"] for b in group for s in b.get("starts", [])), default=0)
+    print(f"{name:14}{total('opened'):8}{count('failedToStart'):12}{count('unbegun'):13}{count('ended'):12}{count('stalled'):9}{total('memoryWarnings'):10}{most:9.0f}{slow:10.2f}")
+
+
+print(f"{'build':14}{'opened':>8}{'unfinished':>12}{'never began':>13}{'ended open':>12}{'freezes':>9}{'warnings':>10}{'most MB':>9}{'slowest s':>10}")
+for b in builds:
+    row(b.get("build") or "?", [b])
+row("all", builds)
+
+for b in builds:
+    name, short = b.get("build") or "?", b.get("shortage")
+    for key in ("openings", "openingsBefore"):
+        if (o := b.get(key)) and o["last"]["megabytes"] - o["first"]["megabytes"] >= 10:
+            old, new = o["first"].get("kinds") or {}, o["last"].get("kinds") or {}
+            grown = sorted(((new[k] - old.get(k, 0), k) for k in new), reverse=True)[:5]
+            print(f"\n{name}: {o['first']['megabytes']:.0f} to {o['last']['megabytes']:.0f} MB over {o['count']} openings, {o.get('keyboards', 1)} apps")
+            print("  grew: " + ", ".join(f"{k} +{by:.0f}" for by, k in grown if by >= 1))
+    if short:
+        print(f"\n{name}, memory short at {local(short['date'])}: {short['first']['megabytes']:.0f} then {short['most']['megabytes']:.0f} MB, {short['left']:.0f} left, "
+              f"{short['warnings']} warnings, open: {', '.join(short['open']) or 'only the keys'}, {short['keyboards']} keyboards, light started {short['lights']} times")
+        kinds = sorted(((v, k) for k, v in (short["most"].get("kinds") or {}).items()), reverse=True)
+        print("  " + ", ".join(f"{k} {v:.0f}" for v, k in kinds))
+    for date in (b.get("ended") or []):
+        print(f"{name}: ended while open at {local(date)}")
+    for stall in (b.get("stalled") or []):
+        print(f"{name}: didn't answer for {stall['seconds']:.1f} s at {local(stall['began'])}")

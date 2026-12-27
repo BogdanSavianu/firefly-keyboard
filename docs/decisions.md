@@ -116,6 +116,9 @@ opening and when it ran short. Pictures only the graphics chip sees are in no li
 - When the keyboard's process ends while it starts, Apple's comes too. The note about a start was written a moment later, so an end in between left nothing. Now
   an empty file is there before any other code of ours, and the health page tells apart a start that iOS ended before our code and one that ended in it.
 - When the keyboard freezes while it opens, for 8 or for 25 seconds, the panel stays empty and then ours comes. The health page notes freezes now.
+- **Each build's health is kept.** A new build began from nothing, so that two are never mixed, and threw the numbers of the last away: with an install a day nothing
+  rare was ever counted. Now those are put aside, the last 30 builds, and the page has them one by one and together. It can share them all as one file, numbers and times
+  only, which `Tools/read-health` reads.
 
 **The clipboard is asked beside the keys.** Others report that iOS takes 5 to 15 seconds to say whether it changed, after a copy on a Mac nearby. Ours asked on
 the main thread, at each opening and every second. Not seen here, but no key would have worked meanwhile. As an answer can now come late, what counts is every
