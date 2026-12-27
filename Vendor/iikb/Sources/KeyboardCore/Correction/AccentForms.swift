@@ -114,8 +114,13 @@ extension Corrector {
     /// use them.
     func mayOffer(_ word: String) -> Bool {
         guard !memory.isUnwanted(word) else { return false }
-        guard let lexicon, lexicon.isQuiet(Words.plain(word).lowercased()) else { return true }
-        return memory.count(of: Words.plain(word).lowercased()) > 1 || memory.isKept(word)
+        guard let lexicon else { return true }
+        // Each piece of two words, and of one with a hyphen.
+        let whole = Words.plain(word).lowercased()
+        let pieces = whole.split { $0 == " " || $0 == "-" }.map(String.init)
+        return (pieces.count > 1 ? [whole] + pieces : [whole]).allSatisfy {
+            !lexicon.isQuiet($0) || memory.count(of: $0) > 1 || memory.isKept($0)
+        } || memory.isKept(word)
     }
 
     /// What a finished word could still be, to choose again when the next word is known: "as" is "aș" once "vrea" follows.

@@ -455,7 +455,7 @@ With the last step of the training, on the reporting half, simulated typing with
 - **One or two at a time.** More take each other's words for slips, and nobody could tell which one is being written. Romanian and English come with the
   keyboard. German, French, Spanish, Italian, Portuguese, Dutch, Polish, Swedish, Danish, Norwegian and Czech are downloads of 7 to 11 MB, which can
   be removed.
-- **The app downloads, the keyboard never does.** The files lie in this repository's release `words-1`, and the app takes only one with the
+- **The app downloads, the keyboard never does.** The files lie in this repository's release `words-2`, and the app takes only one with the
   exact size and SHA-256 it knows. For the chosen languages it makes one file in the shared folder (`JoinedWords`), and the keyboard reads that in place.
   Without Full Access too, since it only reads.
 - **When the words aren't there, nothing is corrected.** A new phone gets the settings from the backup but not the downloads, and the words of Romanian and
@@ -487,8 +487,31 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
 | Norwegian | 56.8 | none | 91.3 | 6.5 | 92.0 |
 | Czech | 36.3 | none | 88.8 | 12.6 | 89.4 |
 
-`Tools/words/build.py` now also adds rare words that are no slips (`with_rare`), for the packs. The Romanian and English files were not made anew with it: a first try
-was worse on mixed sentences (91.7 instead of 92.1 %, tuning half), and has to beat the old ones first.
+### Rare words, and what adult sites leave in the counts
+
+- **Romanian and English have their rare words too** (`with_rare`: seen far more often than slips on the words around them explain): 607,204 words
+  instead of 423,393, and 8 MB more on the phone, read where they lie. Of 109 words in the unused sentences that the old list lacked, the new one has 31.
+  On whole sentences it is about level, so this is for those words only. Words right in percent, on 2,000 unused sentences each, taps simulated from real people's misses:
+
+  | | Romanian | English | mixed | casual Romanian | casual English |
+  |---|---|---|---|---|---|
+  | old list | 90.70 | 93.11 | 91.45 | 90.88 | 92.80 |
+  | new list | 90.73 | 93.17 | 91.24 | 90.93 | 92.86 |
+  | old list, sentence model | 92.44 | 94.81 | 92.74 | 92.31 | 94.36 |
+  | new list, sentence model | 92.39 | 94.83 | 92.77 | 92.32 | 94.71 |
+
+  Right words changed, in 1,000, with the model: 9.1 and 9.3 in Romanian, 3.3 and 3.2 in English, 7.6 and 7.6 mixed (old and new;
+  not counted for the casual ones). The list was measured three times on these sentences: the glued words were found by typing phrases, not by reading them.
+- **Glued words stay out** (`glued_words`). Pages lose the space so often that "nuștiucum" and "zileiacum" counted as words, and a missed space was no longer
+  repaired. What two or three words side by side explain is none: in Romanian also two everyday words that were never seen so. Unless other forms of it
+  are words: "criptovalute".
+- **What we know adult sites to leave is never put in or offered.** Site names and glued junk were in the old list as well, and "erecție" stood ready for
+  "direcție". Rare ones are not added, the others are known but quiet (`quiet.txt`), and so are explicit words, until somebody has used them. Nor does
+  "sexual" follow a word that explicit ones follow as often ("masaj"). The list is made by hand, so another site name may still turn up.
+- **Android's lists mark everyday words as offensive**: "marteau", "mango", "ser", "Schritt". Those are offered again. With two languages the
+  one that has a word ten times as often says whether it is offered: "slut" is the end in Swedish, and "cazzo" is no Romanian.
+- **Tried and dropped: taking a correction back when the next word shows the other language.** Right words changed went from 2.7 to 3.0 in 1,000 in
+  English, and from 3.7 to 4.1 in mixed sentences without accents (tuning half, simulated).
 
 ## The app
 

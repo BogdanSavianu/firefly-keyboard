@@ -37,7 +37,12 @@ struct WordTests {
         ("ne vedem dupa meeting ", "ne vedem după meeting "),
         ("teh ", "the "), ("dont ", "don't "),
         // A missed space, also where a longer word begins like the two ("nustiuce").
-        ("nustiu ", "nu știu "), ("eu nustiu ", "eu nu știu "), ("el chiar nustiu ce ", "el chiar nu știu ce "),
+        ("nustiu ", "nu știu "), ("eu nustiu ", "eu nu știu "),
+        // Pages have these glued so often that they looked like words.
+        ("nustiucum ", "nu știu cum "), ("launloc ", "la un loc "), ("zileiacum ", "zilei acum "),
+        // And these are words.
+        ("criptovalute ", "criptovalute "), ("dezvoltatoare ", "dezvoltatoare "), ("papilomavirus ", "papilomavirus "), ("walkthrough ", "walkthrough "),
+        ("el chiar nustiu ce ", "el chiar nu știu ce "),
     ])
     func accentsAndSlips(text: String, wanted: String) { #expect(typed(text) == wanted) }
 

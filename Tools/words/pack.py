@@ -6,6 +6,7 @@
 
     uv run Tools/words/pack.py count de [groups]     reads web text over the network, once; writes build/words/de-words.tsv, -pairs.tsv, -talk.tsv
     uv run Tools/words/pack.py build de              makes build/packs/de.pack from them
+    uv run Tools/words/pack.py quiet de              marks the words of quiet.txt in a pack that is made, without the counts
     uv run Tools/words/pack.py sums                  writes the sizes and checksums of all packs into the keyboard
 
 The counts are made like those of Romanian and English (`count.py`), in one pass instead of four. Pairs are counted for the words of Android's list and
@@ -213,25 +214,59 @@ def chosen(language):
 
 
 def make(language):
+    # Stricter than for Romanian and English, whose glued words are looked for.
+    build.RARE = 50
     words, names = chosen(language)
     quiet = build.quiet("en", language)
-    rude = {word for word in words if quiet.fullmatch(word)}
+    rude = {word for word in words if quiet.fullmatch(word.removesuffix("'s"))}
     with gzip.open(f"{build.BUILD}/{language}_wordlist.combined.gz", "rt") as file:
         for line in file:
             # The list marks everyday words too, like "kommen".
             if "possibly_offensive=true" in line and (match := re.match(r" word=([^,]+),f=(\d+)", line)) and int(match[2]) < 110:
                 rude.add(match[1].lower())
+    everyday = build.everyday(language)
+    rude = {word for word in rude if not everyday.fullmatch(word)}
     with tempfile.TemporaryDirectory() as folder:
         build.write({language: words}, folder, 10, names, rude)
         one, other = (open(f"{folder}/words.{part}", "rb").read() for part in ("lexicon", "pairs"))
     whole = b"KWPK" + struct.pack("<I", len(one)) + one + other
+    pressed = save(language, whole)
+    print(f"{language}: {len(rude)} never offered, {len(whole) / 1e6:.1f} MB, {len(pressed) / 1e6:.1f} to download, {hashlib.sha256(pressed).hexdigest()}")
+
+
+def quieten(language):
+    """Marks what quiet.txt names in a pack that is already made, or takes the mark away, without counting anew. Nothing else in it changes."""
+    with open(f"{PACKS}/{language}.pack", "rb") as file:
+        whole = bytearray(zlib.decompress(file.read(), -15))
+    quiet, everyday, spelled = build.quiet("en", language), build.everyday(language), struct.unpack_from("<I", whole, 16)[0]
+    alphabet, nodes = whole[20 : 20 + spelled].decode().split("\n"), 8 + (12 + spelled + 7) // 8 * 8
+    marked, freed, left = [], [], [(0, "")]
+    while left:
+        node, word = left.pop()
+        at = nodes + node * 8
+        if whole[at + 1] and not whole[at + 3] & build.QUIET and quiet.fullmatch(word.removesuffix("'s")):
+            whole[at + 3] |= build.QUIET
+            marked.append(word)
+        elif whole[at + 1] and whole[at + 3] & build.QUIET and everyday.fullmatch(word):
+            whole[at + 3] &= ~build.QUIET
+            freed.append(word)
+        child = struct.unpack_from("<I", whole, at + 4)[0]
+        while child:
+            at = nodes + child * 8
+            left.append((child, word + alphabet[whole[at]]))
+            child = 0 if whole[at + 3] & 1 else child + 1
+    save(language, whole)
+    print(f"{language}: {len(marked)} more never offered, {len(freed)} offered again")
+
+
+def save(language, whole):
     # As `NSData.decompressed(using: .zlib)` reads it.
     press = zlib.compressobj(9, zlib.DEFLATED, -15)
-    pressed = press.compress(whole) + press.flush()
+    pressed = press.compress(bytes(whole)) + press.flush()
     os.makedirs(PACKS, exist_ok=True)
     with open(f"{PACKS}/{language}.pack", "wb") as file:
         file.write(pressed)
-    print(f"{language}: {len(rude)} never offered, {len(whole) / 1e6:.1f} MB, {len(pressed) / 1e6:.1f} to download, {hashlib.sha256(pressed).hexdigest()}")
+    return pressed
 
 
 def sums():
@@ -249,6 +284,9 @@ def sums():
 if __name__ == "__main__":
     if sys.argv[1] == "sums":
         sums()
+    elif sys.argv[1] == "quiet":
+        for language in sys.argv[2:]:
+            quieten(language)
     elif sys.argv[1] == "build":
         for language in sys.argv[2:]:
             make(language)

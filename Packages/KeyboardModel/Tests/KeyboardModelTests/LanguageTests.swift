@@ -165,6 +165,20 @@ struct LanguagePackTests {
         #expect(Set(LanguagePacks.all.keys).isSubset(of: KeyboardLanguage.all.map(\.id)))
     }
 
+    /// What is rude in English may be said every day elsewhere, and stays offered when both are chosen.
+    @Test(.enabled(if: areHere), arguments: [
+        ("sv", "slut", false), ("fr", "marteau", false), ("pl", "odporny", false), ("nb", "tilbakekalle", false), ("de", "xvideos", true), ("fr", "deepthroat", true),
+        ("it", "cazzo", true), ("fr", "salope", true), ("fr", "merde", true), ("es", "polla", true),
+    ], ["en", "ro"])
+    func whatIsRudeIsUpToTheLanguageThatHasIt(_ word: (language: String, text: String, isQuiet: Bool), beside other: String) throws {
+        let data = try Data(contentsOf: Self.folder.appending(path: word.language + ".pack"))
+        let own = try #require(LanguageWords((data as NSData).decompressed(using: .zlib) as Data, languages: [word.language]))
+        let joined = JoinedWords([try #require(.init(word.language, in: own.pairs)), try #require(.init(other, in: WordTests.lists.pairs))])
+        let lexicon = try #require(LanguageWords(LanguageWords.file(joined), languages: [word.language, other])).lexicon
+        let (isWord, isQuiet) = (lexicon.isWord(word.text), lexicon.isQuiet(word.text))
+        #expect(word.isQuiet ? isQuiet || !isWord : isWord && !isQuiet)
+    }
+
     @Test(.enabled(if: areHere), arguments: [
         ("de", "ich heisse tom und wohne in einem grossen haus ", "ich heiße tom und wohne in einem großen Haus "),
         ("fr", "combien de voitures a-t-il ", "combien de voitures a-t-il "), ("fr", "c'est-a-dire que ", "c'est-à-dire que "),

@@ -21,7 +21,7 @@ import KeyboardModel
     private var preparing: Task<Void, Never>?
 
     private nonisolated static let folder = URL.applicationSupportDirectory.appending(path: "languages")
-    private nonisolated static let source = URL(string: "https://github.com/BogdanSavianu/firefly-keyboard/releases/download/words-1/")!
+    private nonisolated static let source = URL(string: "https://github.com/BogdanSavianu/firefly-keyboard/releases/download/words-2/")!
     /// A pack of other words has another name, so an update of the app fetches the new one.
     private nonisolated static func file(of id: String) -> URL {
         folder.appending(path: "\(id)-\(KeyboardLanguage.named(id)?.pack?.sha256.prefix(8) ?? "").pack")

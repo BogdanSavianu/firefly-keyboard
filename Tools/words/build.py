@@ -45,7 +45,7 @@ LISTED = 0.2
 # How much casual sentences count beside all others.
 CASUAL = 0.3
 # A rare word is in from so many sightings and letters, and so many times what slips would make of it.
-RARE, RARE_COUNT, RARE_LENGTH = (int(n) for n in os.environ.get("RARE", "50,8,5").split(","))
+RARE, RARE_COUNT, RARE_LENGTH = (int(n) for n in os.environ.get("RARE", "20,8,5").split(","))
 ROWS = ("qwertyuiop", "asdfghjkl", "zxcvbnm")
 KEYS = {letter: (x + (0, 0.5, 1.5)[y], y) for y, row in enumerate(ROWS) for x, letter in enumerate(row)}
 CAPITAL, SHOUTED, QUIET, JOINED, NAME = 2, 4, 8, 16, 32
@@ -232,10 +232,70 @@ def is_other_sound(word, other):
     return not any({*differ[0]} <= {*alike} for alike in ("csktqxz", "gjc", "fvpbh", "mn", "td", "lr", "vw"))
 
 
+# What Romanian and English put before and after words of their own: "neprotejați", "autobot", "blogului", "trackers".
+BEFORE = set(
+    "ne re pre auto micro macro mini maxi mega super ultra hiper hyper anti extra intra trans multi post pro sub supra video foto photo audio geo etno eco "
+    "agro neo nano cvasi quasi co info meta para inter non over under un up self tele bio psiho psycho socio radio web blog cyber semi pseudo contra "
+    "arhi electro hidro hydro termo thermo moto turbo cine euro dez".split()
+)
+AFTER = set(
+    "ul ului uri urile urilor ii le lor lui ea ei ile ilor el ele elor ism isme ist iste isti ing ed er ers es ly ness less ment able ability ship like".split()
+)
+# How often the pieces have to stand side by side, for each time they are glued: three of them, two of them.
+GLUED = {"ro": (0.05, 0.02), "en": (0.3, 1)}
+
+
+def glued_words(language, words, counts, known):
+    """Those of the words that are others which lost what was between them, as pages often have it: "dintrecele", "nustiucum", "zileiacum". Known as words
+    they would stay glued when somebody misses the space bar."""
+    three, two = GLUED.get(language, (math.inf, 1))
+    beside, before, single = collections.Counter(), collections.Counter(), collections.Counter()
+    with open(f"{BUILD}/{language}-pairs.tsv") as file:
+        for line in file:
+            first, second, n = line.rstrip("\n").split("\t")
+            first, second = first.strip("-").translate(BARE), second.strip("-").translate(BARE)
+            beside[first, second] += int(n)
+            before[first] += int(n)
+    for word, c in counts.items():
+        single[word.translate(BARE)] += c[0]
+    common = 4e-5 * sum(single.values())
+
+    def cut(word):
+        """Where its last piece begins, and whether that is sure."""
+        n, bare = counts[word][0], word.translate(BARE)
+        for i in range(2, len(bare) - 1):
+            first, rest = bare[:i], bare[i:]
+            if first not in before:
+                continue
+            together, short = beside.get((first, rest), 0), min(i, len(rest)) < 3
+            if together > n or together >= two * n and not short and first not in BEFORE and rest not in AFTER:
+                return i, together > n
+            # Romanian hardly makes one word of two, so two everyday ones are enough: "vreauafla", "bucatidisponibil".
+            if language == "ro" and i > 3 and len(rest) > 3 and first not in BEFORE and rest not in AFTER and min(single[first], single[rest]) >= max(300 * n, common):
+                return i, False
+            if three < math.inf and rest not in AFTER:
+                for j in range(2, len(rest) - 1):
+                    middle, last = rest[:j], rest[j:]
+                    if last not in AFTER and (one := beside.get((first, middle), 0)) and one * beside.get((middle, last), 0) / before[middle] >= three * n:
+                        return i + j, False
+        return None
+
+    glued = {word: found for word in words if (found := cut(word))}
+    whole = known | {word.translate(BARE) for word in words if word not in glued}
+    forms = {other[:n] for other in whole for n in range(6, len(other))}
+
+    def is_word(word, last, sure):
+        """"criptovalute" and "dezvoltatoare" are, since other forms of them are. So is what is one letter from a known word: it would be made that."""
+        stem = word.translate(BARE)[: max(len(word) - (2 if len(word) < 10 else 3), 6)]
+        return len(stem) > last + sure and stem in forms or not sure and bool(words[word])
+
+    return {word for word, (last, sure) in glued.items() if not is_word(word, last, sure)}
+
+
 def with_rare(language, words, known, elsewhere):
     """Adds words that are in no list and rare, but seen far more often than slips on the words around them would make them: "seitan",
     "shakings", "Gunter". Without them the keyboard takes each for a slip."""
-    counts, sums, rude = merged(counted(language)), collections.Counter(), quiet("en", language)
+    counts, sums, rude = merged(counted(language)), collections.Counter(), quiet("en", "ro" if language == "en" else language, junk=True)
     for word, c in counts.items():
         sums[word.translate(BARE)] += c[0]
     # "wasnt" is known too, as a slip, but "bonsais" is not one on "bonsai's".
@@ -244,25 +304,16 @@ def with_rare(language, words, known, elsewhere):
     }
     total, ways, near, rate = sum(sums.values()), {"swapped": 1, "doubled": 1, "beside": 5, "other": 20, "missing": 1, "extra": 26}, {}, collections.Counter()
     for word, c in counts.items():
-        if c[0] >= RARE_COUNT and len(word) >= RARE_LENGTH and (bare := word.translate(BARE)) not in known and SPELLED.fullmatch(word) and "'" not in word and not (rude.search(word) or re.search(r"(.)\1\1", word)):
+        if c[0] >= RARE_COUNT and len(word) >= RARE_LENGTH and (bare := word.translate(BARE)) not in known and SPELLED.fullmatch(word) and "'" not in word and not (rude.fullmatch(word) or re.search(r"(.)\1\1", word)):
             near[word] = {other: (sums[other], kind) for other, kind in slips(bare).items() if other in known}
             if len(word) >= 7 and near[word]:
                 rate[max(near[word].values())[1]] += c[0]
     letters = sum(n * len(word) for word, n in sums.items() if len(word) >= 7 and word in known)
     rate = {kind: rate[kind] / letters / ways[kind] for kind in ways}
-    # Two words that lost what was between them, as pages often have it: "dintrecele", "aratămi".
-    apart = collections.Counter()
-    with open(f"{BUILD}/{language}-pairs.tsv") as file:
-        for line in file:
-            before, word, n = line.rstrip("\n").split("\t")
-            if (glued := before.rstrip("-") + word.rstrip("-")) in near:
-                apart[glued] += int(n)
 
     def is_meant(word):
         n, others = counts[word][0], near[word]
         if n / total <= 0.05 * elsewhere.get(word, 0) or n < 3 * (sums[word.translate(BARE)] - n):
-            return False
-        if apart[word] > n:
             return False
         # Many people spell a word wrong the same way: "definately". But that is no ending, nor another sound: "dowdy", "rowdy".
         return n / (0.3 + sum(rate[kind] * other for other, kind in others.values())) > RARE and all(
@@ -270,6 +321,8 @@ def with_rare(language, words, known, elsewhere):
         )
 
     meant = {word: (counts[word][0], style(counts[word])) for word in near if is_meant(word)}
+    for word in glued_words(language, {word: near[word] for word in meant}, counts, known):
+        del meant[word]
     print(f"{language}: {len(meant)} rare words, like", ", ".join(sorted(meant)[:: max(len(meant) // 40, 1)]))
     return words | meant
 
@@ -334,6 +387,9 @@ def shared(words):
     return {word: n / total for word, (n, _) in words.items()}
 
 
+SEXUAL = re.compile(r"sex|sexy|sexual.*|nud[ăe]?|goale")
+
+
 def pairs(language, words, order, contexts, p, least):
     """For each word before: what follows it more or less often than elsewhere, and the share left to everything else."""
     after, sums, seen = collections.defaultdict(collections.Counter), collections.Counter(), collections.Counter()
@@ -355,6 +411,13 @@ def pairs(language, words, order, contexts, p, least):
             sums[before] += n
             if word in words:
                 after[before][word] += n
+    explicit = quiet("ro", "en", language)
+    for before, follows in after.items():
+        # "masaj sexual" and "filme sexuale" come from adult sites, and what else follows there says so. "educație sexuală" does not.
+        rude = sum(n for word, n in follows.items() if explicit.fullmatch(word))
+        if rude > 0.01 * sums[before]:
+            for word in [word for word, n in follows.items() if n <= 2 * rude and SEXUAL.fullmatch(word)]:
+                del follows[word]
     counts = {word: c[0] for word, c in counted(language).items()}
     least *= sum(counts.values()) / 1e8
     found, kept = {}, 0
@@ -462,15 +525,26 @@ def is_name(counts):
     return counts[1] >= 5 and counts[2] > 0.8 * counts[1]
 
 
-def quiet(*languages):
-    chosen, stems = False, []
+def quiet(*languages, junk=False):
+    """What is never offered, or only what adult sites leave behind."""
+    lines = list(named(*languages))
+    stems = [line for line in lines if not line.startswith("!") and (not junk or line.startswith(".*"))]
+    return re.compile(f"(?!(?:{everyday(*languages).pattern})$)(?:" + "|".join(f"(?:{stem})" for stem in stems) + ")")
+
+
+def everyday(*languages):
+    """What is offered after all, whatever else says no."""
+    return re.compile("|".join(line[1:] for line in named(*languages) if line.startswith("!")) or r"(?!)")
+
+
+def named(*languages):
+    chosen = False
     with open(f"{HERE}/quiet.txt") as file:
         for line in map(str.strip, file):
             if line.startswith("= "):
                 chosen = line[2:] in languages
             elif chosen and line and not line.startswith("#"):
-                stems.append(line)
-    return re.compile("|".join(f"(?:{stem})" for stem in stems))
+                yield line
 
 
 def write(lists, out, least, names=(), rude=(), endings=()):
@@ -548,7 +622,7 @@ def main():
     ro, en = with_casual("ro", ro, known), with_casual("en", en, known)
     lists = {"ro": ro, "en": en}
     rude, endings = quiet("ro", "en"), joined() - {*en}
-    write(lists, OUT, least, names, {word for word in known | {*ro, *en} if rude.fullmatch(word)}, endings)
+    write(lists, OUT, least, names, {word for word in known | {*ro, *en} if rude.fullmatch(word.removesuffix("'s"))}, endings)
 
 
 if __name__ == "__main__":

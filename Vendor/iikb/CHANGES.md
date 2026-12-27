@@ -57,7 +57,7 @@ For everybody:
   it was as often.
 - `TypingMemory`: words with digits are never kept (where there are `WordPairs`), and a full memory lets a tenth go at once (`makeRoom`) instead
   of going through all 20,000 words for every new one. One test in `MemoryCodingTests` follows this.
-- `Corrector.mayOffer`: a few known words are never offered or written for another, unless they are used.
+- `Corrector.mayOffer`: a few known words are never offered or written for another, unless they are used, nor as one of two words.
 - `Typing/Changes.swift` (new): `undoChange` takes the last correction back after more was typed, by writing again what follows it (at most
   40 characters). `write` drops each correction whose text is replaced, so only one that still stands can be taken back.
 - `TypingTally` also counts what the sentence model read, changed and had taken back, and its time.

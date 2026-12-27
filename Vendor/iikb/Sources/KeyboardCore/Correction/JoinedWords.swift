@@ -128,7 +128,8 @@ public struct JoinedWords: Sendable {
     }
 
     /// A word two languages have: written as in both, or as in the one that has it far more often ("Haus" is hardly ever seen in Romanian), or in small
-    /// letters. An ending only when it is one in both, else what either says.
+    /// letters. Whether it is offered, the one with far more of it says
+    /// too: "slut" is the end in Swedish, and "cazzo" is no Romanian. An ending only when it is one in both, else what either says.
     private static func both(_ a: Word, _ b: Word) -> Word {
         var word = a
         for (at, number) in b.numbers.enumerated() where number != nil { (word.numbers[at], word.alone[at]) = (number, b.alone[at]) }
@@ -137,9 +138,10 @@ public struct JoinedWords: Sendable {
             if other > 0 { (word.flags, word.link) = (b.flags, b.link) }
             return word
         }
-        let (looks, endings) = (Lexicon.looks, Lexicon.endings)
+        let (looks, endings, quiet) = (Lexicon.looks, Lexicon.endings, Lexicon.quiet)
         let look = a.flags & looks == b.flags & looks || one > 10 * other ? a.flags & looks : other > 10 * one ? b.flags & looks : 0
-        word.flags = look | a.flags & b.flags & endings | (a.flags | b.flags) & ~(looks | endings)
+        let silence = (one > 10 * other ? a.flags : other > 10 * one ? b.flags : a.flags | b.flags) & quiet
+        word.flags = look | silence | a.flags & b.flags & endings | (a.flags | b.flags) & ~(looks | endings | quiet)
         word.link = (a.link * one + b.link * other) / (one + other)
         return word
     }

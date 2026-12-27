@@ -391,6 +391,33 @@ struct TrustTests {
         #expect(corrector.suggestions(for: typed, context: "", correcting: true, guessing: true).map(\.text).contains(rude[0]))
     }
 
+    /// The counts come from web pages, and adult sites are among them. What they leave is not there at all, or never offered.
+    @Test(arguments: ["xvideos", "chaturbate", "deepthroat", "femdom", "erecție", "anal", "horny", "whore's", "xnxx", "masturbează", "youjizz", "erotic"])
+    func wordsFromAdultSitesAreNeverOffered(_ word: String) throws {
+        let lexicon = try #require(WordTests.lists.corrector().lexicon)
+        #expect(!lexicon.isWord(word) || lexicon.isQuiet(word))
+    }
+
+    @Test(arguments: ["curve", "curved", "curves", "blogului", "neajunsurile", "neprotejați", "repornit", "fizioterapeutice", "therapeutically", "xxxl", "sexy", "direcție"])
+    func ordinaryWordsThatContainOneAreOffered(_ word: String) throws {
+        let lexicon = try #require(WordTests.lists.corrector().lexicon)
+        #expect(lexicon.isWord(word) && !lexicon.isQuiet(word))
+    }
+
+    /// A slip on an ordinary word beside one of them.
+    @Test func aSlipIsNotCorrectedToAnExplicitWord() throws {
+        let corrector = WordTests.lists.corrector()
+        let lexicon = try #require(corrector.lexicon)
+        for typed in ["abal", "hornt", "erectie", "orgasn", "vafin", "nudrs", "penid", "xvideis", "threesone", "xnx", "masturb", "cumlou", "youji", "penidmare", "sexanak", "fucktard"] {
+            let word = TypedWord(typed, taps: [], previous: "")
+            let offered = corrector.suggestions(for: word, context: "", correcting: true, guessing: true).dropFirst().map(\.text)
+            let written = [corrector.correction(for: word)].compactMap { $0 }
+            // Two words at once too.
+            let pieces = (offered + written).flatMap { $0.lowercased().split { $0 == " " || $0 == "-" } }
+            #expect(!pieces.contains { lexicon.isQuiet($0) }, "\(typed): \(written) \(offered)")
+        }
+    }
+
     /// The space bar hit where "c" was meant would join the two.
     @Test func twoPiecesAreNotJoinedIntoARudeWord() throws {
         let lexicon = try #require(WordTests.lists.corrector().lexicon)

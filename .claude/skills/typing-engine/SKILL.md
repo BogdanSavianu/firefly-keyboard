@@ -162,6 +162,11 @@ Nothing got better until this says so. Two halves, never mixed: one to tune with
   trusting a gain, look for a run of sentences that are wrong from beginning to end.
 - With real taps, a word counts as broken when it stood right on the screen before the space, not when its sentence had it: else slips hide it.
 - **iikb's constants fit its network, ours fit the pairs.** Keep them apart (`Corrector`, "With pairs"), or iikb's tests stop meaning anything.
+- **Web counts are full of adult sites**, and a word that they repeat beats the one that was meant ("erecție" for "direcție"). After new counts read the whole
+  finished list for them, not only what is new. `quiet.txt` names what is never put in or offered; a line that begins with ".*" also keeps rare words out.
+  Match whole words: a search inside them threw out "repornit" and "therapeutically". And look at what a pattern catches in every language before using it:
+  "porn" is in Polish "odporny", Swedish "lamporna" and Czech "záporné".
+- **Web counts also glue words together**, and a glued word that counts as one is no longer repaired ("nustiucum"). The averages don't show it: type the phrases.
 - After changing the lists, run the model's tests too: one that names an ambiguous word ("cat", "o să …") breaks without anything being wrong.
 - Counts from web pages know shops better than messages. Pairs from sentences in which somebody says "I" or "you" are counted apart and weigh as
   much as all others.

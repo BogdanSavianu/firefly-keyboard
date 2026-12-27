@@ -1,15 +1,24 @@
 # Words the keyboard knows and leaves alone, but never offers. One pattern a line, for the whole word. A line like "= ro" says whose the next
 # ones are: "fut" is an everyday word in French. Android's lists mark such words in most other languages, not in the last three here.
+# A line that begins with ".*" is for what adult sites leave in the counts: rare words like it are not even added.
+# One that begins with "!" is an everyday word there after all.
 = ro
 # "cum", "fag" and "spic" are everyday Romanian, so they are not here.
 pul(a|ă|e|ii|i)
-pizd(a|ă|e|ei|ele|elor)
-cur(v[aăeă].*|vele|vă|vei)
-fut(e|em|eți|i|ut|ută|uți|ute|ai|ere|erea|u|ă|ea|elniță)?
+.*pizd.*
+(ne)?futut.*|futai.*|futu(l|lui|i)|[îi][nm]puli.*
+(prea)?curv(ă|a|ei|ele|elor|i|i[ae]|iei|ii|iil.*|it|uliț.*|[aă]s?[aă]?r.*|iștin.*|eas.*|eșt.*|esc)
+fut(and|ând|eam|eai|eau|e|em|eți|i|ut|ută|uți|ute|ai|ere|erea|u|ă|ea|elniță)?
 muie|muist(ul|a|ă|i|e)?
 căca(t|tul|ți|tă|ții|re)|caca(t|tul|ti)
-labag(iu|iul|ii)
-poponar(ul|i|ii)?
+labagi.*|bulangi.*
+# Everyday words elsewhere, or parts of them, but here only from such sites.
+.*porn(?!i|e[aș]|esc).*|.*porn(ia|ebony).*
+.*ero(t|th)(ie|ee|i)?k.*
+shitstorm|.*slutti.*
+prostitu(c|s)i?.*|prostitut?(as|os|cio|yen|ele)|prostiticion|erotische?
+poponar(ul|i|ii|ilor)?
+escort(ă|a|e|ei|ele|elor)|sexoa?s.*|sluta|slută|slute(le)?
 țig[aă]n(cio.*)
 jidan(ul|i|ii|ca)?
 bozgor(ul|i|ii)?
@@ -28,13 +37,30 @@ wank(er|ers|ing)?
 twats?
 (porn|porno|pornographic|pornography|pornstar|pornstars|pornhub|xxx|milf|milfs|blowjob|blowjobs|handjob|cumshot|cumshots|dildo|dildos|hentai|gangbang)
 cumming
-(penis|penises|vagina|vaginas|vaginal|tits|titties|boobs|boobies)
+.*(femdom|upskirt|shemale|bukkake|xnxx|jizz|cumlo(u|a)?d|monstercock|blackcock|gaymaletube|camsoda|ssbbw|gorilapenis|penisize|sexformoney|vivastreet|stripchat|escortforum|escortbook|escortsevice).*
+.*sexe?(model|job|cam|film|toy|tape|wife|friend|show|chat|shop|search|book|parking|kontakt|anzeigen|adress|advert|fotos?|parties|party|markt|punt|hui[sz]|maat|gate|bios|drom|odrom).*
+.*(rough|group|car|oncall|buiten|poep|tirol|oma|anal|chem|parking|tiroler|prive|electro|mega|fun|future|probleme)sex.*|snapsext|abisex|.*aresexy|sex(fil.*|fi|fims?|plaats|viedio|kitten|hat|flims?|treffen|yloo|yguida|capades)
+.*(xxx(?![liv])|hentai|dildo|gangbang|blowjob|handjob|cumshot|pussy(?!cat|foot)|milf(?!oi|or|on)).*|pussys
+porno.*|porn|pornst.*|.*pornhub.*
+.*(bound|facial|fantasy|iation|scream|gap|punish(ed)?|tied)(ing)?rape.*
+.*(cocks?(suck|squeez)|suckingcock|bigcock|freecock|cockyboy|bigboob|boobies|camslut|realslut|slut(roulette|walk|tiness)|(tiny|natural|medium|big)tits).*
+(bull|ape|bat|web|goat)?(shit(s(?!torm)|t?ers?|uri|ul|load|bag|post|show|coin|box|hous|hol).*|shit|whore)|trannys|sonofabitch
+.*(xvideos|xhamster|redtube|brazzers|chaturba|jerkmate|jerkingoff|literotica|spank(bang|wire|adoo)|nudevista|twinkstud|creampie|deepthroat|camgirl|footfetish).*
+.*(sapphicerotic|lesbianperson|lesbea|videosex|sexarchive|sextury|sexx|sexdat|sexdirect|sexsfun|swinglife|hornygirl|bustydating|touchingdating|webcamshow|fetishpapa).*
+canaltravesti|bake[ck]a(incontri.*)?|gianttitts|webcamming
+masturb.*|onlyfans|erotic.*|voyeur.*|fisting|titty|bareback|bbw|cuckolds?|orgy|orgies|orgi(e|i|a|ile|ei|ilor)|doggystyle|strapon|pissing|ladyboys?|squirting|cunnilingus
+anal|anală|analul(ui)?|anally|horny|busty|boobed|threesomes?|(multi)?orgasm.*|clits?|bdsm|bondage|fetish.*|nudes|swinger.*|ejacul.*|erecți.*|erectil.*|cummed|squirt(ers?|ed)
+(micro)?penis(e|ul|ului|uri|urile|urilor)|vagin.*|vulv[aăe].*|spermă|sperma|spermei|sperms?
+(wank|shit|bitch|whore)(ed|s|y|ery|in|ier|iest|house|houses|less|faced|t?iest|t?ier)|(chicken|dog)shit|shitt(ier|iest)|fagg?(ed|oting)
+clitty|boobage|boobie|underboob|gangblog|bisex|feminazi|orgasming
+(penis|penises|tits|titties|boobs|boobies)
 (n[i1]gg(er|ers|a|as|az))
 (fags|faggot|faggots)
 (retard|retards|retarded)
 (spics|kike|kikes|chink|chinks|gook|gooks|wetback|wetbacks|coon|coons|tranny|trannies)
 (rape|rapes|raped|raping|rapist|rapists)
 = da
+!sluts?
 (fisse|kusse)(n|r|rne)?
 pik(ken|ke)?
 luder(e|en|ne)?
@@ -43,6 +69,7 @@ perker(e|en|ne)?
 neger(en|e)?
 røvhul(ler|let)?
 = nb
+!sluts?
 fitt(e|a|en|er)
 kuk(en|er)?
 pikk(en|er)?
@@ -60,3 +87,38 @@ zmrd(i|e|a|em|ů)?
 (za|vy|o)?(mrd|jeb|šuk)(at|ám|áš|á|al|ala|ali|aný|aná|ej)
 buzerant(i|e|a|em|ů)?
 negr(i|e|a|em|ů)?
+# What Android's lists mark besides, though it is said every day.
+= fr
+!retards?|black|marteau|pipe|épuisé|lèvre|énervé|fous|pénétration|rondelle|allaitement|poteau|maudit|minou|coincée|gousse|pomper|postérieur
+!poireau|extase|lolo|touffe|maquereau|judas|pointeur|minette|blasé|borgne|mandrin|volage|blaireau|raton|timbré|tata|flic|charnel|lactation
+!mamelle|tournante|frisé|bestial|étouffement|malpropres?|babouin|crépu|polisson|israélite|swastika|castration|libido|infantilisme|fétiche
+!lesbienne|bisexuel|transsexuel
+= es
+!mango|maduro|madura|inútil|tonto|lactancia|gallina|maldito|maldición|pasivo|bruja|corrido|corridas?|polvos|calvo|clímax|afeitad(o|as)|judas
+!mel(ón|ones)|despreciable|supremacía|escote|faciales|esfínter|impotente|insultado|carnal|mástil|ostras|gorila|empalme|bestial|castración
+!fecal|introducciones|gamberro|pilón|mirón|estrangulamiento|fetiche|palote|escatología|esvástica|infantilismo|desgraciado|rabo|nudista
+!cuchitril|necrófago|violaciones|gemidos|perverso|lesbiana|bisexual|transexuales|libido
+= it
+!labbra|sporco|spugna|silenzioso|padrona|bambola|allattamento|allattare|facciale|mutandine|mutande|scollatura|impotente|marocchino
+!soffocamento|dannato|schizzo|dannazione|indecente|seriali|bestiale|sfintere|castrazione|svastica|rasata|carnale|inguine|gemito|esibizionista
+!rimpiazzo|ispanico|perverso|terrorista|preadolescente|sfiatatoio|necrotica|infantilismo|verga|schifo|lesbica|bisessuale|transessuale|libido
+= de
+!dick|schritt|böse|rasiert|re|dreier|mist|latte|sandwich|reif|eindringen|sinnlich|ausgezogen|schmutzig|dreckig|proxy|jüdisch|penetration
+!genagelt|angekettet|sexuell|homosexuelle|bisexuell|libido
+= pt
+!lábios|pinto|sujo|faciais|xixi|vacas|anormal|proibidas|coroas|maduras|supremacia|escrava|traseiro|piranha|carnal|nojento|testículos|sufocar
+!lactação|castração|espancar|colegiais|auréola|suástica|chupeta|lamber|malcriado|bestial|apalpar|rabo|seios|caminhoneira|infantilismo
+!esfíncter|fecal|lésbica|libido
+= nl
+!dick|meiden|vies|plassen|plas|racisme|racistisch|verleidelijk|zuigen|likken|minderjarigen|geschoren|jood|achterdeur|libido|penetratie|stout
+!krikken|penthouse|snee|standjes|castratie|proxy|schoft|serienummers|pooier|naturisme|betasten|handboeien|slipje|strippen|smerig|swastika
+!neonazi|castraat|dekhengst|schoolmeisje|masochist|raszuiverheid|zinnelijk|lesbienne
+= pl
+!apartament|chłopcy|ser|kakao|nastolatek|lód|amatorzy|dojrzała|trójkąt|uczennica|rajstopy|wiązanie|wyższość|czarni|patelnia|kebab|spust
+!bambus|cielesne|cielesność|uprząż|zarośla|krocze|lochy|trzonek|zmysłowość|penetracja|dzięcioł|goły|kastracja|nonsens|walenie|wór|nimfa
+!szpara|dzida|kapucyn|locha|moszna|ocieranie|nadczłowiek|supremacja|kloaka|tchórz|obrzydliwe|niestosowne|swastyka|libido|ssanie|seksualny
+!nagość|żądza|gej|lesbijka|homoseksualista
+= sv
+!sluts?|suger|mogen|kissa|kiss|ammar|amning|spruta|bakifrån|smutsig|jude|brudar|gapa|klimax|exponerad|säd|penetration|tjur|rattar|stake
+!trekant|hakkors|rakad|stygg|djurisk|vattensport|oanständig|samlag|otukt|skolflicka|trosor|naket|nakenhet|kastrering|amatörer|pung|köttslig
+!nynazist|lesbisk
