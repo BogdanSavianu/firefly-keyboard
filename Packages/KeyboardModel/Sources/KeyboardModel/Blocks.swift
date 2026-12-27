@@ -59,6 +59,9 @@ public struct Blocks: Sendable {
     private var shown: [Double] = []
     private var age = 0.0, silence = 0.0, writing = 0.0
 
+    /// Nothing falls any more.
+    public var isAtRest: Bool { (levels + tops).allSatisfy { $0 < 0.004 } }
+
     public init(count: Int) { (levels, tops, waits) = (Array(repeating: 0, count: count), Array(repeating: 0, count: count), Array(repeating: 0, count: count)) }
 
     public mutating func hear(_ bands: [Double]) {

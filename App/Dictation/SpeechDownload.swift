@@ -3,7 +3,7 @@ import Foundation
 import KeyboardModel
 import UIKit
 
-/// Fetches the model that writes down speech. The keyboard itself never goes online.
+/// Fetches the model that writes down speech.
 @MainActor @Observable final class SpeechDownload {
     static let shared = SpeechDownload()
 

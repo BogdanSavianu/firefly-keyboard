@@ -17,7 +17,7 @@ struct SetupView: View {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
             }
-            Note("Nothing you type leaves your phone. The keyboard has no code that uses the internet.")
+            Note("Nothing you type leaves your phone. The keyboard goes online only if you choose ElevenLabs for dictation.")
             Note("Full Access is optional. It turns on haptics, and lets this app show what the keyboard learned.")
         }
         .onStage()

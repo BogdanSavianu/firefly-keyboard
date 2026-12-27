@@ -75,6 +75,7 @@ struct HealthView: View {
                         LabeledContent("Slowest model", value: seconds(speech.model))
                         if let loudest = speech.loudest { LabeledContent("Loudest sound", value: loudest, format: .percent.precision(.fractionLength(1))) }
                         if let reopened = speech.reopened, reopened > 0 { LabeledContent("Microphone went silent", value: reopened, format: .number) }
+                        if let fellBack = speech.fellBack, fellBack > 0 { LabeledContent("Without ElevenLabs", value: fellBack, format: .number) }
                         if speech.said > 0 { LabeledContent("Written", value: "\(seconds(speech.said)) in \(seconds(speech.writing))") }
                         LabeledContent("Most memory", value: "\(Int(speech.mostMemory)) MB, \(Int(speech.leastLeft)) left")
                     }

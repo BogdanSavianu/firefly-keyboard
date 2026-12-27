@@ -587,13 +587,14 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
   its whole area. It asks the same `KeyMap` that finds the key for a real tap, point by point, also for the lower edge of the action keys, which belongs to the
   letters. What moves for a moment is left out: in the middle of a word the letters that are likely next get a little more room. Only the map that
   is looked at is drawn, because each takes up to a third of a second.
+- **What one writes in stays above the keyboard.** iOS makes room for a keyboard of its own height, and ours is taller a moment later, so the page scrolls once more.
 - **Swiping through the looks changes nothing else.** Each is worn by day and by night, and what somebody
   chose for light mode stays, whichever look they pass.
 - **Forget everything** is one button, and the keyboard's own copy goes with it.
 
 ## Dictation
 
-- **Parakeet Ultra on the phone**, chosen by measuring four recognizers in both languages (the table is in the `keyboard-extension` skill). 633 MB, so the app downloads it for who wants it, over Wi-Fi, and checks every part. Nothing goes online while one speaks.
+- **Parakeet Ultra on the phone**, chosen by measuring four recognizers in both languages (the table is in the `keyboard-extension` skill). 633 MB, so the app downloads it for who wants it, over Wi-Fi, and checks every part. With it nothing goes online while one speaks.
 - **It listens for the languages of the keyboard.** By itself the model guesses among 25 languages, and in two words it has little to go by: "mă auzi" came out in
   Cyrillic. Three things help: only letters of the chosen languages, our own word pairs beside the sound (a search over eight readings), and one spoken sentence of each language
   that the model hears before what was said. It reads the sound without such a sentence too, since after the wrong language it stays silent, and the likeliest wins.
@@ -631,6 +632,16 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
   became one too: in 9 of 40 that ended by themselves, and in 25 of 40 where one tapped late and only silence was left for the last part of 15 s. Now the network that hears
   voices looks at each part first, and none of these 80 has a word too many. Of 100 other made rooms one still gives a word, of 100 with hard knocks 23. A higher limit
   would stop only a few of those. Of 400 spoken phrases it stopped two, in which the computer's voice had only clicked, and of 51 made whispers none.
+- **ElevenLabs can write it instead, for somebody who wants that.** Asked for after a program that sends the sound to a server
+  understood short phrases that ours did not. It is off. Choosing it asks first and says that the voice goes to them and may be kept, and it needs a key of one's own, so nobody pays for somebody else and no
+  server of ours hears anything. What is typed is never sent, nor the words around it. The key is checked, then lies in the phone's Keychain, where the app and the keyboard both
+  reach it. The sound goes to Scribe v3 with the keyboard's languages, after the last word. As long as it is under ten seconds it is also sent in a pause of 0.9 s, so that the
+  words are there sooner, and paid again if one speaks on. A sound without a voice isn't sent. Sending while one speaks (their "realtime"
+  service) would take a connection that stays open and costs more. Without internet, credit or a good key the phone's model writes it, and if the key is the
+  reason, it says so after the words. **No request has succeeded yet**, because that needs a real key: the names of its fields and what it says about errors are from
+  their documentation, a wrong key was refused as expected, and how much better and how fast it is was not measured.
+- **What was said isn't lost when nothing can write it**, as without internet and without the phone's model. It stays in memory, and where the blocks were the keyboard says
+  why: a tap tries again, the cross lets it go.
 - **Reading begins in the first short silence**, 0.4 s after a word, and starts anew when one speaks on. When it ends by itself the words are there at once. After a tap it is
   read as before: there may be one more word in the last of the sound.
 - **It ends by itself** two seconds after the last word, or after six when nobody speaks. Apple's waits 30 s, Google's about three. A small network (Silero) tells a voice from noise: how loud it is

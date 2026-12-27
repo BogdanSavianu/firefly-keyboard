@@ -9,7 +9,14 @@ extension SettingsModel {
         settings.emojiClears += 1
         Kept.memory.delete()
         Kept.log.delete()
+        forgetKey()
         emptyClipboard()
+    }
+
+    /// Without it nothing can go to the cloud.
+    func forgetKey() {
+        ServiceKey.delete()
+        settings.speechService = .phone
     }
 
     func emptyClipboard() {

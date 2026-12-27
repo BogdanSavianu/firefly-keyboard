@@ -98,13 +98,19 @@ public actor SpeechReader {
     /// As loud as the voices that are put before it. Beside a loud voice the model hears a quiet one badly: at a thirtieth it got four times as many
     /// words of short phrases wrong, and at a hundredth twelve times as many.
     static func evened(_ sound: ArraySlice<Int16>) -> [Int16] {
+        let gain = gain(for: sound)
+        return sound.map { louder($0, gain) }
+    }
+
+    static func louder(_ part: Int16, _ gain: Float) -> Int16 { Int16(max(-32768, min(32767, Float(part) * gain))) }
+
+    /// How much louder that is.
+    static func gain(for sound: ArraySlice<Int16>) -> Float {
         let size = 400
         let parts = stride(from: sound.startIndex, through: sound.endIndex - size, by: size)
         // A fifth of a second is as loud or louder, so a knock on the phone doesn't count.
         let loud = parts.map { vDSP.rootMeanSquare(floats(sound[$0..<($0 + size)])) }.sorted(by: >).dropFirst(7).first ?? 0
-        guard loud > 0 else { return Array(sound) }
-        let gain = min(loudness / loud, 300)
-        return sound.map { Int16(max(-32768, min(32767, Float($0) * gain))) }
+        return loud > 0 ? min(loudness / loud, 300) : 1
     }
 
     /// Where to part it, in its last five seconds.
