@@ -57,7 +57,7 @@ public struct Blocks: Sendable {
     /// What was heard and is still to be shown: the sound comes in larger pieces than pictures.
     private var heard: [[Double]] = []
     private var shown: [Double] = []
-    private var age = 0.0, writing = 0.0
+    private var age = 0.0, silence = 0.0, writing = 0.0
 
     public init(count: Int) { (levels, tops, waits) = (Array(repeating: 0, count: count), Array(repeating: 0, count: count), Array(repeating: 0, count: count)) }
 
@@ -71,9 +71,12 @@ public struct Blocks: Sendable {
     /// - Parameters seconds: since the last picture; isStill: for people who asked for less motion.
     public mutating func step(_ seconds: Double, stage: Dictation.Stage, isStill: Bool = false) {
         age += seconds
-        while age >= Self.each, !heard.isEmpty { (age, shown) = (age - Self.each, heard.removeFirst()) }
+        silence += seconds
+        while age >= Self.each, !heard.isEmpty { (age, shown, silence) = (age - Self.each, heard.removeFirst(), 0) }
+        // The time that nothing was heard in isn't owed to what comes next.
+        if heard.isEmpty { age = min(age, Self.each) }
         // Nothing new came: what was heard last doesn't stay.
-        if age > 5 * Self.each { shown = [] }
+        if silence > 5 * Self.each { shown = [] }
         let isWriting = stage == .closing || stage == .writing
         writing = isWriting ? writing + seconds : 0
         if !stage.isSpeaking { (heard, shown) = ([], []) }
@@ -149,7 +152,7 @@ extension Tint {
 
 extension Blocks {
     /// Shows this now, whatever was heard.
-    public mutating func show(_ bands: [Double]) { (heard, shown, age) = ([], bands, 0) }
+    public mutating func show(_ bands: [Double]) { (heard, shown, age, silence) = ([], bands, 0, 0) }
 
     /// Somebody who speaks and stops for breath, where there is no microphone.
     public static func example(at time: Double, count: Int) -> [Double] {

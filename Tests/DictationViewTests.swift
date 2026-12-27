@@ -200,6 +200,22 @@ extension ViewTests {
             window.isHidden = true
         }
 
+        /// Opening the microphone takes a second or two the first time. The blocks stood still from then on.
+        @Test func theBlocksMoveAfterASlowStart() throws {
+            let (window, view) = Self.show(.beside)
+            view.dictation = .opening
+            let blocks = try #require(view.dictationStage).blocks
+            for _ in 0..<90 { blocks.step(1 / 60) }
+            view.dictation = .listening
+            let voice = (0..<1024).map { Int16(9000 * sin(Double($0) / 9)) }
+            for _ in 0..<15 {
+                view.hear(voice)
+                for _ in 0..<4 { blocks.step(1 / 60) }
+            }
+            #expect(blocks.levels.max()! > 0.5)
+            window.isHidden = true
+        }
+
         /// Without suggestions there are only the action keys to say it on.
         @Test func problemsAreSaidOnTheActionKeys() throws {
             let (window, view) = Self.show(.key)

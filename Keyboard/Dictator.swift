@@ -34,6 +34,7 @@ final class Dictator {
     func join(_ keyboard: KeyboardView, in view: UIView) {
         (self.keyboard, microphone.place) = (keyboard, view)
         microphone.tell = { [weak self] in self?.take($0) }
+        microphone.reopened = { [weak self] in self?.health.reopened = (self?.health.reopened ?? 0) + 1 }
         keyboard.finishDictation = { [weak self] in self?.take(.finished) }
         keyboard.cancelDictation = { [weak self] in self?.take(.cancelled) }
     }
@@ -58,7 +59,10 @@ final class Dictator {
 
     private func take(_ event: Dictation.Event) {
         let before = dictation.stage
-        if case .heard(let sound, let round) = event, round == dictation.round { keyboard?.hear(sound) }
+        if case .heard(let sound, let round) = event, round == dictation.round {
+            health.loudest = max(health.loudest ?? 0, Double(sound.lazy.map { $0.magnitude }.max() ?? 0) / 32768)
+            keyboard?.hear(sound)
+        }
         let effects = dictation.take(event)
         let now = dictation.stage
         if now != before {

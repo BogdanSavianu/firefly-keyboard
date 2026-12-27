@@ -681,8 +681,6 @@ public final class KeyboardView: UIView {
             UIAccessibility.post(notification: .screenChanged, argument: stage)
         }
         dictationStage?.blocks.stage = dictation
-        // Now it hears: one may begin.
-        if dictation == .listening, !showsExample { haptics?.press(.character("")) }
     }
 
     /// The sound, for the blocks.

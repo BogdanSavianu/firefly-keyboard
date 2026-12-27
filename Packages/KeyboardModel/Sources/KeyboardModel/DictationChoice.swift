@@ -3,13 +3,15 @@ public struct DictationChoice: Codable, Hashable, Sendable {
     public enum Colors: String, Codable, CaseIterable, Sendable {
         /// As the keyboard's light, and as the letters where that is off.
         case light
-        case letters, palette
+        /// Black, or white on a dark keyboard, where black can't be seen.
+        case letters
+        case palette
 
         public var title: String {
             switch self {
-            case .light: "Like the light"
-            case .letters: "Like the letters"
-            case .palette: "Their own"
+            case .light: "Follow the keyboard light"
+            case .letters: "Black"
+            case .palette: "Custom"
             }
         }
     }

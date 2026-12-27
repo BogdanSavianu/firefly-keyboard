@@ -201,6 +201,9 @@ public struct Health: Codable, Hashable, Sendable {
         public var said = 0.0, writing = 0.0
         /// While that went on, in megabytes.
         public var mostMemory = 0.0, leastLeft = 1000.0
+        /// How loud it became, 0 to 1, and how often the microphone went silent and was opened again. These came later.
+        public var loudest: Double?
+        public var reopened: Int?
 
         public init() {}
 
@@ -208,6 +211,7 @@ public struct Health: Codable, Hashable, Sendable {
             (times, problems, said, writing) = (times + next.times, problems + next.problems, said + next.said, writing + next.writing)
             (microphone, model) = (max(microphone, next.microphone), max(model, next.model))
             (mostMemory, leastLeft) = (max(mostMemory, next.mostMemory), min(leastLeft, next.leastLeft))
+            (loudest, reopened) = (max(loudest ?? 0, next.loudest ?? 0), (reopened ?? 0) + (next.reopened ?? 0))
         }
     }
 

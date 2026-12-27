@@ -6,9 +6,11 @@ import WebKit
 /// the sound stays in memory.
 final class Microphone: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     var tell: (Dictation.Event) -> Void = { _ in }
+    /// It went silent, and is opened again.
+    var reopened: () -> Void = {}
     /// Where the page can be. It has to be in a window.
     weak var place: UIView?
-    private var page: WKWebView?
+    private(set) var page: WKWebView?
     /// It has begun to listen, or will once the page is there.
     private var wanted: Int?
     /// Its last sound is on the way.
@@ -37,7 +39,7 @@ final class Microphone: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
         page.isUserInteractionEnabled = false
         page.accessibilityElementsHidden = true
         (page.navigationDelegate, page.uiDelegate) = (self, self)
-        place.insertSubview(page, at: 0)
+        place.addSubview(page)
         // A page has a microphone only at a secure address, so it gets a made-up one.
         page.loadHTMLString(Self.source, baseURL: URL(string: "https://microphone.invalid/"))
         self.page = page
@@ -98,6 +100,7 @@ final class Microphone: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let told = message.body as? [String: Any], let round = told["round"] as? Int else { return }
+        if told["again"] != nil { return reopened() }
         if told["failed"] != nil { return tell(.microphoneFailed(round: round)) }
         if told["opened"] != nil {
             opened = max(opened, round)
@@ -129,16 +132,50 @@ final class Microphone: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
           if (open === one) open = null;
           if (one.stopped) return;
           one.stopped = true;
+          clearInterval(one.watch);
           if (one.node) one.node.disconnect();
-          if (one.stream) one.stream.getTracks().forEach((track) => track.stop());
+          if (one.stream) release(one.stream);
           if (one.context) await one.context.close();
         };
+        const listen = () => navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        const join = (one) => {
+          one.source = one.context.createMediaStreamSource(one.stream);
+          one.source.connect(one.node);
+        };
+        const release = (stream) => stream.getTracks().forEach((track) => track.stop());
+        // Another sound on the phone, as a call or an alarm, may take the microphone away, and WebKit gives it back late or never. Then it is
+        // opened again, as in Hex.
+        async function heal(one) {
+          if (one.stopped || one.heals) return;
+          if (one.context.state !== "running") {
+            one.heard = Date.now();
+            return one.context.resume().catch(() => {});
+          }
+          if (one.stream.getAudioTracks()[0].readyState !== "ended" && Date.now() - one.heard < one.wait) return;
+          one.heals = true;
+          tell({ round: one.round, again: true });
+          let isLate = false;
+          try {
+            const stream = await Promise.race([
+              listen().then((stream) => { if (isLate) release(stream); return stream; }),
+              new Promise((_, fail) => setTimeout(() => { isLate = true; fail(); }, 5000)),
+            ]);
+            if (one.stopped) return release(stream);
+            const old = one.stream;
+            one.stream = stream;
+            release(old);
+            one.source.disconnect();
+            join(one);
+          } catch (error) {} finally {
+            [one.heals, one.heard, one.wait] = [false, Date.now(), 8000];
+          }
+        }
         async function begin(round) {
           now = round;
           if (open) stop(open);
-          const one = { round };
+          const one = { round, wait: 3000 };
           try {
-            one.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+            one.stream = await listen();
             if (now !== round) return stop(one);
             // From here on the microphone is on, and `end` can switch it off.
             open = one;
@@ -149,12 +186,16 @@ final class Microphone: NSObject, WKScriptMessageHandler, WKNavigationDelegate, 
             one.node = one.context.createScriptProcessor(1024, 1, 1);
             one.node.onaudioprocess = (event) => {
               const sound = event.inputBuffer.getChannelData(0);
+              // No real microphone gives only zeros.
+              if (sound.some((value) => value !== 0)) [one.heard, one.wait] = [Date.now(), 3000];
               const small = new Int16Array(sound.length);
               for (let i = 0; i < sound.length; i++) small[i] = Math.max(-1, Math.min(1, sound[i])) * 32767;
               tell({ round, sound: btoa(String.fromCharCode(...new Uint8Array(small.buffer))) });
             };
-            one.context.createMediaStreamSource(one.stream).connect(one.node);
+            join(one);
             one.node.connect(one.context.destination);
+            one.heard = Date.now();
+            one.watch = setInterval(() => heal(one), 250);
             tell({ round, opened: true });
           } catch (error) { await stop(one); if (now === round) tell({ round, failed: true }); }
         }

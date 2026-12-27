@@ -206,6 +206,9 @@ begins to hear. The page is kept while the keyboard is open. The simulator hears
 - `Dictation` (package) decides, `Dictator` (extension) does, `DictationStage` shows. Every answer carries the round it was asked in, since a page, a model and a
   reader can each answer after somebody cancelled.
 - What was said is written as pasted text is: nothing is learned from it. Never in a private field, and never in another one than it began in.
+- The first opening takes a second or more, and tests that hear something at once don't see what goes wrong after it: the blocks counted that time as
+  owed, and threw away all that was said. Try it with the keyboard just started, too.
+- Another sound can take the microphone away for good [Hex]. The page looks after itself (`heal`) and Keyboard health counts it. Not yet seen on our phone.
 - A half-finished `UIVisualEffectView` blur (`Haze`) has to be stopped before it goes. Its mask must be a view.
 
 Which recognizer, measured on the Mac with one clip of each sentence of FLEURS' dev part (147 Romanian, 150 English, people reading), words wrong:

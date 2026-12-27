@@ -299,6 +299,12 @@ import Testing
         // It comes down, and nothing is left but the lowest row.
         for _ in 0..<120 { blocks.step(1 / 60, stage: .listening) }
         #expect(blocks.levels.allSatisfy { $0 < 0.05 } && blocks.light(column: 6, row: 0, of: 7) == 1 && blocks.light(column: 6, row: 5, of: 7) < 0.1)
+        // After a pause, or a microphone that was slow to open, they rise as before and stay as long as there is a voice.
+        for _ in 0..<30 {
+            for _ in 0..<2 { blocks.hear(Array(repeating: 1, count: 13)) }
+            for _ in 0..<4 { blocks.step(1 / 60, stage: .listening) }
+        }
+        #expect(blocks.levels.allSatisfy { $0 > 0.9 })
         // The hill goes from left to right.
         var last = -1
         for _ in 0..<40 {

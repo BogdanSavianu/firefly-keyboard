@@ -104,7 +104,8 @@ targets:
   KeyboardTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests]
+    # The page with the microphone is the extension's, and is tested in the app.
+    sources: [Tests, Keyboard/Microphone.swift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.savianu.keyboard.tests
