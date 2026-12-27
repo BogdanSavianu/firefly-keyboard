@@ -6,18 +6,12 @@ struct SetupView: View {
     var body: some View {
         Panels {
             Plate(columns: 1) {
-                Display {
-                    ForEach(Array(steps.enumerated()), id: \.offset) { number, step in
-                        Label { Text(step) } icon: { Text(number + 1, format: .number).font(.system(.subheadline, design: .monospaced, weight: .bold)) }
-                            .font(.subheadline)
-                            .foregroundStyle(.white)
-                    }
-                }
+                Steps(steps)
                 KeyButton(title: "Open iPhone Settings", symbol: "gear") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
             }
-            Note("Nothing you type leaves your phone. The keyboard goes online only if you choose ElevenLabs for dictation.")
+            Note("Nothing you type leaves your phone. What you dictate does only if you allow it.")
             Note("Full Access is optional. It turns on haptics, and lets this app show what the keyboard learned.")
         }
         .onStage()

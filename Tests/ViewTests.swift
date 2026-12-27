@@ -483,7 +483,7 @@ import UIKit
         #expect(field.text == "❤️g")
     }
 
-    /// Only Apple's emoji keyboard can put a sticker in. The button leads there as the globe does, and is not there without it.
+    /// Only Apple's emoji keyboard can put a sticker in. The button leads there as the globe does.
     @Test func theStickersLeadToApplesKeyboard() throws {
         let (window, view) = Self.show(Field(), width: 452)
         defer { window.isHidden = true }
@@ -493,10 +493,9 @@ import UIKit
             view.layoutIfNeeded()
             let panel = try #require(view.subviews.compactMap { $0 as? EmojiPanel }.first)
             panel.layoutIfNeeded()
-            #expect(panel.stickers.isHidden != isOffered)
             #expect(panel.stickers.actions(forTarget: view, forControlEvent: .touchUpInside)?.isEmpty == false)
             let middle = panel.convert(CGPoint(x: panel.stickers.frame.midX, y: panel.stickers.frame.midY), to: view)
-            if isOffered { #expect(view.hitTest(middle, with: nil) === panel.stickers) }
+            #expect(view.hitTest(middle, with: nil) === panel.stickers)
             view.board.showsEmoji = false
         }
     }
@@ -540,6 +539,30 @@ import UIKit
             #expect(keyboards.heard.count == 2)
             if !isNext, let last = keyboards.heard.last { #expect(last.phase == .moved && last.at.x < -100 && last.at.y < -50) }
         }
+    }
+
+    /// Without that keyboard the button goes nowhere, and says why. A second tap takes that away.
+    @Test func missingStickersAreExplained() throws {
+        let field = Field()
+        let (window, view) = Self.show(field, width: 452)
+        defer { window.isHidden = true }
+        let keyboards = Keyboards()
+        view.setGlobe(keyboards, #selector(Keyboards.list(from:with:)))
+        view.board.showsEmoji = true
+        view.layoutIfNeeded()
+        let panel = try #require(view.subviews.compactMap { $0 as? EmojiPanel }.first)
+        for isSaid in [true, false] {
+            let tap = Tap()
+            for phase in [UITouch.Phase.began, .ended] {
+                tap.finger.now = phase
+                view.perform(NSSelectorFromString("globeTouched:with:"), with: panel.stickers, with: tap)
+            }
+            panel.layoutIfNeeded()
+            #expect((panel.hint != nil) == isSaid)
+            #expect(view.board.showsEmoji && field.text.isEmpty)
+            if let hint = panel.hint { #expect(hint.sizeThatFits(CGSize(width: hint.bounds.width, height: 500)).height <= hint.bounds.height) }
+        }
+        #expect(keyboards.heard.isEmpty)
     }
 
     @Test func onlyAnEmojiWithSkinTonesOpensThemWhenHeld() {

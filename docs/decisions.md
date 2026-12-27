@@ -288,8 +288,10 @@ With the last step of the training, on the reporting half, simulated typing with
   font is new, then under 2 (simulator). Before, a letter waited for the drawing: 51 ms for the first.
 - **Stickers are Apple's to put in.** Only a text field takes one (`UITextInput.insertAdaptiveImageGlyph`), a keyboard's proxy does not, and StickerKit
   gives nothing to read the user's from. So a button beside the search goes to Apple's emoji where that comes right after ours in the user's list, and else
-  opens the list: no keyboard can be chosen by name. It is there only while Apple's emoji is among the user's. In the simulator its ABC came
-  back to ours, or went to Apple's English when that was on too.
+  opens the list: no keyboard can be chosen by name. In the simulator its ABC came back to ours, or went to Apple's English when that was on too.
+- **A page in the app shows how to get to them with one tap**, since on the phone the list felt clunky and the way hidden. It shows the phone's own list of
+  keyboards, which any app can read (`AppleKeyboards`), and Emoji moving to its place in it. No address opens that page of the iPhone's Settings, so it says the
+  way. A new keyboard lands at the end: with Firefly last, adding Emoji is all there is to do. The button in the keyboard stays where Emoji is missing, and says so.
 
 ### The look, meanwhile
 

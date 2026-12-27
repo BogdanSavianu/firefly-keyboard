@@ -10,6 +10,8 @@ struct TypingView: View {
     @State private var chosen: String?
     @State private var edited: KeyEdit?
     @State private var showsGlobe = true
+    @State private var hasStickers = Setup.keyboards.stickers == .next
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         let uses = model.settings.keyUses
@@ -46,6 +48,7 @@ struct TypingView: View {
                             title: "Clipboard history", symbol: "clipboard",
                             value: model.settings.clipboard.isOn ? String(localized: "On") : String(localized: "Off"), isLow: true) { ClipboardView() }.wholeRow()
                         KeyLink(title: "Dictation", symbol: "mic", value: dictation, isLow: true) { DictationView() }.wholeRow()
+                        KeyLink(title: "Stickers", symbol: "face.smiling", value: stickers, isLow: true) { StickersView() }.wholeRow()
                     }
                     RowsSection()
                     TextSection()
@@ -67,6 +70,7 @@ struct TypingView: View {
                 .presentationDetents([.medium, .large])
             }
             .task { showsGlobe = Kept.health.read()?.showsGlobe ?? true }
+            .onChange(of: phase) { hasStickers = Setup.keyboards.stickers == .next }
         }
     }
 
@@ -78,6 +82,8 @@ struct TypingView: View {
         let isShown = model.settings.showsMicrophone && (SpeechModel.isHere || model.settings.speechService != .phone && ServiceKey.read() != nil)
         return isShown ? String(localized: "On") : String(localized: "Off")
     }
+
+    private var stickers: String { hasStickers ? String(localized: "On") : String(localized: "Set up") }
 
     /// What autocorrect does, in the bar.
     private var words: [Suggestion] {

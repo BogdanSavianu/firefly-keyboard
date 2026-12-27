@@ -114,7 +114,9 @@ public final class KeyboardView: UIView {
     private var lastTouch = 0
     private var timer: Timer?
     private var globeButton: UIControl?
-    /// Whether Apple's emoji keyboard is among the user's. Only it can put a sticker in: the panel has a button that leads to it.
+    /// The sign on the button for stickers, for the app to show.
+    public static var stickerSign: UIImage { EmojiPanel.sticker }
+    /// Whether Apple's emoji keyboard is among the user's. Only it can put a sticker in: the panel has a button that leads to it, or says that it is missing.
     public var offersStickers = false
     /// It comes after this keyboard: a tap on the button goes there at once. Otherwise it opens the list of keyboards.
     public var stickersAreNext = false
@@ -1273,6 +1275,10 @@ public final class KeyboardView: UIView {
     /// on iOS 27.2. There the lift is not passed on, so a tap opens the list of keyboards, which is safe. The button for stickers
     /// opens it too, unless the next keyboard is Apple's emoji.
     @objc private func globeTouched(_ button: UIControl, with event: UIEvent) {
+        if button !== globeButton, !offersStickers {
+            if event.touches(for: button)?.first?.phase == .began { emoji?.explainStickers() }
+            return
+        }
         if let touch = event.touches(for: button)?.first {
             let isOn = button.bounds.contains(touch.location(in: button))
             if touch.phase == .began {
@@ -1359,7 +1365,6 @@ public final class KeyboardView: UIView {
             addSubview(panel)
             emoji = panel
         }
-        panel.stickers.isHidden = !offersStickers
         panel.frame = bounds
         panel.use(reads, metrics: board.metrics)
     }
