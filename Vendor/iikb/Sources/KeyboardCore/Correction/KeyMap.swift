@@ -2,6 +2,7 @@
 /// is next, so a touch costs a few multiplications. It holds only for the text it was made for.
 public struct KeyMap: Sendable {
     let signature: String
+    /// By their names: one that is on both halves of a split keyboard is under two thumbs.
     private let keys: [String: Entry]
     /// Ours: the sign just typed after a word, on the keys with the signs. A space comes next nearly always, and "heart,!Kimberly" was one
     /// that landed a little high.
@@ -10,8 +11,8 @@ public struct KeyMap: Sendable {
     /// too far right took the space before it away: "of migratory" became "ofigratory".
     var edges: (delete: Double, shift: Double)?
     private let hasOdds: Bool
-    /// How somebody taps a key that isn't learned.
-    private let usual: Posterior
+    /// How somebody taps a key that isn't learned, with each thumb.
+    let usual: (left: Posterior, right: Posterior)
 
     private struct Entry: Sendable {
         let posterior: Posterior
@@ -24,13 +25,15 @@ public struct KeyMap: Sendable {
     /// - Parameter digit: how likely each digit is, where words are expected.
     init(grid: KeyGrid, touches: TouchModel.Layout, next: [String: Double]?, digit: Double = 1) {
         signature = grid.signature
-        (hasOdds, usual) = (next != nil, touches.posterior(""))
+        (hasOdds, usual) = (next != nil, (touches.posterior("", at: grid.rows.last?.first?.frame), touches.posterior("", at: grid.rows.last?.last?.frame)))
         var keys: [String: Entry] = [:]
         for row in grid.rows {
             for item in row {
-                guard let label = item.key.label, keys[label] == nil else { continue }
-                keys[label] = Entry(
-                    posterior: touches.posterior(label),
+                guard let label = item.key.label else { continue }
+                let name = grid.name(of: label, at: item.frame)
+                guard keys[name] == nil else { continue }
+                keys[name] = Entry(
+                    posterior: touches.posterior(label, at: item.frame),
                     logOdds: next.flatMap { ($0[label.lowercased()] ?? (Self.isDigit(label) ? digit : nil)).map(Math.log) } ?? 0)
             }
         }
@@ -62,7 +65,7 @@ public struct KeyMap: Sendable {
         var (digit, letter): (Reach?, Double) = (nil, -.infinity)
         for (r, row) in grid.rows.enumerated() {
             for (k, item) in row.enumerated() {
-                guard let label = item.key.label, grid.reaches(label, x: x, y: y), let entry = keys[label] else {
+                guard let label = item.key.label, grid.reaches(label, x: x, y: y), let entry = keys[grid.name(of: label, at: item.frame)] else {
                     continue
                 }
                 let cell = grid.cell(of: item.frame)
@@ -100,10 +103,10 @@ public struct KeyMap: Sendable {
             let (u, v) = TouchModel.offset(x: x, y: y, in: cell)
             return posterior.logPredictive(u, v) - Math.log(cell.width * cell.height)
         }
-        var (best, bestScore): ((row: Int, key: Int)?, Double) = (nil, fit(usual, grid.cell(of: frame)) + Math.log(odds))
+        var (best, bestScore): ((row: Int, key: Int)?, Double) = (nil, fit(grid.isRight(frame) ? usual.right : usual.left, grid.cell(of: frame)) + Math.log(odds))
         for (r, row) in grid.rows.enumerated() {
             for (k, item) in row.enumerated() {
-                guard let label = item.key.label, label != " ", !Self.isDigit(label), grid.reaches(label, x: x, y: y), let entry = keys[label] else { continue }
+                guard let label = item.key.label, label != " ", !Self.isDigit(label), grid.reaches(label, x: x, y: y), let entry = keys[grid.name(of: label, at: item.frame)] else { continue }
                 let score = fit(entry.posterior, grid.cell(of: item.frame)) + entry.logOdds
                 if score > bestScore { (best, bestScore) = ((r, k), score) }
             }

@@ -36,7 +36,9 @@ for part in (ProcessInfo.processInfo.environment["TUNE"] ?? "").split(separator:
         Corrector.tuning.values[name] = value
     }
 }
-let width = ProcessInfo.processInfo.environment["WIDTH"].flatMap(Double.init) ?? 452.0
+/// `SPLIT=1` types on the halves of the open phone turned sideways, `COMPACT=0.6` too, with the halves drawn back to the edges.
+let split = ProcessInfo.processInfo.environment["SPLIT"] != nil
+let width = ProcessInfo.processInfo.environment["WIDTH"].flatMap(Double.init) ?? (split ? 801.0 : 452.0)
 
 struct Sentence {
     var text: String

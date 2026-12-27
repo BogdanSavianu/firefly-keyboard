@@ -77,8 +77,7 @@ public struct TouchModel: Codable, Hashable, Sendable {
     /// Ours: the last taps for every key of a layout, where they landed on this grid.
     public func recent(on grid: KeyGrid) -> [(x: Double, y: Double)] {
         (recent[grid.signature] ?? [:]).flatMap { label, taps in
-            // A key that is there twice, on a split keyboard, shows its taps on the first.
-            grid.frame(of: label).map { frame in
+            grid.frame(named: label).map { frame in
                 let cell = grid.cell(of: frame)
                 return taps.map { (cell.midX + $0.x * cell.width, cell.midY + $0.y * cell.height) }
             } ?? []
@@ -88,6 +87,7 @@ public struct TouchModel: Codable, Hashable, Sendable {
     /// Ours: everything learned on one layout goes. It begins anew, not with what another arrangement of rows learned.
     public mutating func forget(_ signature: String) {
         (layouts[signature], recent[signature], hits[signature], shifts[signature]) = ([:], nil, nil, nil)
+        (shifts[signature + KeyGrid.left], shifts[signature + KeyGrid.right]) = (nil, nil)
     }
 
     /// Ours: the same letters with other rows above them are tapped another way, and each arrangement learns alone (`folded+numbers-letters`).
@@ -121,11 +121,15 @@ public struct TouchModel: Codable, Hashable, Sendable {
             sample.intended = grid.key(holding: sample.intended) ?? sample.intended
             guard let (u, v) = model.learn(sample) else { continue }
             hits[grid.signature, default: Hits()].count(sample, map, on: grid)
-            var taps = recent[grid.signature, default: [:]][sample.intended, default: []]
+            // Which of the two was tapped, where a key is on both halves of a split keyboard. They learn as one.
+            let name = grid.frame(of: sample.intended, nearX: sample.tap.x, y: sample.tap.y).map { grid.name(of: sample.intended, at: $0) } ?? sample.intended
+            var taps = recent[grid.signature, default: [:]][name, default: []]
             taps.append(Offset(x: (u * 1000).rounded() / 1000, y: (v * 1000).rounded() / 1000))
-            recent[grid.signature, default: [:]][sample.intended] = Array(taps.suffix(Self.recentTaps))
+            recent[grid.signature, default: [:]][name] = Array(taps.suffix(Self.recentTaps))
         }
-        if !model.keys.isEmpty { (layouts[grid.signature], shifts[grid.signature]) = (model.keys, model.shift) }
+        guard !model.keys.isEmpty else { return }
+        (layouts[grid.signature], shifts[grid.signature]) = (model.keys, model.shift)
+        if grid.isSplit { (shifts[grid.signature + KeyGrid.left], shifts[grid.signature + KeyGrid.right]) = (model.halves.left, model.halves.right) }
     }
 
     /// The layouts you've typed on, most taps first.
@@ -135,7 +139,11 @@ public struct TouchModel: Codable, Hashable, Sendable {
 
     /// The model for one keyboard layout, with the shared spreads worked out once.
     public func layout(_ grid: KeyGrid) -> Layout {
-        Layout(grid: grid, keys: keys(grid.signature), shift: shifts[grid.signature] ?? Shift())
+        let (keys, shift) = (keys(grid.signature), shifts[grid.signature] ?? Shift())
+        guard grid.isSplit else { return Layout(grid: grid, keys: keys, shift: shift) }
+        return Layout(
+            grid: grid, keys: keys, shift: shift,
+            halves: (shifts[grid.signature + KeyGrid.left] ?? Shift(), shifts[grid.signature + KeyGrid.right] ?? Shift()))
     }
 
     public func logLikelihood(x: Double, y: Double, for label: String, on grid: KeyGrid) -> Double? {
@@ -154,12 +162,14 @@ public struct TouchModel: Codable, Hashable, Sendable {
         let grid: KeyGrid
         private(set) var keys: [String: KeyTouches]
         private(set) var shift: Shift
+        /// What each thumb does beside that, on a split keyboard, as far as it has predicted better.
+        private(set) var halves: (left: Shift, right: Shift)
         private var letters: Spread
         private var space: Spread
 
-        init(grid: KeyGrid, keys: [String: KeyTouches], shift: Shift = Shift()) {
+        init(grid: KeyGrid, keys: [String: KeyTouches], shift: Shift = Shift(), halves: (left: Shift, right: Shift) = (Shift(), Shift())) {
             self.grid = grid
-            self.shift = shift
+            (self.shift, self.halves) = (shift, halves)
             self.keys = keys
             letters = Spread(pooling: keys.lazy.filter { $0.key != " " }.map(\.value.all))
             space = Spread(pooling: keys[" "].map { [$0.all] } ?? [])
@@ -171,7 +181,14 @@ public struct TouchModel: Codable, Hashable, Sendable {
             guard let frame = grid.frame(of: sample.intended, nearX: sample.tap.x, y: sample.tap.y) else { return nil }
             let (u, v) = TouchModel.offset(x: sample.tap.x, y: sample.tap.y, in: grid.cell(of: frame))
             let key = keys[sample.intended] ?? KeyTouches()
-            if sample.intended != " " { shift.add(u, v, own: key.posterior(letters), all: key.memories(letters).all) }
+            if sample.intended != " " {
+                let (own, all) = (key.posterior(letters), key.memories(letters).all)
+                let both = own.or(all, moved: shift)
+                shift.add(u, v, own: own, all: all)
+                if grid.isSplit, Corrector.tuning["halves"] > 0 {
+                    if grid.isRight(frame) { halves.right.add(u, v, own: both, all: all) } else { halves.left.add(u, v, own: both, all: all) }
+                }
+            }
             keys[sample.intended, default: KeyTouches()].add(u, v, spread: spread(sample.intended))
             pool(sample.intended)
             return (u, v)
@@ -199,21 +216,23 @@ public struct TouchModel: Codable, Hashable, Sendable {
             guard let frame = grid.frame(of: label, nearX: x, y: y) else { return nil }
             let cell = grid.cell(of: frame)
             let (u, v) = TouchModel.offset(x: x, y: y, in: cell)
-            return posterior(label).logPredictive(u, v) - Math.log(cell.width * cell.height)
+            return posterior(label, at: frame).logPredictive(u, v) - Math.log(cell.width * cell.height)
         }
 
-        /// The learned center of a key's taps, in key cells from the drawn center.
+        /// The learned center of a key's taps, in key cells from the drawn center. Of the left one, where it is on both halves.
         public func center(of label: String) -> (x: Double, y: Double) {
-            posterior(label).mean
+            posterior(label, at: grid.frame(of: label)).mean
         }
 
-        func posterior(_ label: String) -> Posterior {
+        /// - Parameter frame: where the key is, which says whose thumb it is under.
+        func posterior(_ label: String, at frame: Rect?) -> Posterior {
             let key = keys[label] ?? KeyTouches()
             let (all, lately, now) = key.memories(spread(label))
             let own = Posterior(blending: all, lately, now, by: key.weights)
-            guard label != " ", shift.weight > 0.02 else { return own }
-            let moved = all.moved(by: shift)
-            return Posterior(blending: own, moved, moved, by: SIMD3(1 - shift.weight, shift.weight, 0))
+            guard label != " " else { return own }
+            let both = own.or(all, moved: shift)
+            guard let frame, grid.isSplit else { return both }
+            return both.or(all, moved: grid.isRight(frame) ? halves.right : halves.left)
         }
 
         func memories(_ label: String) -> (all: Posterior, lately: Posterior, now: Posterior, weights: SIMD3<Double>) {
@@ -450,6 +469,13 @@ struct Posterior {
         let share = shift.count / (shift.count + 1)
         func limited(_ way: Double) -> Double { min(max(share * way, -Shift.most), Shift.most) }
         return Posterior(mean: (mean.x + limited(shift.x), mean.y + limited(shift.y)), kappa: kappa, dof: dof, xx: xx, xy: xy, yy: yy)
+    }
+
+    /// This, or the key's taps moved by a shift, as far as that has predicted better.
+    func or(_ all: Posterior, moved shift: Shift) -> Posterior {
+        guard shift.weight > 0.02 else { return self }
+        let moved = all.moved(by: shift)
+        return Posterior(blending: self, moved, moved, by: SIMD3(1 - shift.weight, shift.weight, 0))
     }
 
     func logPredictive(_ u: Double, _ v: Double) -> Double {

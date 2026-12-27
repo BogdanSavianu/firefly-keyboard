@@ -39,14 +39,18 @@ struct Thumbs {
     var noise = 0.2
     var drift: [Character: (x: Double, y: Double)] = ["m": (-0.4, 0.1), "b": (0, 0.55), "o": (-0.45, 0.1)]
     var others = (x: 0.0, y: 0.1)
+    /// The other thumb, on the right half of a split keyboard. The two miss apart.
+    var right: (drift: [Character: (x: Double, y: Double)], others: (x: Double, y: Double))?
+    /// How often a key that is on both halves is tapped with the right thumb.
+    var rightly: [Character: Double] = [:]
     /// Somebody real, instead of all that.
     var person: Person?
     var random: Random
 
     /// How far off this tap is, in key pitches.
-    mutating func miss(_ letter: Character) -> (x: Double, y: Double) {
+    mutating func miss(_ letter: Character, isRight: Bool = false) -> (x: Double, y: Double) {
         if let person { return person.misses[Int(random.next() % UInt64(person.misses.count))] }
-        let drift = drift[letter] ?? others
+        let drift = isRight && right != nil ? right!.drift[letter] ?? right!.others : drift[letter] ?? others
         return (drift.x + random.gaussian() * noise, drift.y + random.gaussian() * noise)
     }
 }
@@ -74,11 +78,14 @@ struct Typist {
     private var time = 0.0
     private var letters: [Character: Rect] = [:]
     private var space = Rect(x: 0, y: 0, width: 0, height: 0)
+    /// Those that are on the right half too.
+    private var twins: [Character: Rect] = [:]
 
     init(_ corrector: Corrector?, width: Double, thumbs: Thumbs? = nil, holds: Bool = false) {
         var settings = Settings()
         settings.smartPunctuation = false
-        settings.split = .never
+        settings.split = split ? .turned : .never
+        if let compact = ProcessInfo.processInfo.environment["COMPACT"].flatMap(Double.init) { settings.compact = compact }
         settings.languages = languages
         // `ROWS=none` has only the four usual rows, `ROWS=numbers` a number row too.
         let rows = ProcessInfo.processInfo.environment["ROWS"]
@@ -92,8 +99,9 @@ struct Typist {
         board.sync(traits)
         for (key, frame) in board.grid.rows.joined() {
             switch key.action {
-            case .character(let letter): letters[Character(letter)] = frame
-            case .space: space = frame
+            case .character(let letter):
+                if letters[Character(letter)] == nil { letters[Character(letter)] = frame } else { twins[Character(letter)] = frame }
+            case .space: if space.width == 0 { space = frame } else { twins[" "] = frame }
             default: break
             }
         }
@@ -120,11 +128,23 @@ struct Typist {
         board.fingers.lift(1, x: x, y: y, at: time + 0.05)
     }
 
+    /// Which of the two a thumb goes for, where a key is on both halves, and whether it is the right thumb.
+    private mutating func aim(_ letter: Character, _ frame: Rect) -> (Rect, isRight: Bool) {
+        guard let twin = twins[letter] else { return (frame, frame.midX > board.grid.width / 2) }
+        guard var thumbs else { return (frame, false) }
+        defer { self.thumbs = thumbs }
+        return Double.random(in: 0..<1, using: &thumbs.random) < thumbs.rightly[letter] ?? 0.5 ? (twin, true) : (frame, false)
+    }
+
     private mutating func count(_ x: Double, _ y: Double, _ meant: String) {
         func label(_ at: (row: Int, key: Int)?) -> String? { at.flatMap { board.grid.rows[$0.row][$0.key].key.label } }
         hits.taps += 1
         if label(board.grid.index(atX: x, y: y)) == meant { hits.drawn += 1 }
-        if label(board.key(atX: x, y: y)) == meant { hits.learned += 1 }
+        let isHit = label(board.key(atX: x, y: y)) == meant
+        if isHit { hits.learned += 1 }
+        guard twins[Character(meant)] != nil else { return }
+        hits.twins += 1
+        if isHit { hits.twinsLearned += 1 }
     }
 
     private mutating func press(where matches: (KeyAction) -> Bool) -> Bool {
@@ -135,15 +155,17 @@ struct Typist {
 
     mutating func type(_ character: Character) {
         if character == " " {
+            let (space, isRight) = aim(" ", space)
             guard var thumbs else { return tap(x: space.midX, y: space.midY) }
+            let others = isRight ? thumbs.right?.others ?? thumbs.others : thumbs.others
             if let person = thumbs.person {
                 let at = person.spaces[Int(thumbs.random.next() % UInt64(person.spaces.count))]
                 self.thumbs = thumbs
-                return tap(person: at, isSpace: true)
+                return tap(x: space.midX + at.x * space.width / 2, y: space.midY + at.y * (space.height + board.metrics.rowGap))
             }
             let at = (
-                x: space.midX + (thumbs.others.x + thumbs.random.gaussian() * thumbs.noise) * 45,
-                y: space.midY + (thumbs.others.y + thumbs.random.gaussian() * thumbs.noise) * (space.height + board.metrics.rowGap)
+                x: space.midX + (others.x + thumbs.random.gaussian() * thumbs.noise) * 45,
+                y: space.midY + (others.y + thumbs.random.gaussian() * thumbs.noise) * (space.height + board.metrics.rowGap)
             )
             self.thumbs = thumbs
             count(at.x, at.y, " ")
@@ -155,13 +177,14 @@ struct Typist {
             for (place, key) in keys.enumerated() { type(place == 0 && character != lower ? Character(key.uppercased()) : key) }
             return
         }
-        guard let frame = letters[base] else { return other(character) }
+        guard let first = letters[base] else { return other(character) }
+        let (frame, isRight) = aim(base, first)
         if board.engine.layer != .letters { _ = press { $0 == .layer(.letters) } }
         if board.engine.shift.isUppercase != (character != lower) { _ = press { $0 == .shift } }
         if holds, base != lower { return hold(frame, for: lower) }
         guard var thumbs else { return tap(x: frame.midX, y: frame.midY) }
         let pitch = (x: frame.width + board.metrics.keyGap, y: frame.height + board.metrics.rowGap)
-        var off = thumbs.miss(base)
+        var off = thumbs.miss(base, isRight: isRight)
         defer { self.thumbs = thumbs }
         count(frame.midX + off.x * pitch.x, frame.midY + off.y * pitch.y, String(base))
         guard let person = thumbs.person else { return tap(x: frame.midX + off.x * pitch.x, y: frame.midY + off.y * pitch.y) }

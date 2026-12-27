@@ -335,7 +335,7 @@ With the last step of the training, on the reporting half, simulated typing with
   ahead and the others are equal. Real people's taps, who keep one grip, show no difference beyond chance, report half, before and with it: Google's people 96.3 and
   95.8 % of their first 1,032 words, then 96.2 and 96.3 % of 3,248; Vertanen and Kristensson's 96.3 and 96.2 % of 2,640. Ordinary sentences: Romanian 90.51 and
   90.54 %, English 93.15 and 93.17 %, mixed 91.15 and 91.19 %, correct words broken 10.05 and 10.23, 2.08 and 2.19, 6.88 and 7.00 in 1,000. The time for a letter stayed at
-  0.09 ms on the Mac. Only the folded keyboard was measured: on a split one, one shift serves both hands.
+  0.09 ms on the Mac. This was the folded keyboard.
   `GRIPS=40 Tools/bench taps report moved mirrored "own way" crooked` measures it, with `TUNE=shift=0` before it for without.
 - **The edge of delete and shift is the letter beside it, when that is what comes next.** An "m" that landed a little too far right took the space
   before it away: "of migratory" became "ofigratory". Now a tap there is weighed: delete is 4 % of the keys, shift hardly any, and a letter as likely as
@@ -350,7 +350,25 @@ With the last step of the training, on the reporting half, simulated typing with
   of 100 sentences typed in an app and the rest on a page, 93.1 % of the words in mixed sentences came out right, beside 93.0 % with all of them in an app
   (3,081 words). In Romanian without hyphens it was 85.0 % beside 86.1 % (360 words). Simulated typing with real people's taps, tuning half.
   It costs what could be learned from writing in a browser and in apps that write in a web view.
-- Known: on a split keyboard, G, V and space are there twice, and learn as one key. The app shows their taps on the first of the two.
+- **On the split keyboard each half has a shift of its own too**, on top of the shared one, since one thumb can change its grip alone. Words right, report
+  half, simulated thumbs of 40 people that miss each in a way of their own:
+
+  | The change | First 20 words (810) | The next 30 (1,199) | From 100 to 300 (8,012) |
+  |---|---|---|---|
+  | only the right thumb moves | 89.1 → 90.5 % | 91.6 → 93.2 % | 91.8 → 92.2 % |
+  | each thumb moves its own way | 84.6 → 85.6 % | 85.7 → 88.5 % | 86.2 → 87.2 % |
+  | each key is missed on its other side, all taps 0.15 higher | 90.6 → 91.4 % | 97.0 → 97.2 % | 96.7 → 96.8 % |
+  | both thumbs move alike | 85.9 → 85.3 % | 88.2 → 88.4 % | 87.8 → 87.9 % |
+
+  In the first column a point is 8 words, so only the larger steps to its right are more than chance. The words from 50 to 100 went the same way.
+  Two shifts without the shared one learned slower when both thumbs move alike: 90.2 % of the first 20 words, beside 92.3 with only the shared one and 92.7 with all
+  three (481 words, tuning half). Ordinary sentences, report half, simulated typing with real people's taps, stay as they were: Romanian 91.88 and 91.87 %, English
+  93.53 and 93.52 %, mixed 92.16 and 92.16 %, correct words broken 8.63 and 8.46, 2.69 and 2.59, 6.88 and 7.00 in 1,000. A letter takes 0.12 ms on the Mac instead of
+  0.10, on the split keyboard only.
+  `SPLIT=1 GRIPS=40 Tools/bench taps report "one thumb" "each thumb" "own way" moved` measures it, with `TUNE=halves=0` before it for without.
+- **G, V and space are on both halves and learn as one key.** Learning them apart was tried and taken out: with thumbs that miss G and V by a quarter of a key in
+  opposite directions it was no better (96.3 % both ways, 8,009 words), and with two thumbs alike it cost about 0.1 % (both tuning half, simulated). The app's heat
+  map does show each tap on the one that was hit. Taps from before that stay on the left one until newer ones replace them.
 
 ## More above the keys
 

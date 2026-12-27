@@ -34,7 +34,8 @@ extension TouchModel {
         return grid.rows.joined().compactMap { item in
             guard let label = item.key.label else { return nil }
             let cell = grid.cell(of: item.frame)
-            let posterior = model.posterior(label)
+            let name = grid.name(of: label, at: item.frame)
+            let posterior = model.posterior(label, at: item.frame)
             let center = (x: cell.midX + posterior.mean.x * cell.width, y: cell.midY + posterior.mean.y * cell.height)
             let variance: Double = posterior.dof / (posterior.dof - 2)
             let w = cell.width
@@ -44,7 +45,7 @@ extension TouchModel {
                 yy: posterior.yy * variance * h * h
             )
             let point = { (u: Double, v: Double) in (x: cell.midX + u * w, y: cell.midY + v * h) }
-            let recent: [(x: Double, y: Double, landed: Key?)] = (taps[label] ?? []).map {
+            let recent: [(x: Double, y: Double, landed: Key?)] = (taps[name] ?? []).map {
                 let (x, y) = point($0.x, $0.y)
                 return (x, y, grid.index(atX: x, y: y).map { grid.rows[$0.row][$0.key].key })
             }

@@ -65,6 +65,8 @@ public struct KeyGrid: Sendable {
     /// fill: the bar as it is in every other field, which is where a thumb that means the space goes.
     private var bars: [(frame: Rect, stretch: Rect)] = []
     private var layout = KeyboardLayout(rows: [])
+    /// Ours: the middle of the gap between the halves of a split keyboard, which has a space bar on each.
+    private var middle: Double?
 
     public init() {}
 
@@ -122,6 +124,31 @@ public struct KeyGrid: Sendable {
             bands.append(top...bottom)
             y += height + metrics.rowGap
         }
+        if let spaces = labels[" "], spaces.count == 2 {
+            let (left, right) = (rows[spaces[0].row][spaces[0].key].frame, rows[spaces[1].row][spaces[1].key].frame)
+            middle = (left.x + left.width + right.x) / 2
+        }
+    }
+
+    var isSplit: Bool { middle != nil }
+
+    /// Ours: whether a key is under the right thumb of a split keyboard.
+    func isRight(_ frame: Rect) -> Bool { middle.map { frame.midX > $0 } ?? false }
+
+    /// Ours: G, V and space are on both halves of a split keyboard. They learn as one key, but which of the two was tapped is known by this name.
+    func name(of label: String, at frame: Rect) -> String {
+        isRight(frame) && isTwice(label) ? label + Self.right : label
+    }
+
+    static let (left, right) = (" left", " right")
+
+    private func isTwice(_ label: String) -> Bool { labels[label]?.count == 2 }
+
+    /// Ours: the key with this name.
+    func frame(named name: String) -> Rect? {
+        guard name.count > Self.right.count, name.hasSuffix(Self.right) else { return frame(of: name) }
+        let label = String(name.dropLast(Self.right.count))
+        return isTwice(label) ? labels[label].map { rows[$0[1].row][$0[1].key].frame } : nil
     }
 
     /// The row the bar's buttons are set out by: the top row, unless another above the space bar's reaches half a key

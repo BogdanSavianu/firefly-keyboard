@@ -30,6 +30,9 @@ Most bad fixes come from changing one stage to repair another. Say which stage f
   spread everybody shares. Few taps: stay near the start. Many: trust them. iikb does this with a Normal-Inverse-Wishart prior and
   three memories (all taps, about the last 30, about the last 3), so a new grip is learned within a few taps.
   Ours adds one that all letters share (`Shift`), since another grip moves every key at once: the rare keys move before they are tapped.
+  On a split keyboard each thumb has one more. `SPLIT=1 Tools/bench …` types there.
+- **Splitting what is learned costs as much as it gives.** G, V and space of the two halves were learned apart, and nothing got better. Try a finer model against
+  thumbs that differ *and* thumbs that don't.
 - Separate models for each layout: folded, open, open and turned, split, one-handed, and for each choice of rows above the letters. A thumb lands
   elsewhere in each. A new choice of rows begins with a hint of what the others learned, worth ten taps.
 - `ROWS=none|tools|numbers Tools/bench …` types under other rows. A few percent up or down in one suite of 1,000 words is chance.
@@ -40,7 +43,7 @@ Most bad fixes come from changing one stage to repair another. Say which stage f
   (`Digits.swift`), and `Words.isCorrectable` decides which words are looked at at all. In fewer than five
   letters a digit is never one tap too many ("ap1a" is an apartment).
 - The limit that keeps every key usable: **a tap in the middle of a key always types that key** (`KeyMap.key`). Hex also lets no center move more than about a
-  third of a key; ours has that only for the shared shift (`Shift.most`). The corrector reads the centers without passing through `KeyMap`, so whatever moves
+  third of a key; ours has that only for the shifts (`Shift.most`). The corrector reads the centers without passing through `KeyMap`, so whatever moves
   keys that nobody has tapped needs a limit of its own.
 - Delete and shift take the letters beside them away: an "m" on delete's edge deleted the space before it, which breaks two words. Their edges have
   odds of their own (`KeyMap.edgeOdds`). Held there, delete still has to delete, and after a delete the next tap is most likely another one.
