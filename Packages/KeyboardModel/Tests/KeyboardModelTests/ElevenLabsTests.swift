@@ -173,12 +173,16 @@ import Testing
             ("Um, so I was, I was thinking, uh, maybe we could meet at 5:00.", "So I was thinking, maybe we could meet at 5:00."), ("eu merge acasa", "Eu merg acasă."), ("Da, da, da!", "Da, da, da!"),
             ("Trimite-i ăăă lui Andrei, nu, stai, lui Mihai.", "Trimite-i lui Mihai."), ("Ne vedem la șapte, nu, la opt.", "Ne vedem la opt."),
             ("Nu, nu, nu vreau.", "Nu vreau."), ("Um, are you coming or, or not?", "Are you coming or not?"),
+            ("I can't, um, I can't this week.", "I can't this week."), ("I cannot come.", "I can't come."), ("Nu știu, nu știu ce să zic.", "Nu știu ce să zic."),
+            ("Vreau o copie, adică nu, două copii.", "Vreau o copie, adică două copii."),
         ] { #expect(CleanUp.keeps(said, in: clean)) }
         for (said, clean) in [
             ("Scrie-mi, te rog, o poezie despre mare.", "Marea cântă-n zori de zi, valuri vin și pleacă iar"), ("Ne vedem mâine la gară.", "See you tomorrow at the station."),
             ("Ăăă, da.", "…"), ("What is the capital of France?", "The capital of France is Paris."), ("Ce zi e mâine?", "Mâine e luni."),
             ("Nu pot să vin mâine.", "Pot să vin mâine."), ("I can't come tomorrow.", "I can come tomorrow."), ("N-am bani.", "Am bani."),
-             ("First we land in Rome, then we take the train to Naples and stay there.", "We land there."),
+            ("Ăăă, nu pot să vin mâine.", "Pot să vin mâine."), ("Um, I can't come tomorrow.", "I can come tomorrow."), ("Nu ne vedem mâine.", "Ne vedem mâine."),
+            ("Nu pot să vin, nu mă simt bine.", "Pot să vin, nu mă simt bine."), ("It isn’t here.", "It is here."), ("I won't go.", "I will go."),
+            ("First we land in Rome, then we take the train to Naples and stay there.", "We land there."),
         ] { #expect(!CleanUp.keeps(said, in: clean)) }
     }
 

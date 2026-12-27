@@ -117,7 +117,11 @@ struct EditHistory: Sendable {
     }
 
     /// Ours: the last step, if it is one of those.
-    var cleaned: Step? { undos.last.flatMap { $0.isCleaned ? $0 : nil } }
+    var cleaned: Step? { undoes.flatMap { $0.isCleaned ? $0 : nil } }
+
+    /// Ours: the steps that `undo` and `redo` would take.
+    var undoes: Step? { undos.last }
+    var redoes: Step? { redos.last }
 
     mutating func takeErased() -> Word? {
         defer { erased = nil }

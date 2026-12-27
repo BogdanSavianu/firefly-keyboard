@@ -20,33 +20,57 @@ enum CleanUp {
     /// It is told to leave them out, and may forget it.
     static func untagged(_ clean: String) -> String { clean.replacing("<said>", with: "").replacing("</said>", with: "") }
 
-    /// Not if it seems to have answered, translated or shortened them. An answer can still look like the question: there is a way back to what was heard.
+    /// Not if it seems to have answered, translated or shortened them. A wrong one can still look right: there is a way back to what was heard.
     static func keeps(_ said: String, in clean: String) -> Bool {
         let (before, after) = (words(said), words(clean))
-        // Most of its words were said, and at least a third of what was said is there.
-        guard !after.isEmpty, (after.count - missing(after, in: before).count) * 3 >= after.count * 2, after.count * 3 >= before.count else { return false }
-        guard !said.contains("?") || clean.contains("?") else { return false }
-        // "No" goes together with what it takes back: "at seven, no, at eight". Alone it turns the sentence around.
-        let lost = missing(before, in: after)
-        return !lost.contains(where: negations.contains) || after.contains(where: negations.contains) || lost.contains { !negations.contains($0) && !after.contains($0) }
-    }
-
-    /// Of the languages of the keyboard, as `words` leaves them: "n-am" and "can't" are two words.
-    private static let negations: Set = [
-        "nu", "n", "nici", "no", "not", "never", "t", "cannot", "nicht", "kein", "keine", "nein", "ne", "pas", "non", "nao", "niet", "geen", "nee", "nie", "inte", "nej", "ikke", "nei",
-    ]
-
-    /// The words of one that the other doesn't have, or not as often.
-    private static func missing(_ words: [String], in others: [String]) -> [String] {
-        var left = Dictionary(others.map { ($0, 1) }, uniquingKeysWith: +)
-        return words.filter { word in
-            guard let count = left[word], count > 0 else { return true }
+        var left = Dictionary(before.map { ($0, 1) }, uniquingKeysWith: +)
+        let known = after.count { word in
+            guard let count = left[word], count > 0 else { return false }
             left[word] = count - 1
-            return false
+            return true
         }
+        // Most of its words were said, at least a third of what was said is there, and a question is still one.
+        return !after.isEmpty && known * 3 >= after.count * 2 && after.count * 3 >= before.count && (!said.contains("?") || clean.contains("?")) && !turns(said, into: after)
     }
 
-    private static func words(_ text: String) -> [String] {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    /// A "no" goes together with what it takes back, as in "at seven, no, at eight", or stood there twice. Alone it turns the sentence around.
+    private static func turns(_ said: String, into after: [String]) -> Bool {
+        let (before, asides) = (words(said), asides(in: said))
+        let gone = Set(after.difference(from: before).removals.map { if case .remove(let offset, _, _) = $0 { offset } else { -1 } })
+        var at = 0
+        while at < before.count {
+            let start = at
+            while gone.contains(at) { at += 1 }
+            let part = before[start..<at], beside = [start - 1, at].contains { before.indices.contains($0) && negations.contains(before[$0]) }
+            if part.indices.contains(where: { negations.contains(part[$0]) && !asides.contains($0) }), part.allSatisfy({ negations.contains($0) || isSound($0) }), !beside { return true }
+            at += 1
+        }
+        return false
+    }
+
+    /// Of the languages of the keyboard. The French "ne" is a Romanian word too, and Czech has none of its own.
+    private static let negations: Set = [
+        "nu", "n", "nici", "no", "not", "never", "nicht", "kein", "keine", "nein", "pas", "non", "nao", "niet", "geen", "nee", "nie", "inte", "nej", "ikke", "nei",
+    ]
+    /// "Um" and "ăăă". Only to look at an answer: nothing is left out by this.
+    private static func isSound(_ word: String) -> Bool { ["um", "uh", "er", "erm", "ah", "eh", "hm", "hmm"].contains(word) || word.count > 1 && Set(word).count == 1 }
+
+    /// Where a comma follows a word inside a sentence: "I mean no, two copies" is still the same without it.
+    private static func asides(in text: String) -> Set<Int> {
+        let text = plain(text), words = split(text)
+        return Set(words.indices.filter { at in
+            let word = words[at]
+            return word.endIndex < text.endIndex && text[word.endIndex] == "," && text[..<word.startIndex].last { !$0.isWhitespace }.map { !".!?".contains($0) } ?? false
+        })
+    }
+
+    private static func words(_ text: String) -> [String] { split(plain(text)).map(String.init) }
+
+    private static func split(_ text: String) -> [Substring] { text.split { !$0.isLetter && !$0.isNumber } }
+
+    private static func plain(_ text: String) -> String {
+        var text = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).replacing("’", with: "'")
+        for (short, long) in [("cannot", "can not"), ("can't", "can not"), ("won't", "will not"), ("n't", " not")] { text = text.replacing(short, with: long) }
+        return text
     }
 }

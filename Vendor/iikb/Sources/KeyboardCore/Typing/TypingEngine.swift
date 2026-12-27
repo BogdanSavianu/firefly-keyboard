@@ -161,12 +161,14 @@ public struct TypingEngine {
             return
         case .undo:
             guard panel == nil, canUndo else { return }
+            guard stands(history.undoes?.inserted, in: document) else { return }
             return replay(
-                history.undo(before: text.before, in: learner).map { ($0.removed, $0.inserted.count) }, in: document)
+                history.undo(before: text.before, in: learner).map { ($0.removed, $0.inserted.count, $0.isCleaned) }, in: document)
         case .redo:
             guard panel == nil, canRedo else { return }
+            guard stands(history.redoes?.removed, in: document) else { return }
             return replay(
-                history.redo(before: text.before, in: learner).map { ($0.inserted, $0.removed.count) }, in: document)
+                history.redo(before: text.before, in: learner).map { ($0.inserted, $0.removed.count, $0.isCleaned) }, in: document)
         case .character, .space, .return, .tab, .delete, .snippetPrefix:
             break
         }
@@ -336,12 +338,14 @@ public struct TypingEngine {
     }
 
     /// Writes back what an undo or redo gives, as its own step, which typing next doesn't join.
-    private mutating func replay(_ edit: (string: String, replacing: Int)?, in document: some TextDocument) {
+    private mutating func replay(_ edit: (string: String, replacing: Int, isCleaned: Bool)?, in document: some TextDocument) {
         guard let edit else { return }
         forgetWord()
         replaying = true
         write(edit.string, replacing: edit.replacing, in: document)
         replaying = false
+        // Ours: what was heard is the longer one, and a field may refuse it.
+        if edit.isCleaned { replacement?.isWhole = true }
         // Ours: what came whole did so the second time too, and a shortcut that was brought back is meant.
         text.given.find(before: text.before, after: text.after ?? "", keeps: true)
         keepShortcut()
@@ -820,6 +824,14 @@ public struct TypingEngine {
         return false
     }
 
+    /// Ours: `makeSure` looks at the last letters only. A step can be a page of dictation, so all of it that the app shows has to be there.
+    private mutating func stands(_ written: String?, in document: some TextDocument) -> Bool {
+        guard clock != nil, let written, let shown = document.textBeforeInput, !shown.hasSuffix(written), !written.hasSuffix(shown) else { return true }
+        history.clear()
+        suggestionsChanged()
+        return false
+    }
+
     /// Something typed that was replaced, until the app was seen to take what took its place.
     struct Replacement {
         var head: String
@@ -828,15 +840,15 @@ public struct TypingEngine {
         /// What was typed after it.
         var since = ""
         var time: Double
-        /// A shortcut's text can be longer than all a field takes. Then nothing is left in it.
-        var isShortcut = false
+        /// A shortcut's text, or a dictation's, can be longer than all a field takes. Then nothing is left in it.
+        var isWhole = false
 
         /// The app shows the text without it, though we deleted what was there.
         func isRefused(_ shown: String?) -> Bool {
             let shown = shown ?? ""
-            if shown.isEmpty { return isShortcut && head.isEmpty && since.count <= 1 && since != "\n" }
+            if shown.isEmpty { return isWhole && head.isEmpty && since.count <= 1 && since != "\n" }
             // A short field shows only the space that came after it, and that could be the end of the long text too.
-            if isShortcut, shown == head + since, shown.count < written.count { return true }
+            if isWhole, shown == head + since, shown.count < written.count { return true }
             guard !(head + written + since).hasSuffix(shown) else { return false }
             return (head + since).hasSuffix(shown) || head.hasSuffix(shown)
         }
@@ -860,7 +872,7 @@ public struct TypingEngine {
         text = TextState()
         text.given = given
         attach(document)
-        if done.isShortcut { text.given.add(done.original.count, endingBack: done.since.count) }
+        if done.isWhole { text.given.add(done.original.count, endingBack: done.since.count) }
         history.clear()
         forgetWord()
         suggestionsChanged()

@@ -150,6 +150,52 @@ struct TrustTests {
         #expect(!board.fingers.isIdle)
     }
 
+    /// What was heard is longer than what was made of it, and the field refuses it: that stays then.
+    @Test(arguments: ["", "da "])
+    func whatWasHeardMayNotFit(before: String) {
+        let clock = Hand()
+        let field = Strict(limit: 20, clock)
+        let board = board(field, clock: clock)
+        type(before, on: board, clock)
+        clock.time += 1
+        board.write(said: "Vin la opt.", heard: "Um, vin la șapte, nu, la opt.")
+        let clean = field.string
+        #expect(clean.lowercased() == before + "vin la opt. ")
+        for wait in [0.1, 1] {
+            clock.time += wait
+            hear(board)
+            guard let heard = board.undoable else { continue }
+            board.undoCorrection(to: heard)
+            clock.time += 0.3
+            hear(board)
+            #expect(field.string == clean)
+        }
+        type("x", on: board, clock)
+        #expect(field.string == clean + "x")
+    }
+
+    /// The last words still stand there, and the app changed the first ones: nothing of a page of dictation is replaced then.
+    @Test(arguments: [true, false])
+    func whatTheAppChangedFarBackStays(isUndone: Bool) throws {
+        let clock = Hand()
+        let field = Strict(limit: 1000, clock)
+        let board = board(field, clock: clock)
+        let said = "Ne vedem la gară la opt. " + String(repeating: "Mai avem mult de mers până acolo. ", count: 5)
+        board.write(said: said, heard: "Um, " + said)
+        clock.time += 1
+        hear(board)
+        let heard = try #require(board.undoable)
+        if !isUndone { board.undoCorrection(to: heard) }
+        clock.time += 1
+        hear(board)
+        let changed = field.string.replacing("gară", with: "Gara de Nord")
+        field.replace(with: changed)
+        clock.time += 1
+        if isUndone { board.undoCorrection(to: heard) } else { board.perform(.redo) }
+        #expect(field.string == changed)
+        #expect(board.undoable == nil)
+    }
+
     /// Return sent the message, and the app has not said yet that the field is empty.
     @Test func deleteAfterSendingWritesNothing() {
         let field = Chat()

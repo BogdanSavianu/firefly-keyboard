@@ -101,4 +101,5 @@ For everybody:
   end of a line. Its period goes also when the sentence goes on after a space.
 - `Correction/SpokenWords.swift` (new): how likely a word is that was heard, from the same word pairs.
 - `EditHistory.divide`, `TypingEngine.write(said:heard:)`: what a language model made of a dictation is undone in two steps, first to what was heard. The button that takes a
-  correction back does the first of them (`undoable`).
+  correction back does the first of them (`undoable`). A field that refuses what was heard, which is longer, gets the shorter text back.
+- Undo and redo replace nothing when the app shows something else than what was written, however far back (`stands`).

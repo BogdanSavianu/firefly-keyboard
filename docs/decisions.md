@@ -659,10 +659,12 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
 - **A language model can clean up what the cloud heard**: "um", false starts, "at seven, no, at eight", slips. It is off, and asked for apart, since the words then go to one more
   company, OpenAI, as text. Only what was just dictated is sent, nothing around it. It needs a key from OpenRouter, and each request allows only OpenAI and only if nothing is kept. Rules of our
   own that strike out "um" were built and thrown away the same day: they would hit real words too. GPT-6 Luna did best of three models on 14 sentences, and a thousand cost about 3 cents.
-- **It isn't trusted.** Two thirds of its words must have been said, at least a third of what was said must be there, a question must still be one, and a "no" may only go together with what it
-  took back (`CleanUp.keeps`). Otherwise, or if it takes longer than 3 s and a little more for long texts, the words are written as they were heard. A wrong one can still get through. So the
-  arrow in front of the words, or one undo, writes what was heard instead, until the next key. Delete doesn't: after a long text one often wants only its last letter gone. Who leaves the
-  field while it works loses the words, as before while they were written down, only about a second longer.
+- **It isn't trusted.** Two thirds of its words must have been said, at least a third of what was said must be there, and a question must still be one. A "no" may only go together with what it
+  took back, or if another stands beside it ("nu știu, nu știu"), or if a comma set it apart ("I mean no, two copies"): "I can't come" never becomes "I can come" (`CleanUp.keeps`). Otherwise,
+  or if it takes longer than 3 s and a little more for long texts, the words are written as they were heard. A wrong one can still get through. So the arrow in front of the words, or one undo,
+  writes what was heard instead, until the next key. Delete doesn't: after a long text one often wants only its last letter gone. There is no way back when the words took the place of
+  a selection, nor after the app changed them. Who leaves the field while it works loses the words, as before while they were written down, only later: about a second for a sentence, up to six for
+  600 words.
 - **What the cleaning does, measured** on texts, not on voices. Real people's sentences with nothing to clean (Common Voice, 667 words): 6 words changed, as "is" to "are" and "doi" to "2".
   Made-up sentences with hesitations that no instruction was tuned on: 16 kept their meaning, but one lost "Hmm, let me think". 15 more with both languages in one sentence were all right, and none
   was translated. Before the instruction named such words, "deci, nu știu" was dropped 9 times in 12. What sounds like a wish to it is still a weak place: of ten, one was translated and one came

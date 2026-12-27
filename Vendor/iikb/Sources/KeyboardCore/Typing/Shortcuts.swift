@@ -181,7 +181,7 @@ extension TypingEngine {
         history.close()
         write(shortcut.text, replacing: shortcut.typed.count, in: document)
         text.given.add(shortcut.text.count, text: shortcut.text)
-        replacement?.isShortcut = true
+        replacement?.isWhole = true
         history.close()
         typing = WordTaps()
         revert = Revert(original: shortcut.typed, replacement: shortcut.text, isShortcut: true)

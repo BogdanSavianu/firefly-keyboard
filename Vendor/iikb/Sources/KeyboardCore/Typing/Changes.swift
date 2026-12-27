@@ -57,7 +57,7 @@ extension TypingEngine {
         guard makeSure(of: document) else { return false }
         if let heard, heard == shown {
             perform(.undo, in: document)
-            return true
+            return self.heard == nil && history.canRedo
         }
         guard let change = lastChange, change.original == shown else { return false }
         let tail = String(text.before.suffix(text.owned - change.end))
