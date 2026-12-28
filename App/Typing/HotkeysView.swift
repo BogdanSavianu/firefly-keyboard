@@ -46,7 +46,7 @@ struct HotkeysView: View {
 
     /// The rows above the letters have no hotkeys.
     private var letters: Settings {
-        var settings = model.settings
+        var settings = model.inForce
         (settings.showsTools, settings.showsNumberRow, settings.showsNumbersOnLetters) = (false, false, false)
         return settings
     }

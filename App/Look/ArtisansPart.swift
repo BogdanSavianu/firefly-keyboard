@@ -6,6 +6,10 @@ import SwiftUI
 struct ArtisansPart: View {
     @Binding var style: Style
     var place: String?
+    /// How many times wider than high that key is.
+    var length = 1.0
+    var isLocked: Bool
+    @Environment(\.unlock) private var unlock
 
     var body: some View {
         HStack {
@@ -22,13 +26,14 @@ struct ArtisansPart: View {
         }
         .padding(.horizontal, 8)
         .padding(.bottom, -12)
+        if isLocked, !style.artisans.isEmpty { Note("Yours are kept, and come back when you unlock them.").padding(.top, 8) }
         ForEach(Artisan.Kind.allCases, id: \.self) { kind in
             VStack(alignment: .leading, spacing: 6) {
-                SectionHeader(title: LocalizedStringKey(kind.title))
+                SectionHeader(title: LocalizedStringKey(kind.title), isLocked: isLocked)
                 Tiles(narrowest: 92) {
-                    ForEach(kind.artisans) { artisan in
-                        Tile(title: artisan.title, isChosen: chosen == artisan) { put(artisan) } picture: {
-                            if let picture = LookPicture.artisan(artisan) {
+                    ForEach(kind.artisans(on: length)) { artisan in
+                        Tile(title: artisan.title(on: length), isChosen: chosen?.isSame(as: artisan, on: length) ?? false) { choose(artisan) } picture: {
+                            if let picture = LookPicture.artisan(artisan, on: length) {
                                 Image(uiImage: picture).resizable().aspectRatio(contentMode: .fit)
                             }
                         }
@@ -39,7 +44,14 @@ struct ArtisansPart: View {
         .disabled(place == nil)
     }
 
-    private var chosen: Artisan? { place.flatMap { style.artisans[$0] } }
+    private var chosen: Artisan? { isLocked ? nil : place.flatMap { style.artisans[$0] } }
+
+    private func choose(_ artisan: Artisan) {
+        guard isLocked, let place else { return put(artisan) }
+        var wanted = style
+        wanted.put(artisan, on: place)
+        unlock(.artisan(on: wanted)) { put(artisan) }
+    }
 
     private func put(_ artisan: Artisan?) {
         guard let place else { return }

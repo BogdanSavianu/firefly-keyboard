@@ -24,6 +24,7 @@ struct KeyboardPage<Keyboard: View, Settings: View>: View {
             settings(KeyboardAbove(keyboard: isBeside ? nil : keyboard(false)))
                 .frame(maxWidth: .infinity)
         }
+        .opensKnobs()
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
     }
 }
@@ -88,7 +89,7 @@ private struct OnStage: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let style = model.settings.style(dark: scheme == .dark)
+        let style = model.inForce.style(dark: scheme == .dark)
         content.scrollContentBackground(.hidden).background { Stage(style: style) }.environment(\.glow, style.light)
     }
 }

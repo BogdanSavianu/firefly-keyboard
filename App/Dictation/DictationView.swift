@@ -16,7 +16,7 @@ struct DictationView: View {
     var body: some View {
         @Bindable var model = model
         KeyboardPage { isBeside in
-            KeyboardPreview(settings: model.settings, showsBar: true, isCut: !isBeside, isListening: model.settings.showsMicrophone)
+            KeyboardPreview(settings: model.inForce, showsBar: true, isCut: !isBeside, isListening: model.inForce.showsMicrophone)
         } settings: { keyboard in
             Panels {
                 keyboard.keyboard
@@ -53,7 +53,7 @@ struct DictationView: View {
                         }
                     }
                 }
-                if download.isHere || model.settings.speechService != .phone {
+                if download.isHere || model.inForce.speechService != .phone {
                     Panel(title: "Try it here", columns: 1) { Entry { TextField("Speak", text: $text, axis: .vertical).lineLimit(2...6) } }
                 }
                 if download.isHere {
@@ -83,7 +83,7 @@ struct DictationView: View {
                     }
                 }
             }
-            if let problem = download.problem { Note("\(problem)", isWrong: true) } else if model.settings.speechService == .phone {
+            if let problem = download.problem { Note("\(problem)", isWrong: true) } else if model.inForce.speechService == .phone {
                 Note("It writes down what you say. Only over Wi-Fi.")
             } else {
                 Note("It writes when there is no internet.")
@@ -93,7 +93,7 @@ struct DictationView: View {
 
     /// Of the look that is worn, by day and by night.
     private var isBesideWords: Binding<Bool> {
-        Binding { model.settings.style(dark: scheme == .dark).beside == .microphone } set: { isOn in
+        Binding { model.inForce.style(dark: scheme == .dark).beside == .microphone } set: { isOn in
             model.settings.putMicrophone(besideWords: isOn)
             if isOn { ask() }
         }

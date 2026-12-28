@@ -46,7 +46,7 @@ struct CustomizeView: View {
                             case .housing: HousingPart(style: $style)
                             case .keys: KeysPart(style: $style)
                             case .colors: ColorsPart(style: $style, target: $target)
-                            case .artisans: ArtisansPart(style: $style, place: place)
+                            case .artisans: ArtisansPart(style: $style, place: place, length: place.flatMap { settings.length(of: $0, dark: true) } ?? 1, isLocked: !model.settings.pass.includes(.looks))
                             case .light: LightPart(light: $style.light)
                             }
                             if !style.isOriginal(part) {
@@ -61,6 +61,7 @@ struct CustomizeView: View {
                         .padding(.bottom, 16)
                     }
                     .scrollBounceBehavior(.basedOnSize)
+                    .opensKnobs()
                     // Each part begins at its top.
                     .id(part)
                 }
@@ -119,7 +120,7 @@ struct CustomizeView: View {
 
     private func finish() {
         model.settings.keep(style)
-        if isNew { model.settings.look = style.id }
+        if isNew { model.settings.wear(look: style.id) }
         dismiss()
     }
 
@@ -139,7 +140,7 @@ struct CustomizeView: View {
         var settings = model.settings
         settings.keep(style)
         (settings.look, settings.lightLook) = (style.id, nil)
-        return settings
+        return settings.inForce()
     }
 
     private var picking: KeyboardView.Picking? {

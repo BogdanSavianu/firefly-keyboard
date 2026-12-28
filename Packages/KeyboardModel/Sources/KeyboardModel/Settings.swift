@@ -97,6 +97,11 @@ public struct Settings: Codable, Hashable, Sendable {
     /// A language model in the cloud leaves out "um" and slips. Only after it was allowed in the app.
     public var cleansSpeech = false
 
+    /// What was bought. Nothing is locked in a build that nobody sells.
+    public var pass = Pass(isSubscribed: true)
+    /// What is worn while `look` or `lightLook` is locked.
+    var meanwhile: Worn?
+
     /// What it was saved by: 1 since Night and Day are one look.
     private var version = 1
 
@@ -157,6 +162,8 @@ public struct Settings: Codable, Hashable, Sendable {
         dictation = read(.dictation, standard.dictation)
         speechService = read(.speechService, standard.speechService)
         cleansSpeech = read(.cleansSpeech, standard.cleansSpeech)
+        pass = read(.pass, standard.pass)
+        meanwhile = read(.meanwhile, nil)
     }
 
     /// Before there were looks, there was one keyboard, dark or light, with these choices. They stay on what were then Night and Day.
@@ -210,7 +217,7 @@ public struct Settings: Codable, Hashable, Sendable {
 
     /// A look for one opening of the keyboard, any but the last one.
     public func surprise(after last: String?) -> String? {
-        isCircus ? gallery.map(\.id).filter { $0 != last }.randomElement() : nil
+        isCircus ? gallery.filter { $0.id != last && !isLocked($0) }.randomElement()?.id : nil
     }
 
     /// Keeps a changed look, or a new one. One that is as we made it needs no keeping.

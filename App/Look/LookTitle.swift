@@ -5,14 +5,19 @@ import SwiftUI
 struct LookTitle: View {
     var gallery: [Style]
     var shown: Style
+    var isLocked: Bool
 
     var body: some View {
         VStack(spacing: 10) {
-            Text(shown.name)
-                .font(.title.bold())
-                .contentTransition(.opacity)
-                .animation(.smooth(duration: 0.25), value: shown.id)
-                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 8) {
+                Text(shown.name)
+                if isLocked { Image(systemName: "lock.fill").imageScale(.small).foregroundStyle(.secondary).accessibilityLabel("Locked") }
+            }
+            .font(.title.bold())
+            .contentTransition(.opacity)
+            .animation(.smooth(duration: 0.25), value: shown.id)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) {
                 ForEach(gallery) { style in
                     Circle()

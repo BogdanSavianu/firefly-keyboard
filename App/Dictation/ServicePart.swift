@@ -5,6 +5,7 @@ import SwiftUI
 struct ServicePart: View {
     @Environment(SettingsModel.self) private var model
     @Environment(\.openURL) private var openURL
+    @Environment(\.unlock) private var unlock
     @State private var asks = false
     /// Where the kept key is from.
     @State private var kept: ElevenLabs.Seller?
@@ -15,8 +16,8 @@ struct ServicePart: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Panel(title: "Written by") { KeyChoices(values: SpeechService.allCases, chosen: service) { $0.title } }
-            if model.settings.speechService == .phone {
+            Panel(title: "Written by") { KeyChoices(values: SpeechService.allCases, chosen: service, isLocked: { $0 != .phone && isLocked }) { $0.title } }
+            if model.inForce.speechService == .phone {
                 Note("Your voice stays on this phone.")
             } else {
                 if seller == .openRouter {
@@ -34,12 +35,17 @@ struct ServicePart: View {
         }
         .onAppear { kept = ServiceKey.read().flatMap(ElevenLabs.Seller.init) }
         .onDisappear { checking?.cancel() }
-        if model.settings.speechService != .phone { CleanUpPart(isPossible: kept?.cleansUp ?? false) }
+        if model.inForce.speechService != .phone { CleanUpPart(isPossible: kept?.cleansUp ?? false) }
     }
 
+    private var isLocked: Bool { !model.settings.pass.includes(.cloud) }
+
     private var service: Binding<SpeechService> {
-        Binding { model.settings.speechService } set: { new in
-            if new == .phone { withAnimation { (model.settings.speechService, model.settings.cleansSpeech) = (.phone, false) } } else if model.settings.speechService == .phone { asks = true }
+        Binding { model.inForce.speechService } set: { new in
+            guard new != model.inForce.speechService else { return }
+            if new == .phone { return withAnimation { (model.settings.speechService, model.settings.cleansSpeech) = (.phone, false) } }
+            // Allowed before it was locked, it is back by itself.
+            if isLocked { unlock(.cloud) { if model.settings.speechService == .phone { asks = true } } } else { asks = true }
         }
     }
 

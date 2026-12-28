@@ -7,12 +7,14 @@ struct AppView: View {
     var body: some View {
         NavigationStack {
             Panels {
+                PurchasesPanel()
                 IconsPanel()
                 Plate {
                     KeyLink(title: "Turn on the keyboard", symbol: "power") { SetupView() }
                     KeyButton(title: "Replay onboarding", symbol: "arrow.counterclockwise", isLow: false) { tour.replay() }
                     KeyLink(title: "Licenses", symbol: "doc.text", isLow: true) { LicensesView() }.wholeRow()
-                    Display { LabeledContent("Version", value: version) }.wholeRow()
+                    // Nobody sells this build. In one that is sold, it is only read.
+                    KeyLink(title: "Version", symbol: "hammer", value: version, isLow: true) { TestingView() }.wholeRow()
                 }
             }
             .onStage()

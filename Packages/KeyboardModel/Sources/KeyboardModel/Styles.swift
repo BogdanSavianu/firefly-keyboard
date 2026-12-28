@@ -24,7 +24,7 @@ extension Style {
     }
 
     /// A pastel rainbow over a white case, or a dark one in the dark: pink in the lower left and blue in the upper right.
-    static let gelato = Style("gelato", "Gelato", letters: (0xFBEDB8, 0x34303B), sides: (0xFBEDB8, 0x34303B), .sculpted, .spectrum) {
+    public static let gelato = Style("gelato", "Gelato", letters: (0xFBEDB8, 0x34303B), sides: (0xFBEDB8, 0x34303B), .sculpted, .spectrum) {
         $0.paint = Paint([0xF9C3DB, 0xFBC2C1, 0xFDD3B3, 0xFBEDB8, 0xDEF0C2, 0xC1EDDE, 0xB8E1F4].map { Tint($0) }, slant: -0.35)
         var housing = Housing(Tint(0xF6F6F8))
         housing.inDark = Housing.Dark(color: Tint(0x2C2933), plate: Tint(0x141217))

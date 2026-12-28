@@ -48,7 +48,8 @@ extension Settings {
 
     /// In the looks that are worn, in place of a knob.
     public mutating func putMicrophone(besideWords isOn: Bool) {
-        for id in Set([look, lookInLight]) {
+        let worn = inForce()
+        for id in Set([worn.look, worn.lookInLight]) {
             guard var style = style(id), isOn || style.beside == .microphone else { continue }
             style.beside = isOn ? .microphone : .nothing
             keep(style)

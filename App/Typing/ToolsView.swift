@@ -10,7 +10,7 @@ struct ToolsView: View {
         @Bindable var model = model
         let hidden = KeyTool.allCases.filter { !model.settings.tools.contains($0) && (folds || $0 != .split) }
         KeyboardPage { isBeside in
-            KeyboardPreview(settings: model.settings, showsBar: true, isCut: !isBeside)
+            KeyboardPreview(settings: model.inForce, showsBar: true, isCut: !isBeside)
         } settings: { keyboard in
             List {
                 keyboard

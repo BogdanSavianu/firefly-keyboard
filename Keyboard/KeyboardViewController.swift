@@ -9,7 +9,7 @@ import UIKit
 /// kept. It keeps the emoji picked last, the words it learns and where taps land, and the correction log and the clipboard's history when those are on.
 final class KeyboardViewController: UIInputViewController {
     private lazy var document = ProxyDocument { [weak self] in self?.textDocumentProxy }
-    private lazy var keyboard = KeyboardView(document: document, settings: Shared.settings.read() ?? Settings(), waits: true)
+    private lazy var keyboard = KeyboardView(document: document, settings: (Shared.settings.read() ?? Settings()).inForce(), waits: true)
     private var memory = Own.memory.read() ?? Own.Memory()
     /// Between appearing and disappearing. The field must not be read outside of it.
     private var isShown = false
@@ -320,7 +320,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func readSettings() {
-        guard isShown, let settings = Shared.settings.read() else { return }
+        guard isShown, let settings = Shared.settings.read()?.inForce() else { return }
         let before = keyboard.board.settings
         let feel = (before.feel, before.feelStrength)
         keyboard.board.settings = settings
