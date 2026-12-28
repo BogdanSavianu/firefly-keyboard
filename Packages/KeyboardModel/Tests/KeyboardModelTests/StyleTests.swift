@@ -575,6 +575,7 @@ import Testing
         (changed.clipboard.isOn, changed.clipboard.clears, changed.clipboard.skipsSecrets) = (true, 7, !changed.clipboard.skipsSecrets)
         (changed.corrects, changed.spaceText, changed.feelStrength) = (false, "hi", 0.1)
         (changed.shortcuts, changed.usesSystemShortcuts) = ([Shortcut(typed: "@@", text: "name@example.com")], false)
+        (changed.split, changed.compact) = (.open, 0.4)
         changed.dictation.colors = .letters
         changed.keepsLog = true
         for (number, part) in Settings.Part.allCases.enumerated() {

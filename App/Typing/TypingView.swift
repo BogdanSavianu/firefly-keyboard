@@ -12,6 +12,7 @@ struct TypingView: View {
     @State private var showsGlobe = true
     @State private var hasStickers = Setup.keyboards.stickers == .next
     @Environment(\.scenePhase) private var phase
+    @Environment(\.folds) private var folds
 
     var body: some View {
         let uses = model.settings.keyUses
@@ -52,7 +53,7 @@ struct TypingView: View {
                     }
                     RowsSection()
                     TextSection()
-                    KeysSection()
+                    if folds { KeysSection() }
                     FeelSection()
                 }
             }

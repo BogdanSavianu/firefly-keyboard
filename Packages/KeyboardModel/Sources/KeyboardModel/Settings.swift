@@ -10,8 +10,8 @@ public struct Settings: Codable, Hashable, Sendable {
         public var title: String {
             switch self {
             case .never: "Never"
-            case .turned: "Open and turned"
-            case .open: "Always when open"
+            case .turned: "Landscape"
+            case .open: "Always"
             }
         }
     }

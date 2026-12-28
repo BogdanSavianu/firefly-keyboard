@@ -4,10 +4,11 @@ import SwiftUI
 /// Which actions are in the row above the letters, and in what order. The keyboard shows them as they are chosen.
 struct ToolsView: View {
     @Environment(SettingsModel.self) private var model
+    @Environment(\.folds) private var folds
 
     var body: some View {
         @Bindable var model = model
-        let hidden = KeyTool.allCases.filter { !model.settings.tools.contains($0) }
+        let hidden = KeyTool.allCases.filter { !model.settings.tools.contains($0) && (folds || $0 != .split) }
         KeyboardPage { isBeside in
             KeyboardPreview(settings: model.settings, showsBar: true, isCut: !isBeside)
         } settings: { keyboard in
