@@ -434,6 +434,10 @@ if arguments.first == "try" {
     exit(0)
 }
 
+if arguments.first == "digits-at-ends" {
+    Digits.atEnds()
+    exit(0)
+}
 if arguments.first == "digits" {
     Digits.run()
     exit(0)

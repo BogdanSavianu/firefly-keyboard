@@ -52,6 +52,49 @@ enum Digits {
         for word in all.numbers.filter({ $0.meant != $0.came }).prefix(half == "tune" ? 40 : 0) { print("   ", word.meant, word.typed, "→", word.came) }
     }
 
+    /// A digit as the first or the last letter of a word: how many become the word, and how many words with a number stay. Czech and Danish
+    /// words that neither language has stand for names nobody told us of ("redmi9"). `Tools/bench digits-at-ends [report] [sentences]`
+    static func atEnds() {
+        let row = Array("qwertyuiop"), digits = Array("1234567890"), names = ["cs", "da"]
+        for (suite, isMeant) in [("ro", true), ("en", true), ("ro", false), ("en", false), ("cs", false), ("da", false)] {
+            var random = Random(state: 11)
+            let all = Set(sentences(suite).flatMap { $0.text.lowercased().split { !$0.isLetter }.map(String.init) }).sorted().shuffled(using: &random)
+            let parts = 8, limit = count / parts
+            nonisolated(unsafe) var found = [(all: Int, right: Int, wrong: [String])](repeating: (0, 0, []), count: parts)
+            let lock = NSLock()
+            DispatchQueue.concurrentPerform(iterations: parts) { part in
+                let corrector = lists.corrector()
+                var mine = (all: 0, right: 0, wrong: [String]()), words = 0
+                func corrected(_ text: String) -> String { corrector.correction(for: TypedWord(text, previous: "")) ?? text }
+                for word in stride(from: part, to: all.count, by: parts).lazy.map({ all[$0] }) where word.count >= (isMeant ? 6 : 5) && words < limit {
+                    guard corrector.isKnown(TypedWord(word)) != names.contains(suite) else { continue }
+                    words += 1
+                    if isMeant {
+                        for place in [0, word.count - 1] {
+                            var letters = Array(word)
+                            guard let key = row.firstIndex(of: letters[place]) else { continue }
+                            letters[place] = digits[key]
+                            mine.all += 1
+                            let came = corrected(String(letters))
+                            if came == word { mine.right += 1 } else if came != String(letters) { mine.wrong.append("\(String(letters)) → \(came)") }
+                        }
+                    } else {
+                        for text in ["\(word)\(words % 9 + 1)", "\(words % 8 + 2)\(word)"] {
+                            mine.all += 1
+                            let came = corrected(text)
+                            // A space between them is no harm.
+                            if came.filter(\.isNumber) == text.filter(\.isNumber) { mine.right += 1 } else { mine.wrong.append("\(text) → \(came)") }
+                        }
+                    }
+                }
+                lock.withLock { found[part] = mine }
+            }
+            let wrong = found.flatMap(\.wrong)
+            print(suite, isMeant ? "a digit for a letter:" : "a word with a number:", found.reduce(0) { $0 + $1.all }, isMeant ? "right" : "kept their number", found.reduce(0) { $0 + $1.right },
+                "other", wrong.count, half == "tune" ? wrong.prefix(25).joined(separator: ", ") : "")
+        }
+    }
+
     private static func type(_ texts: [String], seed: UInt64) -> Count {
         var count = Count()
         let thumbs = Thumbs(person: persons[Int(seed) % persons.count], random: Random(state: seed))

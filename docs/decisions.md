@@ -416,6 +416,14 @@ With the last step of the training, on the reporting half, simulated typing with
   digit is read as the letter under it, as far to the side as the tap was, and that is corrected as usual (`Digits.swift`). Only one digit with letters
   on both sides, in four letters or more, and only into a common word: "2026", "mp3", "covid19", "b2b", "web3js" and "l8ter" stay. It teaches no border.
   Or the digit was one tap too many, but not in fewer than five letters: "ap1a" is an apartment, not "apă".
+- **A digit at an end of a longer word is a letter too** ("8mportant"), but there a number is more often meant. So it takes six letters, one digit and no capital,
+  what is left must be no word of its own, with accents or without ("4ever", "iphone7", "2saptamani"), the digit is never taken away, and beside it at
+  most one more letter may be wrong. `Tools/bench digits-at-ends report 400`, on the half not used for tuning, every key hit in its middle: of 652 words
+  with a digit for their first or last letter 366 are put right (none before). Of 3,200 words with a number 1 lost it, among them 1,600 in Czech and
+  Danish, which stand for names it doesn't know.
+- **The numbers of the correction stay as they are.** Tried on 1,500 sentences of each language, tuning half, simulated typing with real people's
+  taps: trusting the sentence model more (`sentence` 3 → 2) or making a missing letter likelier (`missing` −4.5 → −4) gets 0.1 to 0.2 points more words
+  right, and breaks more right ones in five of six cases (English 2.24 → 2.91 in 1,000). A word that was broken costs more than one that was missed.
 - **A low tap on a digit is the letter below.** Of the letters that came out as digits, 79 % were taps in the gap under the digit, where 3 % of the
   digits that were meant land. They lost because the word so far allowed no such letter ("poziti", which is "poziți"), so any digit was more likely. Now
   no letter is less likely than 0.0001 beside a digit. On the half not used for tuning, with real people's taps played again: 58 → 17 of 122,900 letters

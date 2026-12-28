@@ -261,6 +261,11 @@ public final class Corrector {
         // Ours: it needs no look at the taps. The surer we are of those, the less a slip looks like one.
         if let habit = habit(for: word) { return habit }
         if Words.hasDigitInside(word.text) { return lettersForDigit(word, context: context, hyphened: hyphened) }
+        if Words.hasDigitAtAnEnd(word.text) {
+            let letters = lettersForDigit(word, context: context, hyphened: hyphened)
+            // "2pmtomorrow" may still lack a space.
+            if letters != nil || !Words.isNumberLed(word.text) { return letters }
+        }
         if let (head, rest) = elided(word) {
             return correction(for: rest, context: context, guessing: guessing).map { head + $0 }
         }

@@ -58,8 +58,14 @@ enum Words {
             && word.contains { $0.isASCII && $0.isNumber } && !word.dropFirst().contains(where: \.isUppercase)
     }
 
+    /// Ours: the same as the first or last of a longer word: "8mportant", "facultat3". `lettersForDigit` leaves those whose rest is a word ("4ever", "iphone7").
+    static func hasDigitAtAnEnd(_ word: some StringProtocol) -> Bool {
+        word.count >= 6 && word.first!.isLetter != word.last!.isLetter && word.count(where: { !$0.isLetter }) == 1
+            && word.contains { $0.isASCII && $0.isNumber } && !word.contains(where: \.isUppercase)
+    }
+
     static func isCorrectable(_ word: Substring, in text: String) -> Bool {
-        guard !word.isEmpty, isNumberLed(word) || hasDigitInside(word) || !word.contains(where: \.isNumber) else { return false }
+        guard !word.isEmpty, isNumberLed(word) || hasDigitInside(word) || hasDigitAtAnEnd(word) || !word.contains(where: \.isNumber) else { return false }
         guard word.startIndex > text.startIndex else { return true }
         let before = text[text.index(before: word.startIndex)]
         return before.isWhitespace || openers.contains(before) || apostrophes.contains(before)
