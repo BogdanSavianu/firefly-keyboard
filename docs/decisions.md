@@ -378,10 +378,12 @@ With the last step of the training, on the reporting half, simulated typing with
   90.54 %, English 93.15 and 93.17 %, mixed 91.15 and 91.19 %, correct words broken 10.05 and 10.23, 2.08 and 2.19, 6.88 and 7.00 in 1,000. The time for a letter stayed at
   0.09 ms on the Mac. This was the folded keyboard.
   `GRIPS=40 Tools/bench taps report moved mirrored "own way" crooked` measures it, with `TUNE=shift=0` before it for without.
-- **The edge of delete and shift is the letter beside it, when that is what comes next.** An "m" that landed a little too far right took the space
-  before it away: "of migratory" became "ofigratory". Now a tap there is weighed: delete is 4 % of the keys, shift hardly any, and a letter as likely as
-  the word makes it. Not while deleting, nor when delete would take a correction back. Held there, delete deletes. On the tuning half 0.07 % of
-  the taps meant for delete would become a letter, beside 1 % that miss delete anyway.
+- **Delete always deletes, and the edge of shift is the letter beside it, when that is what comes next.** For two days the edge of delete was weighed too, since an
+  "m" that landed a little too far right took the space before it away. Then somebody got an "m" from delete, again and again. Without that rule words come out as well as
+  with it (500 sentences each of the tuning half, simulated: Romanian 91.30 beside 91.36 %, English 92.49 both, mixed 92.25 beside 92.28 %), so it is gone. And after a tap
+  that fell short of delete, or while deleting, the letter's border on that side counts as delete too, never the letter's middle. Of 1,000 simulated taps meant for delete by a
+  thumb that lands 0.45 of a key short, 16 write a letter instead of 34, and 0.6 short 98 instead of 193, twice in a row 4 instead of 29. Delete weighs 4 % there. With half,
+  17 of 1,000 letters "m" typed right after a delete deleted again, instead of 3, and weighed after every letter words came out worse (English 92.19 %).
 - **After a comma or another sign comes a space**, so a tap on the lower quarter of the signs over the space bar is one ("heart,!Kimberly"). Never the same
   sign again, and not after delete.
 - **The app shows where the taps land and where the borders went**, on a white empty keyboard, with how many taps hit the right key as drawn and with

@@ -393,8 +393,10 @@ extension TypingEngine {
         }
         // Whoever deletes goes on deleting, and after a correction delete takes it back.
         if layer == .letters, !isDeleting, revert?.isCommitted(before: text.before) != true {
-            map?.edges = (KeyMap.edgeOdds.delete, wordForKeys?.isEmpty == false ? KeyMap.edgeOdds.shift : KeyMap.edgeOdds.shiftFirst)
+            map?.shift = wordForKeys?.isEmpty == false ? KeyMap.edgeOdds.shift : KeyMap.edgeOdds.shiftFirst
         }
+        let fellShort = typing.letters.last.map { corrector?.grid.isNearDelete(x: $0.x, y: $0.y) == true } ?? false
+        if layer == .letters, isDeleting || fellShort { map?.delete = KeyMap.edgeOdds.delete }
         return map
     }
 
