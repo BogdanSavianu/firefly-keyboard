@@ -22,7 +22,7 @@ from river import river  # noqa: E402
 
 
 CATS = dict(who="cat", seed=3, toy=0xC8453A, cloth=0x4A6A86, wool=0xE9E1D2, loafs=("british", "siamese"))
-DOGS = dict(who="dog", seed=6, toy=0x2F7FD0, cloth=0x7A8060, wool=0xEDE5D6)
+DOGS = dict(who="dog", seed=6, toy=0x2F7FD0, cloth=0x7A8060, wool=0xEDE5D6, loafs=())
 LOOKS = {
     "coral": (coral, dict(
         seed=4, resin=0xEDEBFF, fan=0xFF4F9A, fans=(-0.6, 0.55), ground=(0xB0246E, 0x5A2E9E), beads=[0xE3175F, 0xF23A2A, 0xE033A8, 0x9130D6, 0xFF6F8F],
@@ -57,10 +57,8 @@ LOOKS = {
     "icecream": (food.icecream, dict(seed=10)),
     "pizza": (food.pizza, dict(seed=11)),
     "citrus": (food.citrus, dict(seed=12)),
-    **{f"cat-{one}": (pets, dict(CATS, all=(one, *friends))) for one, friends in dict(
-        tabby=("-siamese", "-british"), persian=("-tabby", "-coon"), siamese=("-persian", "-tabby"), british=("-tabby", "-siamese"), coon=("-british", "-tabby")).items()},
-    **{f"dog-{one}": (pets, dict(DOGS, all=(one, *friends))) for one, friends in dict(
-        golden=("-beagle", "-husky"), husky=("-golden", "-corgi"), corgi=("-husky", "-beagle"), beagle=("-corgi", "-golden")).items()},
+    **{f"cat-{one}": (pets, dict(CATS, all=(one,))) for one in ("tabby", "persian", "siamese", "british", "coon")},
+    **{f"dog-{one}": (pets, dict(DOGS, all=(one,))) for one in ("golden", "husky", "corgi", "beagle")},
     "cats": (pets, dict(CATS, all=("tabby", "-siamese", "persian", "british", "-tabby", "coon", "siamese", "-persian"))),
     "dogs": (pets, dict(DOGS, all=("golden", "-beagle", "husky", "corgi", "-golden", "beagle", "-husky"))),
     "turtle": (animals.turtle, dict(seed=5, deep=0x0A7F9C, shallow=0x4FD0CF, skin=(0xE8DFA8, 0x3F7A4B), shell=(0x6B3F1D, 0xB9762F, 0xE8B45A))),
@@ -100,8 +98,8 @@ WIDTHS = {
     **dict.fromkeys(("waffle", "pie", "sushi", "donut", "avocado", "cake", "icecream", "citrus",
         "turtle", "koi", "octopus", "crocodile", "bees", "frog", "hedgehog", "ladybird", "volcano", "succulents", "alps"), PIECES),
     # A short key shows one kind, a long one all of them together.
-    **dict.fromkeys(("cat", "dog"), PIECES[:9]),
-    **dict.fromkeys(("cats", "dogs"), PIECES[9:]),
+    **dict.fromkeys(("cat", "dog"), PIECES[:6]),
+    **dict.fromkeys(("cats", "dogs"), PIECES[6:]),
 }
 
 

@@ -7,7 +7,7 @@ from mathutils import Matrix, Vector
 
 from common import *  # noqa: F403
 from food import mixed, points_of, tone
-from fur import Limbs, coat, facing, flap, moved, near, onto, stroke
+from fur import Limbs, coat, facing, flap, moved, near, onto, stroke, turned
 
 # What makes each kind another cat than the first. - cheek: how far out, and how large. - snout: how far its nose stands out. - ears: how far apart, how
 # high, how wide, and how much they lean out. - hair: how long. - stout: how thick its body is without hair.
@@ -81,41 +81,55 @@ def body_of(limbs, tones, noise, dorsal, seed, kind, long=1.1, socks=0.8):
     coat(thing, Matrix.Identity(4), color, flow, size, dense=420 / max(kind["hair"], 1) ** 0.6, thick=0.013, lift=0.42, seed=seed, lit=0.1, lock=0.3 * max(kind["hair"], 1) ** 0.5)
 
 
-def curled(middle, name, seed, size, flip=1):
-    """Nose to tail. Its back is the outer side."""
-    kind = KINDS[name]
-    tones, noise = [tone(c) for c in kind["tones"]], Noise(seed)
-    mx, my = middle
-    half = 7.5 * size
+def ring(a, r=1.0):
+    return 4.5 * r * math.cos(math.radians(a)), 0.5 + 4.3 * r * math.sin(math.radians(a))
 
-    def move(p):
-        q = p.copy()
-        q[:, 0], q[:, 1], q[:, 2], q[:, 3] = mx + flip * p[:, 0] * size, my + p[:, 1] * size, 4.4 + (p[:, 2] - 4.4) * size, p[:, 3] * size * kind["stout"]
-        return q
 
-    clay = Clay((mx - half - 1, -10.5, 3), (mx + half + 1, 10.5, 15), 0.1)
+CURLED = [
+    ("spine", [(*ring(a), z, r) for a, z, r in ((-28, 8.2, 2.2), (0, 7.7, 2.8), (32, 7.6, 3.0), (66, 7.6, 2.95), (100, 7.5, 2.9), (134, 7.4, 3.0), (168, 7.3, 3.1), (200, 7.0, 2.9), (222, 6.4, 2.2))], 0.8),
+    ("hind leg", [(-3.6, 0.6, 8.3, 2.5), (-3.0, -2.2, 8.0, 2.4), (-2.4, -4.6, 6.8, 1.5), (-0.6, -5.7, 6.0, 1.1), (1.4, -5.8, 5.9, 1.2)], 0.45),
+    ("fore leg", [(4.0, -1.0, 7.0, 1.7), (4.6, -3.6, 6.4, 1.25), (4.2, -5.6, 6.0, 1.1), (3.4, -6.1, 6.0, 1.15)], 0.4),
+    ("chest", [(3.4, -2.4, 6.6, 1.9), (2.2, -4.2, 6.2, 1.7), (0.6, -4.6, 5.8, 1.2)], 0.5),
+    ("tail", [(-4.7, -2.4, 6.3, 1.45), (-5.4, -4.6, 6.0, 1.3), (-4.4, -7.0, 5.8, 1.25), (-1.6, -8.1, 5.8, 1.2), (1.6, -8.0, 5.8, 1.1), (4.4, -7.4, 5.8, 0.85)], 0.15)]
+
+
+def coil(clay, move, size, brush=1.0):
+    """Nose to tail. - brush: how thick the tail is. - Returns: the limbs, and the way to its back, which is the outer side."""
     limbs = Limbs(clay, move)
-    ring = lambda a, r=1.0: (4.5 * r * math.cos(math.radians(a)), 0.5 + 4.3 * r * math.sin(math.radians(a)))  # noqa: E731
-    spine = [(*ring(a), z, r) for a, z, r in ((-28, 8.2, 2.2), (0, 7.7, 2.8), (32, 7.6, 3.0), (66, 7.6, 2.95), (100, 7.5, 2.9), (134, 7.4, 3.0), (168, 7.3, 3.1), (200, 7.0, 2.9), (222, 6.4, 2.2))]
-    limbs.add("spine", spine, 0.8)
-    clay.ball(move(np.array([(0, 0.6, 6.0, 0)], dtype=float))[0, :3], (3.8 * size, 3.4 * size, 2.2 * size), 1.2)
-    limbs.add("hind leg", [(-3.6, 0.6, 8.3, 2.5), (-3.0, -2.2, 8.0, 2.4), (-2.4, -4.6, 6.8, 1.5), (-0.6, -5.7, 6.0, 1.1), (1.4, -5.8, 5.9, 1.2)], 0.45)
-    limbs.add("fore leg", [(4.0, -1.0, 7.0, 1.7), (4.6, -3.6, 6.4, 1.25), (4.2, -5.6, 6.0, 1.1), (3.4, -6.1, 6.0, 1.15)], 0.4)
-    limbs.paw("hind leg")
-    limbs.paw("fore leg")
-    limbs.add("chest", [(3.4, -2.4, 6.6, 1.9), (2.2, -4.2, 6.2, 1.7), (0.6, -4.6, 5.8, 1.2)], 0.5)
-    limbs.add("tail", [(-4.7, -2.4, 6.3, 1.45), (-5.4, -4.6, 6.0, 1.3), (-4.4, -7.0, 5.8, 1.25), (-1.6, -8.1, 5.8, 1.2), (1.6, -8.0, 5.8, 1.1), (4.4, -7.4, 5.8, 0.85)], 0.15)
-    center = np.array([mx, my + 0.6 * size, 5.0])
+    for name, line, soft in CURLED:
+        limbs.add(name, [(x, y, z, r * (brush if name == "tail" else 1)) for x, y, z, r in line], soft)
+        if name == "spine":
+            clay.ball(move(np.array([(0, 0.6, 6.0, 0)], dtype=float))[0, :3], (3.8 * size, 3.4 * size, 2.2 * size), 1.2)
+        if "leg" in name:
+            limbs.paw(name)
+    center = np.append(move(np.array([(0, 0.6, 0, 0)], dtype=float))[0, :2], 5.0)
 
     def dorsal(places):
         way = places - center
         way[:, 2] *= 0.5
         return way / np.maximum(np.linalg.norm(way, axis=1), 1e-6)[:, None]
 
+    return limbs, dorsal
+
+
+def curled(middle, name, seed, size, flip=1, way=0.0):
+    """- way: how far it is turned."""
+    kind = KINDS[name]
+    tones, noise = [tone(c) for c in kind["tones"]], Noise(seed)
+    mx, my = middle
+    half = 10 * size + 1
+
+    def move(p):
+        q = turned(p * np.array([flip, 1, 1, 1]), way)
+        q[:, 0], q[:, 1], q[:, 2], q[:, 3] = mx + q[:, 0] * size, my + q[:, 1] * size, 4.4 + (p[:, 2] - 4.4) * size, p[:, 3] * size * kind["stout"]
+        return q
+
+    clay = Clay((mx - half, max(my - half, -10.5), 3), (mx + half, min(my + half, 10.5), 15), 0.1)
+    limbs, dorsal = coil(clay, move, size)
     body_of(limbs, tones, noise, dorsal, seed, kind, long=1.1 * size**0.5)
     r = 4.26 * size
     place = move(np.array([(1.1, -2.1, 9.2, 0)], dtype=float))[0, :3]
-    head(facing(place, r, pitch=12, yaw=-8 * flip, roll=-13 * flip), tones, r, seed, kind)
+    head(facing(place, r, pitch=12, yaw=-8 * flip, roll=-13 * flip, way=way), tones, r, seed, kind)
 
 
 # In the directions of its face: right, up, and out. Half its width is 1.

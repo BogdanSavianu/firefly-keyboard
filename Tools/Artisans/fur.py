@@ -78,11 +78,19 @@ class Limbs:
         return list(self.lines).index(name)
 
 
-def facing(place, size, pitch=0.0, yaw=0.0, roll=0.0):
+def facing(place, size, pitch=0.0, yaw=0.0, roll=0.0, way=0.0):
     """Where a head is and where it looks: right, up and out of its face. Without angles it looks straight at the camera. In degrees: pitch lowers
-    the nose, yaw turns it to the right, roll tilts it to the left."""
+    the nose, yaw turns it to the right, roll tilts it to the left. - way: how far the whole body is turned where it lies. The head leans towards the camera
+    then, or of one that lies the other way around one would only see the back of its head."""
     turn = Matrix.Rotation(math.radians(roll), 4, "Z") @ Matrix.Rotation(math.radians(yaw), 4, "Y") @ Matrix.Rotation(math.radians(pitch), 4, "X")
-    return Matrix.Translation(place) @ FACING.to_4x4() @ turn @ Matrix.Scale(size, 4)
+    return Matrix.Translation(place) @ Matrix.Rotation(math.radians(way), 4, Vector((0, 0, 0.7)) + Vector(TOWARD)) @ FACING.to_4x4() @ turn @ Matrix.Scale(size, 4)
+
+
+def turned(places, way):
+    """Around the middle of a body, against the clock, in degrees."""
+    a, q = math.radians(way), places.copy()
+    q[:, 0], q[:, 1] = places[:, 0] * math.cos(a) - places[:, 1] * math.sin(a), places[:, 0] * math.sin(a) + places[:, 1] * math.cos(a)
+    return q
 
 
 def moved(matrix, points, ways=False):

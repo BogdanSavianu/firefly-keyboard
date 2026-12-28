@@ -621,10 +621,35 @@ import Testing
 
     /// A letter shows the one that was chosen, the space bar all cats or all dogs.
     @Test func longKeysOfPetsShareTheirPictures() {
-        #expect(Artisan.husky.file(0.7) == "dog-husky-0.7" && Artisan.husky.file(2) == "dog-husky-2.0" && Artisan.husky.file(4.4) == "dogs-4.4")
+        #expect(Artisan.husky.file(0.7) == "dog-husky-0.7" && Artisan.husky.file(1.26) == "dog-husky-1.26" && Artisan.husky.file(1.47) == "dogs-1.47")
         #expect(Artisan.persian.file(11) == "cats-11.0" && Artisan.koi.file(4.4) == "koi-4.4")
         #expect(Artisan.Kind.pets.artisans.count == 9 && Artisan.Kind.pets.artisans.allSatisfy(\.staysWhole))
         #expect(Artisan.Kind.allCases.flatMap(\.artisans).count == Artisan.allCases.count)
+    }
+
+    /// Whatever can be chosen for a key looks like nothing else that can, and whatever can't is one of those.
+    @Test func onlyWhatDiffersIsOffered() {
+        for length in stride(from: 0.57, through: 12, by: 0.01) {
+            for kind in Artisan.Kind.allCases {
+                let offered = kind.artisans(on: length)
+                #expect(Set(offered.map { $0.file($0.picture(for: length)) }).count == offered.count && Set(offered.map { $0.title(on: length) }).count == offered.count)
+                #expect(kind.artisans.allSatisfy { one in offered.count { $0.isSame(as: one, on: length) } == 1 })
+            }
+        }
+    }
+
+    /// On the closed phone, as one chooses them there.
+    @Test(arguments: Style.made.filter(\.takesArtisans)) func petsAreOfferedByTheLengthOfTheKey(_ style: Style) throws {
+        var settings = Settings()
+        settings.wear(look: style.id)
+        settings.showsTools = true
+        func offered(_ name: String) throws -> [String] {
+            let length = try #require(settings.length(of: name, dark: true), "\(name)")
+            return Artisan.Kind.pets.artisans(on: length).map { $0.title(on: length) }
+        }
+        for name in ["space", "return"] + settings.tools(in: .folded).prefix(1).map({ "\($0.rawValue) tool" }) { #expect(try offered(name) == ["Cats", "Dogs"], "\(name)") }
+        for name in ["q", "m", "shift", "delete", "layer", "emoji", "1", "symbols"] { #expect(try offered(name).count == 9, "\(name)") }
+        #expect(settings.length(of: "nothing", dark: true) == nil)
     }
 
     /// From the narrowest key there is to the space bar of the open phone, turned.
