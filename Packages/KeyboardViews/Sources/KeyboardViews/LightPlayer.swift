@@ -73,7 +73,7 @@ final class LightPlayer {
 
     init() {
         layer.actions = ["bounds": NSNull(), "position": NSNull(), "hidden": NSNull(), "sublayers": NSNull()]
-        loop.start { [weak self] in
+        loop.wentDark = { [weak self] in
             Task { @MainActor in self?.leaveSoon() }
         }
     }
@@ -95,6 +95,7 @@ final class LightPlayer {
         layer.frame = CGRect(origin: .zero, size: size)
         dots = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
         fit()
+        loop.start()
         let items = grid.rows.flatMap { $0 }
         var shines: [Lit: Look.Shine] = [:]
         let keys = zip(zip(items, zip(caps, figures)), frames).map { item, frame in
@@ -307,7 +308,8 @@ private nonisolated final class LightLoop: NSObject, CAMetalDisplayLinkDelegate,
 
     private let state = Mutex(State())
     private var thread: Thread?
-    private var wentDark: @Sendable () -> Void = {}
+    /// Called on the light's thread after a picture without light, when no other follows.
+    var wentDark: @Sendable () -> Void = {}
 
     // Only on the light's thread.
     private var drawing: LightDrawing?
@@ -324,9 +326,9 @@ private nonisolated final class LightLoop: NSObject, CAMetalDisplayLinkDelegate,
 
     // MARK: From the main thread
 
-    /// - Parameter wentDark: called on the light's thread after a picture without light, when no other follows.
-    func start(_ wentDark: @escaping @Sendable () -> Void) {
-        self.wentDark = wentDark
+    /// Only once there are keys: with its thread come Metal's queue and textures, also for a keyboard that is never shown.
+    func start() {
+        guard thread == nil else { return }
         let thread = Thread { [self] in run() }
         thread.name = "light"
         thread.qualityOfService = .userInteractive

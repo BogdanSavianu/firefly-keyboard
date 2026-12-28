@@ -135,9 +135,12 @@ public final class KeyboardView: UIView {
     public var deleteClip: (ClipboardHistory.Item) -> Void = { _ in }
     private var kept: (shown: Shown, theme: Theme)?
 
-    public init(document: any TextDocument, settings: Settings) {
+    /// - Parameter waits: nothing is drawn before it comes. iOS makes keyboards it never shows, and keeps them.
+    public init(document: any TextDocument, settings: Settings, waits: Bool = false) {
         board = Board(document: document, settings: settings)
         super.init(frame: .zero)
+        (self.waits, isActive, rests) = (waits, !waits, waits)
+        Self.all.add(self)
         isMultipleTouchEnabled = true
         height = heightAnchor.constraint(equalToConstant: 270)
         height.priority = .required - 1
@@ -237,6 +240,8 @@ public final class KeyboardView: UIView {
         // Another look, which may have more or less space around its keys. The board lays them out anew, and calls this again.
         guard board.spacing == style.room || board.shown == nil else { return board.spacing = style.room }
         keepTop()
+        // How high it will be is known before it comes, or it would jump.
+        if waits, bounds.width > 0, height.constant != wholeHeight { height.constant = wholeHeight }
         guard isActive, !rests, let shown = board.shown, bounds.width > 0 else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -1449,9 +1454,11 @@ public final class KeyboardView: UIView {
 
     /// Those that came up and are still there. iOS keeps one keyboard for each app somebody typed in, all in one process.
     private static let living = NSHashTable<KeyboardView>.weakObjects()
-    public static var alive: Int { living.allObjects.count }
+    /// With those that never came: counted without them it was always one, while others kept their pictures.
+    private static let all = NSHashTable<KeyboardView>.weakObjects()
+    public static var alive: Int { all.allObjects.count }
     /// Those that still have their pictures. More than one: iOS didn't say that the others went.
-    public static var awake: Int { living.allObjects.count { !$0.rests } }
+    public static var awake: Int { all.allObjects.count { !$0.rests } }
     /// How often this process made something for the light to be drawn on.
     public static var lightsMade: Int { LightPlayer.canvasesMade }
     /// Its app went away with the keyboard open: nobody sees it.
@@ -1464,6 +1471,8 @@ public final class KeyboardView: UIView {
     }
     /// It has given back all its pictures, until it comes again.
     private(set) var rests = false
+    /// It never came yet.
+    private var waits = false
 
     /// The keyboard goes away: nothing may move or run until it is back.
     public func leave() {
@@ -1504,7 +1513,7 @@ public final class KeyboardView: UIView {
     }
 
     public func come() {
-        (isActive, isAway, rests) = (true, false, false)
+        (isActive, isAway, rests, waits) = (true, false, false, false)
         Self.living.add(self)
         isNewest()
         // Only the one that is seen has pictures. With those of every app, iOS ended the keyboard in the middle of a word.

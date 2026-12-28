@@ -162,7 +162,7 @@ public struct Health: Codable, Hashable, Sendable {
     public struct Openings: Codable, Hashable, Sendable {
         public var count = 1
         public var first, last: Memory
-        /// How many keyboards iOS kept at the last: one for each app somebody typed in.
+        /// How many keyboards iOS kept at the last: one for each app somebody typed in, and some it never showed.
         public var keyboards = 1
     }
 

@@ -37,7 +37,7 @@ struct HealthView: View {
                         }
                         if let now = health.openings {
                             LabeledContent("Opened \(now.count) times", value: growth(now))
-                            LabeledContent("Apps it is open in", value: now.keyboards, format: .number)
+                            LabeledContent("Keyboards in memory", value: now.keyboards, format: .number)
                         }
                         if let before = health.openingsBefore { LabeledContent("Before that, \(before.count) times", value: growth(before)) }
                     }

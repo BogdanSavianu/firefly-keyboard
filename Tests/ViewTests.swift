@@ -702,6 +702,31 @@ import UIKit
         for view in views { #expect(view.rests || view === views[2] || view.isAway) }
     }
 
+    /// iOS makes keyboards it never shows, and keeps them. On the phone each had all its pictures and a light, and nobody counted them.
+    @Test func aKeyboardThatIsNeverShownDrawsNothing() throws {
+        var settings = Settings()
+        settings.style.artisans = ["space": .coral]
+        let before = KeyboardView.alive
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 452, height: 700))
+        let (usual, waiting) = (KeyboardView(document: Field(), settings: settings), KeyboardView(document: Field(), settings: settings, waits: true))
+        for view in [usual, waiting] {
+            view.frame = CGRect(x: 0, y: 0, width: 452, height: 320)
+            window.addSubview(view)
+        }
+        window.isHidden = false
+        defer { window.isHidden = true }
+        for view in [usual, waiting] { view.layoutIfNeeded() }
+        #expect(KeyboardView.alive == before + 2 && waiting.rests)
+        #expect(usual.pictureBytes > 1_000_000 && waiting.pictureBytes == 0 && !waiting.lightHasCanvas)
+        // It is as high as it will be, or it would jump as it comes.
+        let height = waiting.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height
+        #expect(height == waiting.wholeHeight && height == usual.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height)
+        waiting.come()
+        waiting.layoutIfNeeded()
+        #expect(!waiting.rests && waiting.pictureBytes == usual.pictureBytes)
+        #expect(waiting.picture()?.pngData() == usual.picture()?.pngData())
+    }
+
     /// The next app's keyboard can come before the last one goes, and iOS can say that an app is gone while its keyboard is used.
     @Test func aKeyboardThatGoesLateRestsAndATouchWakesIt() async throws {
         let shown = (0..<2).map { _ in Self.show(Field(), width: 452) { $0.style.artisans = ["space": .coral] } }

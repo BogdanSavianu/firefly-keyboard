@@ -108,6 +108,13 @@ pictures. The light also made something new to draw on after each pause of three
 Near the limit the light goes first, as nothing else gives back as much at once. And the health page now says what the memory was used for, at each
 opening and when it ran short. Pictures only the graphics chip sees are in no list of iOS's: they show as "Not listed".
 
+**Memory that grew without anybody counting it (28 December 2026).** On the phone a keyboard went from 17 to 65 MB over 9 openings, and to between 34 and
+82 MB in other builds, while the health page said that there was one keyboard. iOS never ended it (199 openings), but it took a third of what is
+allowed. The simulator shows it only when the phone is folded: iOS makes a keyboard, never shows it, and keeps it. Ours drew all pictures as soon as it was laid
+out, and wasn't counted before it was shown. Now nothing is drawn and no light is made before it comes, and all are counted. Pictures left while no
+keyboard is on the screen, after folding and unfolding three times: 24 MB before, 1.4 MB now; all of the process 48 and 26 MB, though the old one had been
+in use for longer (simulator). The phone has to show that this was all of it.
+
 **Apple's keyboard instead of ours, with every count at 0.** Found in the simulator:
 
 - **An install does it.** An app that is still open when a new build is installed looks for the old copy of the keyboard ("no such plugin", in its own log) and
