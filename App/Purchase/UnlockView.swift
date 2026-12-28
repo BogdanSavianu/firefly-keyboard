@@ -83,7 +83,7 @@ struct UnlockView: View {
         case .look: "Every other look comes with it."
         case .artisan: "Every look comes with them."
         case .ownLook: "Every look and artisan key comes with them."
-        case .cloud: "It understands two languages in one sentence better."
+        case .cloud: "For when you mix your languages."
         case .ended: "What you made is kept, and comes back when you unlock it."
         }
     }
@@ -215,7 +215,8 @@ private struct ArtisanImage: View {
     var artisan: Artisan
 
     var body: some View {
-        if let picture = LookPicture.artisan(artisan) { Image(uiImage: picture).resizable().scaledToFit().shadow(color: .black.opacity(0.35), radius: 2, y: 1) }
+        // As a letter, like the keys beside it. The picture has room around it for its shadow.
+        if let picture = LookPicture.artisan(artisan, ratio: 0.83) { Image(uiImage: picture).resizable().scaledToFill().frame(width: 38, height: 46).scaleEffect(1.16) }
     }
 }
 

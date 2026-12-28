@@ -44,8 +44,9 @@ public enum LookPicture {
 
     /// With its shadow, and the room that has. A cat or dog alone, without the friends it has on a wider key.
     /// - Parameter length: of the key it is for. The picture shows no more than it takes to tell what lies on that.
-    public static func artisan(_ artisan: Artisan, on length: Double = 1) -> UIImage? {
-        let ratio = artisan.isTogether(on: length) ? 1.72 : artisan.kind == .pets ? 0.92 : 1.2
+    /// - Parameter ratio: how many times wider than high the picture is, where that is known.
+    public static func artisan(_ artisan: Artisan, on length: Double = 1, ratio: Double? = nil) -> UIImage? {
+        let ratio = ratio ?? (artisan.isTogether(on: length) ? 1.72 : artisan.kind == .pets ? 0.92 : 1.2)
         return ArtisanPicture.made(artisan, ratio: ratio).map(UIImage.init(cgImage:))
     }
 }
