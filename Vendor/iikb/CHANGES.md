@@ -11,6 +11,8 @@ Changed here:
   `GateTests`, `PredictionContextTests`, `RealThumbTests`, `SessionLogTests`, `SessionReplay`, `SwipeTests`, `SwipeTypingTests`,
   `WordEditingTests`, the apostrophe ones of `AutocorrectTests` and one of `MemoryCodingTests`. `Helpers.swift` keeps what the others use
   from them. All of iikb's tests passed on the untouched copy. The `AGENTS.md` files are left out too.
+- Left out, because this keyboard has no use for them: `KeyboardDictation`, `GifSearch`, `SourceFeed`, `BarLayout`, `LineDocument` and
+  `TrackpadDrag`, with their tests. The four of `LineDocumentTests` about the engine itself are in `FieldTests.swift`.
 - `TypingEngine+Words.swift`, `PendingWord.samples`: a tap teaches a letter only when it landed near that letter's key, and two swapped letters
   teach their own keys. Test: `OurTests.swift`.
 - `TextStateStressTests.swift`: its 3,000 runs go over all cores (`spread` in `Helpers.swift`). The same runs, with the same counts.

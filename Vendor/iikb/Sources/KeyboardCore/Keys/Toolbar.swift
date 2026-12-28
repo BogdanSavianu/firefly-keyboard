@@ -1,6 +1,6 @@
 /// What sits above the keys (docs/design.md): the bar, with the tools at its left, or a panel's results and search row
 /// in its place. The keys' `topInset` is the gap under it. On iPhones the bar has `gap` above it and below it. Its
-/// buttons, the mic and the tools alike, are circles of one size in proportion with it, centered in it (`BarLayout`).
+/// buttons, the mic and the tools alike, are circles of one size in proportion with it, centered in it.
 public struct Toolbar: Hashable, Sendable {
     /// Padding above the bar, or above a panel's results.
     public var top: Double

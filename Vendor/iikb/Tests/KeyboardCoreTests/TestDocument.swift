@@ -20,6 +20,9 @@ class TestDocument: TextDocument {
         selection = word.count
     }
 
+    /// As when a message is sent.
+    func clear() { (text, cursor, selection) = ("", 0, 0) }
+
     func insert(_ value: String) {
         deleteSelection()
         let index = text.index(text.startIndex, offsetBy: cursor)
