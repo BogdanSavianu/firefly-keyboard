@@ -42,6 +42,6 @@ public enum LookPicture {
         return Case.picture(plain, size: size, around: nil, radius: 12).map { UIImage(cgImage: $0, scale: Double($0.width) / size.width, orientation: .up) }
     }
 
-    /// With its shadow, and the room that has.
-    public static func artisan(_ artisan: Artisan) -> UIImage? { ArtisanPicture.made(artisan, ratio: 1.2).map(UIImage.init(cgImage:)) }
+    /// With its shadow, and the room that has. A cat or dog alone, without the friends it has on a wider key.
+    public static func artisan(_ artisan: Artisan) -> UIImage? { ArtisanPicture.made(artisan, ratio: artisan.kind == .pets ? 0.92 : 1.2).map(UIImage.init(cgImage:)) }
 }

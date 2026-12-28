@@ -509,10 +509,20 @@ With the last step of the training, on the reporting half, simulated typing with
   interrupted, and on the phone it changed the icon and still named the old one, so the page shows what was chosen.
 - **Artisan keys are pictures, everything else is drawn.** They are modeled from nothing in Blender (`Tools/Artisans`, `Tools/draw-artisans`). The photos
   of real ones say what kind of thing it is, a reef in resin or a river in wood; the shapes are our own, and where a photo showed somebody's
-  character or sculpture there is another one, the firefly and the dragon. Twelve are food.
+  character or sculpture there is another one, the firefly and the dragon. Twelve are food. The 42 are shown by their kind:
+  cats and dogs, creatures, nature, food.
 - **What both need lies in the keyboard alone.** The app and the keyboard each carried the words (39 MB) and all pictures. An app may read what is in the
   keyboard inside it, so the last step of the app's build empties its copy (`project.yml`) and `Bundle.inTheKeyboard` finds the other. The other way
   around, the keyboard would depend on reading the app's files, and a key without its picture is worse than a page without one.
+- **An animal is modeled after the animal, not after a mascot.** The first firefly had huge shiny eyes with a yellow lump in each, which was meant as the light
+  of its lamp, a striped belly, round hands and a collar like corn, all the same left and right: a bee that looked like the output of an image
+  generator. Now it is a beetle: a hood over its head, wing cases half open, plates that lie over each other, and a lamp only at its end, which really
+  lights what is near it. Its eyes are beads under a lid, with one window in each. Nothing is quite the same on both sides.
+- **Cats and dogs lie simply.** Everybody knows too well how a pet looks. The first ones were stretched out with their legs crossed, and looked artificial though
+  their heads were right. Now a cat is curled up or has its paws under it, a dog has its chin on its paws, and both sides are nearly the same. Each of five cats and
+  four dogs has a head, ears, muzzle and fur of its own, not only other colors. On a key up to twice as wide as high is the one that was chosen, with a small
+  friend; longer ones share one picture of all of them. They lie inside the bed with room around them, smaller on a narrow key: the first ones filled the key and hung
+  over its edge, which was too much on letters.
 - **An artisan key stands on the foot of one key and is about a tenth higher**, as real ones are. The first ones were flat, and looked like a skin on a
   usual key; the next were twice as high, and hid the letters behind them. What makes it 3D is that one sees its front, that its outline is its own, and
   that only small things reach over the edge. It stands in front of the keys around it and hides the light behind it (`figureVertex` in `Light.metal`).
@@ -529,7 +539,7 @@ With the last step of the training, on the reporting half, simulated typing with
   are more pictures of those, twenty, and only the dragon's body is pulled by the rest, by a fifth at most. Out of some river keys the river itself was
   cut, so there are more of those too. On an action key alone in its row, longer than any picture, part of the scene comes twice. No picture as a whole
   is stretched by more than 8.5 %, at any width from 0.57 to 24 times the height (`anArtisanIsStretchedLittle`).
-- PNG with 256 colors, 19 MB in all (1 MB when there were three widths). HEIC took half as much, but one
+- PNG with 256 colors, 43 MB in all (1 MB when there were three widths, 19 with 21 artisans). HEIC took half as much, but one
   opened in 4 ms instead of 1.1 (Mac), and was less like the drawing.
 - **Nothing is written on an artisan key**, no letter, no number and no word on the space bar. A small letter in the corner was tried and looked like a
   mistake in the picture. The Typing page still shows there what each key does.

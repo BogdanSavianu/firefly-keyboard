@@ -13,7 +13,7 @@ def firefly(cap, look):
     creature(look, min(half / 6.9, 1.0))
     isLong = cap.width > 17
     where = -half + 7.4 if isLong else 0.0
-    if isLong or cap.width < 11:
+    if isLong or cap.width < 16:
         fit(0.87 if isLong else 0.9, tuple(at(0, -6.6, 3.0)))
     bpy.context.view_layer.update()
     for thing in bpy.context.scene.objects:
@@ -122,7 +122,8 @@ def flying(u, v, turn, look):
 
     skin, dark = plastic("skin", look["skin"], 0.35, 0.4, 0.2, glow=0.08), plastic("dark", look["dark"], 0.35, 0.4)
     part(plastic("lit", look["glow"], 0.35, 0.3, 0.3, glow=1.5), (-1.2, 0, 0), (1.35, 0.95, 0.85))
-    for x in (-0.75, -1.45):
+    # Stripes only where it is alone: among others it would be a bee.
+    for x in (-0.75, -1.45) if look.get("bare") else ():
         part(dark, (x, 0, 0.05), (0.13, 0.96, 0.87))
     part(dark, (0.2, 0, 0.1), (0.62, 0.8, 0.7))
     part(skin, (1.15, 0, 0.2), (0.85, 0.92, 0.8))
@@ -141,95 +142,194 @@ def flying(u, v, turn, look):
 
 
 def creature(look, wide):
-    skin = plastic("skin", look["skin"], 0.4, 0.25, 0.2)
-    dark = plastic("dark", look["dark"], 0.38, 0.3, 0.1)
-    glow = plastic("glow", look["glow"], 0.35, 0.3, 0.3, glow=0.75)
+    """After the real beetle: a hood over its head, wing cases with a pale edge, three pairs of legs, and a lamp only where its body ends. It holds
+    that with its hands and looks at whoever types. Nothing on it is quite the same left and right, as on what is made by hand."""
+    noise = Noise(look["seed"] + 5)
+    skin, dark, pale, glow, deep = (np.array(rgb(look[name])[:3]) for name in ("skin", "dark", "edge", "glow", "deep"))
+
+    def mix(a, b, share):
+        share = np.clip(np.asarray(share), 0, 1)[..., None]
+        return a * (1 - share) + b * share
+
+    def way_(degrees):
+        """For `Clay.ball`: its own right, up and front, turned this far in the picture."""
+        a = math.radians(degrees)
+        c, s = math.cos(a), math.sin(a)
+        right, up, front = Vector((1, 0, 0)) * c + Vector(UP) * s, Vector(UP) * c - Vector((1, 0, 0)) * s, Vector(TOWARD)
+        return [[right[i], up[i], front[i]] for i in range(3)]
+
+    def dressed(thing, colors, bumps=None):
+        """- colors, bumps: take where a point is in the picture, right and up. Clay keeps a few dents of the fingers."""
+        count = len(thing.data.vertices)
+        places, ways = np.empty(count * 3, dtype=np.float32), np.empty(count * 3, dtype=np.float32)
+        thing.data.vertices.foreach_get("co", places)
+        thing.data.vertices.foreach_get("normal", ways)
+        places, ways = places.reshape(-1, 3), ways.reshape(-1, 3)
+        u, v = seen(places)
+        dents = noise(places[:, 0] * 0.8 + places[:, 2] * 0.5, places[:, 1] * 0.8 + 9, 2)
+        out = 0.045 * dents + (0 if bumps is None else bumps(u, v))
+        thing.data.vertices.foreach_set("co", (places + ways * out[:, None]).astype(np.float32).ravel())
+        thing.data.update()
+        paint(thing.data, colors(u, v) * (1 + 0.16 * dents)[:, None])
+
+    flesh = painted("flesh", rough=0.55, coat=0.12)
+    shell = painted("shell", rough=0.36, coat=0.35)
+
+    # Its head leans to one side.
+    lean, neck = math.radians(-6), (0.0, 1.6)
+
+    def tilted(u, v):
+        a, b = u * wide - neck[0], v - neck[1]
+        return neck[0] + a * math.cos(lean) - b * math.sin(lean), neck[1] + a * math.sin(lean) + b * math.cos(lean)
+
+    def upright(u, v):
+        a, b = u - neck[0], v - neck[1]
+        return (neck[0] + a * math.cos(lean) + b * math.sin(lean)) / wide, neck[1] - a * math.sin(lean) + b * math.cos(lean)
+
+    turn = way_(math.degrees(lean))
     head = Clay((-9, -12, 1), (9, 12, 20))
-    middle = at(0, 4.2, 7.4)
-    head.ball(tuple(middle), (5.9 * wide, 4.3, 4.2), 0, turn=TURN)
-    head.ball(tuple(at(0, 2.7, 7.3)), (6.2 * wide, 3.4, 4.0), 1.2, turn=TURN)
-    head.mesh("head", skin)
+    head.ball(tuple(at(*tilted(0, 3.7), 8.0)), (4.6 * wide, 3.5, 3.9), 0, turn=turn)
+    head.ball(tuple(at(*tilted(0, 2.3), 8.3)), (4.5 * wide, 2.3, 3.5), 1.2, turn=turn)
 
     def on(u, v):
-        found = head.hit(u, v)
-        return (Vector(found[0]), Vector(found[1])) if found else (middle, Vector(TOWARD))
+        found = head.hit(*tilted(u, v))
+        return (Vector(found[0]), Vector(found[1])) if found else (Vector(at(0, 3, 9)), Vector(TOWARD))
 
-    # Its belly is the lantern, in rings.
-    belly = Clay((-8, -13, 1), (8, 6, 14))
-    below = at(0, -2.7, 4.6)
-    belly.ball(tuple(below), (5.3 * wide, 5.0, 4.0), 0, turn=TURN)
-    lit = belly.mesh("belly", painted("belly", rough=0.35, coat=0.3, glow=0.45))
-    points = np.empty(len(lit.data.vertices) * 3, dtype=np.float32)
-    lit.data.vertices.foreach_get("co", points)
-    u, v = seen(points.reshape(-1, 3))
-    # The rings hang a little, as on something round. Between them it is brightest.
-    v = v + 2.9 - 0.035 * u**2
-    ring = np.max([smooth(0.62, 0.42, np.abs(v - high)) for high in (1.6, -1.1, -3.8)], axis=0)[:, None]
-    warm = np.clip(np.abs((v + 1.1) % 2.7 - 1.35) / 1.35, 0, 1)[:, None]
-    light_, deep = np.array(rgb(look["glow"])[:3]), np.array(rgb(look["deep"])[:3])
-    paint(lit.data, (light_ * (1 - warm * 0.7) + deep * warm * 0.7) * (1 - ring) + np.array(rgb(look["dark"])[:3]) * ring)
+    # Beads for eyes, pressed into the clay under a lid. What shines on them is the window.
+    bead, eyes = primitive("ball", "bead", plastic("bead", 0x060405, 0.09, 0.35, shine=0.3), detail=5), []
+    for side, size in ((-1, 1.3), (1, 1.26)):
+        spot, way = on(side * 2.3, 3.0)
+        middle = spot - way * 0.42 * size
+        eyes.append((middle, size))
+        over = (Vector(UP) + Vector(TOWARD) * 0.1).normalized()
 
-    ball = {name: primitive("ball", name, material) for name, material in dict(
-        eye=plastic("eye", 0x160C22, 0.06, 1.0), iris=plastic("iris", look["glow"], 0.3, 0.4, glow=0.35), shine=plastic("shine", 0xFFFFFF, 0.2, glow=1.4),
-        cheek=plastic("cheek", look["cheek"], 0.5, 0.1, 0.2), tip=glow, dark=dark, skin=skin).items()}
+        def lid(x, y, z, middle=middle, size=size, over=over):
+            p = (x - middle[0], y - middle[1], z - middle[2])
+            ball_ = np.sqrt(p[0] ** 2 + p[1] ** 2 + p[2] ** 2) - size * 1.16
+            return np.maximum(ball_, 0.94 * size - (p[0] * over[0] + p[1] * over[1] + p[2] * over[2]))
+
+        head.add(lid, np.array(middle) - 1.2 * size, np.array(middle) + 1.2 * size, 0.1)
+    face = head.mesh("head", flesh)
+
+    def blush(u, v):
+        a, b = upright(u, v)
+        warm = sum(np.exp(-(((a - side * 3.5) / 0.95) ** 2) - ((b - 1.45) / 0.7) ** 2) for side in (-1, 1))
+        color = mix(skin * 1.12, skin * 0.62, smooth(3.6, 6.6, b))
+        return mix(color, np.array(rgb(look["cheek"])[:3]), 0.55 * warm)
+
+    dressed(face, blush)
+    window = primitive("ball", "window", plastic("window", 0xFFFFFF, 0.3, glow=1.1), detail=3)
+    for middle, size in eyes:
+        put(bead, middle, size)
+        out = (Vector(TOWARD) + Vector(UP) * 0.33 - Vector((0.4, 0, 0))).normalized()
+        put(window, middle + out * size * 0.95, (0.26 * size, 0.26 * size, 0.1 * size), out)
+    mouth = [on(u, v) for u, v in ((-0.85, 1.42), (-0.3, 1.02), (0.42, 1.04), (1.05, 1.52))]
+    cord([spot + way * 0.03 for spot, way in mouth], 0.13, plastic("line", look["dark"], 0.5))
+
+    # The hood: a shell around its head, open to the front.
+    hood = Clay((-10, -12, -1), (10, 14, 18))
+    hood.ball(tuple(at(*tilted(0, 4.3), 6.6)), (6.5 * wide, 4.9, 4.6), 0, turn=turn)
+    hood.ball(tuple(at(*tilted(0, 2.35), 11.4)), (5.05 * wide, 4.55, 6.0), 0.35, cut=True, turn=turn)
+
+    def shield(u, v):
+        a, b = upright(u, v)
+        rim = np.sqrt((a / 5.05) ** 2 + ((b - 2.35) / 4.55) ** 2)
+        outer = np.sqrt((a / 6.5) ** 2 + ((b - 4.3) / 4.9) ** 2)
+        spots = sum(np.exp(-(((a - side * 3.3) / 1.0) ** 2) - ((b - 7.0) / 0.6) ** 2) for side in (-1, 1))
+        color = mix(dark, np.array(rgb(look["blush"])[:3]), 0.85 * smooth(0.45, 0.7, spots))
+        return mix(color, pale, np.maximum(smooth(1.13, 1.05, rim), smooth(0.93, 0.98, outer)))
+
+    dressed(hood.mesh("hood", shell), shield)
+
+    # Feelers of beads, one of them bent.
+    feeler = primitive("ball", "feeler", plastic("feeler", look["dark"], 0.4, 0.3), detail=3)
+    for way in (((-1.5, 6.1), (-2.2, 8.0), (-3.9, 9.5), (-5.6, 9.4)), ((1.4, 6.2), (1.9, 8.2), (3.3, 10.0), (4.5, 9.0))):
+        a, b, c, d = (np.array(at(*tilted(*p), z)) for p, z in zip(way, (11.0, 11.9, 12.0, 11.8)))
+        for k in range(11):
+            t = k / 10
+            place = a * (1 - t) ** 3 + 3 * b * t * (1 - t) ** 2 + 3 * c * t * t * (1 - t) + d * t**3
+            put(feeler, tuple(place), 0.46 - 0.012 * k if k < 10 else 0.5)
+
+    # Its body, in plates that lie over each other. The last ones are the lamp.
+    body = Clay((-8, -14, 1), (8, 6, 15))
+    for v, z, size in ((-1.4, 6.0, (3.6 * wide, 2.6, 3.0)), (-3.9, 6.2, (4.3 * wide, 3.1, 3.7)), (-6.2, 5.8, (3.5 * wide, 2.7, 3.2))):
+        body.ball(tuple(at(0, v, z)), size, 1.3, turn=way_(0))
+    lamp = painted("lamp", rough=0.42, coat=0.2, glow=0.5)
+    # It lights what is near it more than it shines itself, or it would only be white.
+    tree = lamp.node_tree
+    path, much = tree.nodes.new("ShaderNodeLightPath"), tree.nodes.new("ShaderNodeMapRange")
+    (much.inputs["To Min"].default_value, much.inputs["To Max"].default_value) = (2.4, 0.16)
+    tree.links.new(path.outputs["Is Camera Ray"], much.inputs["Value"])
+    tree.links.new(much.outputs["Result"], tree.nodes["Principled BSDF"].inputs["Emission Strength"])
+    high = 1.62
+
+    def plate(u, v):
+        down = (-1.75 - (v + 0.045 * u**2)) / high
+        return np.floor(down), down - np.floor(down)
+
+    def rings(u, v):
+        number, along = plate(u, v)
+        # Lit from inside: brightest in the middle of each plate, and deep where one goes under the next.
+        far = np.sqrt((u / (4.5 * wide)) ** 2 + ((v + 5.0) / 4.6) ** 2)
+        color = mix(glow, deep, 0.15 + 0.85 * smooth(0.35, 1.0, far) + 0.8 * smooth(0.4, 0.0, along) + 0.35 * smooth(0.8, 1.0, along))
+        return mix(dark, color, smooth(-0.04, 0.06, number + along))
+
+    dressed(body.mesh("body", lamp), rings, lambda u, v: 0.42 * plate(u, v)[1] ** 1.5 * smooth(1.0, 0.93, plate(u, v)[1]))
+
+    # Wing cases, half open.
     for side in (-1, 1):
-        u = side * 2.8 * wide
-        spot, way = on(u, 3.9)
-        put(ball["eye"], spot - way * 0.45, (1.75, 2.1, 1.05), way)
-        # The lantern shines into its eyes from below.
-        put(ball["iris"], spot + FACING @ Vector((0, -0.85, 0.12)) + way * 0.2, (0.95, 0.62, 0.36), way)
-        put(ball["shine"], spot + FACING @ Vector((-0.42, 0.72, 0)) + way * 0.5, (0.52, 0.58, 0.2), way)
-        spot, way = on(side * 4.7 * wide, 1.5)
-        put(ball["cheek"], spot - way * 0.08, (0.85, 0.5, 0.2), way)
-    cord([spot + way * 0.05 for spot, way in (on(u * wide, v) for u, v in ((-0.95, 1.65), (0, 1.05), (0.95, 1.65)))], 0.19, dark)
+        case, a = Clay((-12, -14, -2), (12, 10, 12)), 15 if side > 0 else 19
+        middle = (side * 5.1 * wide, -1.9)
+        case.ball(tuple(at(*middle, 4.7)), (2.35, 5.7, 1.35), 0, turn=way_(side * a))
 
-    # A collar of fluff, and freckles. As small as an icon is, the fluff looks like teeth.
-    fluff = [primitive("ball", "fluff", plastic("fluff", c, 0.8, soft=0.4, glow=0.1), detail=2) for c in (0xFFF1D8, 0xFFE3BC)]
-    for row, (low, size) in enumerate(() if look.get("bare") else ((-0.55, 0.78), (0.25, 0.85))):
-        for k in range(15):
-            a = -1 + 2 * (k + 0.5 * (row % 2)) / 14.5
-            spot, way = Vector(at(a * 4.7 * wide, low - 0.75 * (1 - a * a), 9.2 - 2.4 * a * a)), Vector(TOWARD)
-            put(fluff[(k + row) % 2], spot, (size * 0.8 * wide, size * wide, size * wide), way, turn=0.4 * a)
-    for side in (-1, 1):
-        for u, v in ((3.7, 6.3), (3.0, 7.0), (4.4, 5.5)):
-            spot, way = on(side * u * wide, v)
-            put(ball["dark"], spot - way * 0.02, (0.2, 0.2, 0.06), way)
+        def cover(u, v, a=math.radians(side * a), middle=middle):
+            p, q = u - middle[0], v - middle[1]
+            across, along = p * math.cos(a) + q * math.sin(a), -p * math.sin(a) + q * math.cos(a)
+            return across, along
 
-    # Antennae with lit tips.
-    for side in (-1, 1):
-        root, _ = on(side * 2.0 * wide, 7.5)
-        line = [root + FACING @ Vector((side * u * wide, v, w)) for u, v, w in ((0, -0.4, -0.3), (0.2, 0.8, 0.7), (0.9, 1.5, 1.1), (2.0, 1.4, 1.2))]
-        cord(line, 0.33, dark, 0.3)
-        put(ball["tip"], line[-1], 1.0)
+        def striped(u, v):
+            across, along = cover(u, v)
+            return mix(dark * 1.25, pale, smooth(0.76, 0.86, np.sqrt((across / 2.35) ** 2 + (along / 5.7) ** 2)))
 
-    # Arms on its belly, and feet over the edge.
-    for side in (-1, 1):
-        limb = Clay((-10, -16, -2), (10, 4, 14))
-        limb.cord([(*at(side * 5.3 * wide, 0.2, 6.0), 1.05), (*at(side * 6.0 * wide, -2.7, 5.4), 1.05), (*at(side * 4.0 * wide, -4.3, 7.4), 1.1)], 0.4)
-        limb.ball(tuple(at(side * 3.7 * wide, -4.4, 7.6)), 1.3, 0.3)
-        limb.mesh("arm", skin)
-        foot = Clay((-10, -17, -3), (10, 0, 9))
-        foot.ball(tuple(at(side * 3.0 * wide, -6.7, 3.0)), (1.9, 1.7, 2.0), 0, turn=TURN)
-        foot.ball(tuple(at(side * 3.2 * wide, -7.0, 4.0)), (1.9, 1.6, 1.3), 0.6, turn=TURN)
-        foot.mesh("foot", dark)
+        dressed(case.mesh("case", shell), striped, lambda u, v: 0.1 * np.sin(cover(u, v)[0] * 4.6))
 
-    # Wings behind it, thin and clear.
-    glass = plastic("wing", look["wing"], 0.15, 0.7, glow=0.15)
-    glass.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.78
-    vein = plastic("vein", 0xFFFFFF, 0.3, glow=0.4)
-    for side in (-1, 1):
-        for (u, v, z), long, a in (((3.4, 3.4, 3.8), 5.2, 34), ((3.6, 1.2, 3.4), 4.5, -6)):
-            root = at(side * u * wide, v, z)
-            a = math.radians(a)
-            way, across = FACING @ Vector((side * math.cos(a), math.sin(a), 0)), FACING @ Vector((-side * math.sin(a), math.cos(a), 0))
-            face, count, verts = Vector(TOWARD), 32, [root]
-            for k in range(count):
-                b = math.tau * k / count
-                along = 0.5 - 0.5 * math.cos(b)
-                verts.append(root + way * long * along + across * math.sin(b) * 0.33 * long * (0.35 + 0.65 * along) + face * 0.5 * math.sin(math.pi * along))
-            mesh = bpy.data.meshes.new("wing")
-            mesh.from_pydata([tuple(p) for p in verts], [], [(0, k, k + 1) for k in range(1, count)] + [(0, count, 1)])
-            thick = add(mesh, glass).modifiers.new("thick", "SOLIDIFY")
-            (thick.thickness, thick.offset) = (0.35, 0)
-            for off in (-0.4, 0.4):
-                cord([root + face * 0.4, root + way * long * 0.5 + across * off + face * 0.75, root + way * long * 0.85 + across * off * 2 + face * 0.5], 0.11, vein, 0.6)
+    # Three pairs of thin legs. The hands hold the lamp, one higher than the other, and the feet stand on the edge.
+    limbs, tips = Clay((-10, -16, 0), (10, 5, 17)), []
+    for side, lift in ((-1, 0.75), (1, 0.0)):
+        for joints, thick in (
+            (((3.3, -0.2, 7.6), (5.3, -1.9 + 0.5 * lift, 9.0), (2.5, -3.1 + lift, 10.3)), 0.46),
+            (((3.5, -1.6, 6.8), (6.1, -3.9 + 0.3 * lift, 8.2), (3.9, -5.2 + 0.6 * lift, 9.4)), 0.42),
+            (((2.6, -5.6, 6.0), (5.7, -5.6 + 0.4 * lift, 7.4), (4.7 + 0.4 * lift, -8.4, 7.0)), 0.5),
+        ):
+            places = [at(side * u * wide, v, z) for u, v, z in joints]
+            limbs.cord([(*p, thick * r) for p, r in zip(places, (1.25, 1.0, 0.85))], 0.2)
+            limbs.ball(tuple(places[1]), thick * 1.2, 0.15)
+            limbs.ball(tuple(places[2]), thick * 1.32, 0.2)
+            tips.append(seen(np.array(places[2])))
+    dressed(limbs.mesh("limbs", flesh), lambda u, v: mix(skin * 0.95, dark, smooth(1.5, 0.8, np.min([np.hypot(u - a, v - b) for a, b in tips], axis=0))))
+
+    # The wings it flies with, folded out from under the cases.
+    glass = plastic("wing", look["wing"], 0.12, 0.8, glow=0.12)
+    glass.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.62
+    vein = plastic("vein", look["edge"], 0.4, glow=0.1)
+    for side, a, long in ((-1, 31, 7.2), (1, 25, 6.9)):
+        root, a, face = at(side * 3.0 * wide, 0.9, 4.4), math.radians(a), Vector(TOWARD)
+        way, across = FACING @ Vector((side * math.cos(a), math.sin(a), 0)), FACING @ Vector((-side * math.sin(a), math.cos(a), 0))
+        # On a narrow key they are folded in.
+        long *= 1 - 1.7 * (1 - wide)
+
+        def leaf(along, off):
+            """A place on a wing: how far out, and from its lower edge to its upper one."""
+            broad = 0.36 * long * math.sin(math.pi * along**0.8) ** 0.7 if 0 < along < 1 else 0
+            return root + way * long * along + across * off * broad + face * (0.5 * math.sin(math.pi * along) + 0.12 * math.sin(9 * along + 4 * off))
+
+        count, rows = 22, 9
+        verts = [tuple(leaf(i / count, -1 + 2 * j / (rows - 1))) for i in range(count + 1) for j in range(rows)]
+        mesh = bpy.data.meshes.new("wing")
+        mesh.from_pydata(verts, [], [(i * rows + j, i * rows + j + 1, (i + 1) * rows + j + 1, (i + 1) * rows + j) for i in range(count) for j in range(rows - 1)])
+        mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
+        add(mesh, glass)
+        for edge in (-1, 1):
+            cord([leaf(t, edge) for t in np.linspace(0.02, 0.98, 12)], 0.12, vein, 0.4)
+        for off, reach in ((-0.45, 0.8), (0.1, 0.92), (0.55, 0.85)):
+            cord([leaf(t, off * t) + face * 0.06 for t in np.linspace(0.1, reach, 6)], 0.09, vein, 0.6)
