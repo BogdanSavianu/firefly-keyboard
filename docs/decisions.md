@@ -479,6 +479,9 @@ With the last step of the training, on the reporting half, simulated typing with
   chooses counts for both, but a print only where it can be read (3 to 1). Colors can also hold it to one side. What was changed on the two before is
   joined by itself: Night's choice wins where both had one (`joinNightAndDay`). White in the dark together with black in light mode can't be had anymore.
 - **Gelato's case is dark while the phone is.** A white one shines at night. A color somebody chooses for it is the same by day and by night.
+- **How shiny the keys are is a knob, for each look** (`Style.shine`). In the middle they are as they always were. Below that they lose the light on their edges and in the hollow, down to
+  matte plastic, which keeps a third of what falls on its top, or one would no longer see that it is hollow. At first the slope behind the top kept some too, and looked like a bright strip of
+  shine. On a photo of matte caps from above (Drop's MT3) it is darker than the top, about 170 beside 218 of 255, and no brighter than the slope in front, so now it is in the shade until about 30 %. Above it a window shines on their tops. Taffy begins at 15 %: on request, it was too shiny.
 - **Pastel plastic turns deeper in the shade, not darker.** With black in it, the sides of pastel keys looked brown (`Tint.inShade`).
 - **Taffy's case is a stack of boards**, and each looks out from behind the one before it along a wave. They go around the keyboard. Only
   with the narrowest margin on the turned phone there is no room for that at the sides, and they are cut straight there: waves above and below alone
@@ -557,6 +560,10 @@ With the last step of the training, on the reporting half, simulated typing with
   opened in 4 ms instead of 1.1 (Mac), and was less like the drawing.
 - **Nothing is written on an artisan key**, no letter, no number and no word on the space bar. A small letter in the corner was tried and looked like a
   mistake in the picture. The Typing page still shows there what each key does.
+- **They can be the same on every look** (`Settings.artisansFrom`, the look they are taken from). The key for it has a piece of each keyboard on it: pressed, the artisan drops onto all of
+  them, and a look that takes none goes pale. Changed on one look, they change on all. At first the shared ones were a set of their own, and nearly every way out of it lost some: switched off on
+  another look they took the place of that look's own, "Reset look" took them from every keyboard, and a look without any hid everybody else's. Now each look only ever has its own, one of
+  them lends, and switched off, all are as they were. Without any to share, the key waits.
 - **A picture is opened and cut once**, for the key, and the light takes its shape from what was drawn. Taffy opens in 32 ms, with 17 artisans, the space
   bar among them, in 60 (simulator). Before, without the space bar, 16 took 57.
 

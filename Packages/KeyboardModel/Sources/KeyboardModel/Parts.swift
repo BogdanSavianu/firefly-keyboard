@@ -72,7 +72,7 @@ extension Style {
             isNight = original.isBoth && !isBoth ? letters.cap.luminance < 0.18 : original.isNight
         case .keys:
             (form, material, spacing) = (original.form, original.material, original.spacing)
-            (lettering, alwaysCapitals) = (original.lettering, original.alwaysCapitals)
+            (lettering, alwaysCapitals, shine) = (original.lettering, original.alwaysCapitals, original.shine)
         case .colors:
             (letters, sides, paint, keys) = (original.letters, original.sides, original.paint, original.keys)
             (lettersInLight, sidesInLight, mode, isBoth) = (original.lettersInLight, original.sidesInLight, original.mode, original.isBoth)

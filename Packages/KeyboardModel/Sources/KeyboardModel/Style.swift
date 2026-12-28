@@ -11,6 +11,9 @@ public struct Style: Codable, Hashable, Sendable, Identifiable {
     public var form = KeyForm.flat
     public var material = Settings.Material.solid
     public var lettering = Lettering.rounded
+    /// How shiny the keys are, 0 to 1: matte, then as plastic is, then as if they were wet.
+    public var shine = usualShine
+    public static let usualShine = 0.5
     /// Capitals on the keys whatever shift does, as on real ones. None of ours begins with them. (Until 2026-12-26 it was saved as `isCapital`,
     /// and four looks did.)
     public var alwaysCapitals = false
@@ -43,7 +46,7 @@ public struct Style: Codable, Hashable, Sendable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, origin, form, material, lettering, alwaysCapitals, spacing, housing, hasKnob, beside, microphone, plate, isNight, isBoth, letters, sides
+        case id, name, origin, form, material, lettering, shine, alwaysCapitals, spacing, housing, hasKnob, beside, microphone, plate, isNight, isBoth, letters, sides
         case lettersInLight, sidesInLight, mode, paint, keys, artisans, light, isDifference
     }
 
@@ -61,6 +64,7 @@ public struct Style: Codable, Hashable, Sendable, Identifiable {
         try write(.form, \.form)
         try write(.material, \.material)
         try write(.lettering, \.lettering)
+        try write(.shine, \.shine)
         try write(.alwaysCapitals, \.alwaysCapitals)
         try write(.spacing, \.spacing)
         try write(.housing, \.housing)
@@ -99,6 +103,7 @@ public struct Style: Codable, Hashable, Sendable, Identifiable {
         form = read(.form, standard.form)
         material = read(.material, standard.material)
         lettering = read(.lettering, standard.lettering)
+        shine = min(max(read(.shine, standard.shine), 0), 1)
         alwaysCapitals = read(.alwaysCapitals, standard.alwaysCapitals)
         spacing = read(.spacing, standard.spacing)
         housing = part(.housing, standard.housing)

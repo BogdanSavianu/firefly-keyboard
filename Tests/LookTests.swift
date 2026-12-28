@@ -107,6 +107,31 @@ extension ViewTests {
             }
         }
 
+        /// Every look, matte to wet: Tools/look <simulator id> <folder> drawShine.
+        @Test(.enabled(if: folder != nil)) func drawShine() throws {
+            let folder = try #require(Self.folder)
+            // And one with dark keys that aren't flat, which none of ours has.
+            var dark = try #require(Settings().style("taffy")).copy(named: "Dark")
+            dark.id = "dark"
+            (dark.letters, dark.sides, dark.paint) = (Style.night.letters, Style.night.sides, nil)
+            for style in Style.made + [dark] {
+                for shine in [0, 0.15, 0.3, 0.5, 0.75, 1] {
+                    var settings = Settings()
+                    settings.keep(style)
+                    (settings.capitalizes, settings.look) = (false, style.id)
+                    settings.style.shine = shine
+                    let view = KeyboardView(document: Nowhere(), settings: settings)
+                    view.overrideUserInterfaceStyle = .light
+                    view.updateTraitsIfNeeded()
+                    view.samples = ["i", "and", "the"].map { Suggestion($0, .candidate) }
+                    view.frame = CGRect(x: 0, y: 0, width: 452, height: 200)
+                    view.layoutIfNeeded()
+                    view.fitItsKeys()
+                    try #require(view.picture(scale: 2)?.pngData()).write(to: URL(filePath: "\(folder)/shine-\(style.id)-\(Int(shine * 100)).png"))
+                }
+            }
+        }
+
         /// The open phone's halves, wide to compact: Tools/look <simulator id> <folder> drawHalves.
         @Test(.enabled(if: folder != nil)) func drawHalves() throws {
             let folder = try #require(Self.folder)
@@ -431,6 +456,41 @@ extension ViewTests {
                         if a.contrast(with: b) >= 2.2 { seen += 1 }
                     }
                     #expect(seen > 200, "\(form) \(cap) \(text): \(seen) dots, \(most)")
+                }
+            }
+        }
+
+        /// Matte plastic is darker on the slope behind its top than on the top, on photos about as dark as in front. A bright strip there looks like shine.
+        @Test func aMatteKeyHasNoBrightStrip() throws {
+            // On low keys it is less than a point high.
+            for form in [KeyForm.sculpted, .round] {
+                for color in [Tint(0xF6CFA3), Tint(0xE79AA6), Tint(0x9BBDE2), Tint(0x222128)] {
+                    func parts(_ shine: Double) throws -> (behind: Double, top: Double, front: Double) {
+                        var settings = Settings()
+                        settings.wear("taffy")
+                        (settings.style.form, settings.style.shine) = (form, shine)
+                        settings.style.color("a", KeyColors(cap: color, legend: color))
+                        let view = KeyboardView(document: Nowhere(), settings: settings)
+                        view.frame = CGRect(x: 0, y: 0, width: 452, height: 330)
+                        view.layoutIfNeeded()
+                        let cap = try #require(view.shownCap("a"))
+                        var caps = Caps()
+                        let made = caps.blank(of: cap)
+                        let picture = try #require(made)
+                        /// The brightest quarter of a strip in the middle of the key.
+                        func bright(_ from: Double, _ to: Double) -> Double {
+                            let all = Self.luminances(picture, CGRect(x: cap.size.width * 0.4, y: from, width: cap.size.width * 0.2, height: to - from), scale: caps.scale)
+                            return all.isEmpty ? 0 : all[all.count * 3 / 4]
+                        }
+                        let face = cap.face
+                        return (bright(1, face.minY - 0.7), bright(face.minY + face.height * 0.15, face.maxY - face.height * 0.15), bright(face.maxY + 1.5, cap.size.height - 1))
+                    }
+                    for shine in [0, 0.15] {
+                        let seen = try parts(shine)
+                        #expect(seen.behind < seen.top * 0.95 && seen.behind > seen.front * 0.8, "\(form) \(color) \(shine): \(seen)")
+                    }
+                    let shiny = try parts(Style.usualShine)
+                    #expect(shiny.behind > shiny.top, "\(form) \(color): \(shiny)")
                 }
             }
         }

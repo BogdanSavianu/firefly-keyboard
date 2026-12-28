@@ -68,7 +68,7 @@ struct LookView: View {
         }
         // It is turned on in the Settings app.
         .onChange(of: phase) { isSetUp = Setup.isDone }
-        .fullScreenCover(item: $customized) { CustomizeView(style: $0.style, isNew: $0.isNew).unlocks() }
+        .fullScreenCover(item: $customized) { CustomizeView(style: $0.style, in: model.settings, isNew: $0.isNew).unlocks() }
     }
 
     private var actions: some View {

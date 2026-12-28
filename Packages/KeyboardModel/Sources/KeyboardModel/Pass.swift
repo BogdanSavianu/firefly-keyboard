@@ -63,10 +63,11 @@ extension Settings {
     /// As the keyboard has them now: without what is locked. The other looks can still be seen in them, as they were left.
     public func inForce(at date: Date = .now) -> Settings {
         var shown = self
+        if sharedArtisans != nil { for style in gallery { shown.keep(dressed(style)) } }
         if !pass.includes(.looks, at: date) {
             let worn = worn(date)
             (shown.look, shown.lightLook) = (worn.look, worn.lightLook)
-            for var style in styles where !style.isPaid && !style.artisans.isEmpty {
+            for var style in shown.styles where !style.isPaid && !style.artisans.isEmpty {
                 style.artisans = [:]
                 shown.keep(style)
             }

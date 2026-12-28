@@ -28,7 +28,7 @@ struct AllSet: View {
             }
         }
         .onChange(of: phase) { isOn = Setup.isOn }
-        .fullScreenCover(item: $customized) { CustomizeView(style: $0, part: .artisans).unlocks() }
+        .fullScreenCover(item: $customized) { CustomizeView(style: $0, in: model.settings, part: .artisans).unlocks() }
     }
 
     private var worn: Style { model.settings.style(model.inForce.look) ?? .night }
