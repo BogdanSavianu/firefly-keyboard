@@ -4,6 +4,8 @@ import SwiftUI
 /// The knob of a page that is held, or was tapped: larger, where it is, over the page, which is out of focus meanwhile.
 @Observable final class KnobOpener {
     struct Open {
+        /// Each time it opens it is another one, also from the same knob.
+        let number = UUID()
         var id: UUID
         var face: KnobFace
         /// How large the small one is, and its middle, in the window.
@@ -31,6 +33,11 @@ import SwiftUI
         closing?.cancel()
         // One finger is enough.
         guard open?.id != new.id || isClosing else { return }
+        // On its way back, it turns around. An example has to begin anew.
+        if open?.id == new.id, new.example == nil {
+            isClosing = false
+            return grow()
+        }
         (open, isGrown, isClosing) = (new, false, false)
     }
 
@@ -49,11 +56,12 @@ import SwiftUI
     }
 
     func close() {
-        guard open != nil, !isClosing else { return }
+        guard let number = open?.number, !isClosing else { return }
         closing?.cancel()
         isClosing = true
         withAnimation(.spring(duration: 0.26, bounce: 0), completionCriteria: .logicallyComplete) { isGrown = false } completion: { [self] in
-            if isClosing { (open, isClosing) = (nil, false) }
+            // It may have grown again meanwhile, or be another one.
+            if isClosing, open?.number == number { (open, isClosing) = (nil, false) }
         }
         let last = closes
         closes = nil
@@ -80,7 +88,7 @@ private struct OpensKnobs: ViewModifier {
                     if let open = opener.open {
                         let frame = page.frame(in: .global)
                         // Above a keyboard that is on its way, and not only once it is there.
-                        KnobPage(open: open, page: frame, height: min(frame.height, flight.top.map { $0 - frame.minY } ?? .infinity)).id(open.id)
+                        KnobPage(open: open, page: frame, height: min(frame.height, flight.top.map { $0 - frame.minY } ?? .infinity)).id(open.number)
                     }
                 }
                 .ignoresSafeArea(flight.isAway ? .keyboard : [], edges: .bottom)

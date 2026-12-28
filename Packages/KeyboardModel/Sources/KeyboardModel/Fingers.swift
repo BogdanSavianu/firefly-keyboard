@@ -89,6 +89,8 @@ public final class Fingers {
         var state = State.down
         var due: Double?
         var repeats = 0
+        /// It lies on the letter beside delete: held on, it takes letters, but never whole words.
+        var isBeside = false
     }
 
     /// In the order they landed.
@@ -161,6 +163,7 @@ public final class Fingers {
         case .delete:
             finger.held = key
             finger.due = time + timing.repeatDelay
+            finger.isBeside = grid.index(atX: x, y: y).map { $0 != spot } ?? false
             deleteTap = (x, y)
             send(.down(key, tapCount: 1))
             deleteTap = nil
@@ -284,7 +287,7 @@ public final class Fingers {
             switch fingers[i].key.action {
             case .delete:
                 fingers[i].repeats += 1
-                let words = fingers[i].repeats > timing.lettersBeforeWords
+                let words = fingers[i].repeats > timing.lettersBeforeWords && !fingers[i].isBeside
                 fingers[i].due = time + (words ? timing.wordEvery : timing.repeatEvery)
                 if words { deleteWord() } else { send(.down(fingers[i].key, tapCount: 1)) }
                 feedback(.deleted)

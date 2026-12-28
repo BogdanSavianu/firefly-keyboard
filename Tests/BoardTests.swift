@@ -464,8 +464,8 @@ extension ViewTests {
             #expect(finger(fast: 900, first: 0, soon: 0.1, long: 40) { CGPoint(x: $0, y: $0 * 0.3) }.isKnob, "sideways nothing scrolls")
             var taken = 0
             for number in 0..<2000 {
-                // A thumb scrolls in a bow, up or down.
-                let (radius, lean) = (Double.random(in: 170...600, using: &chance), Double.random(in: -0.35...0.35, using: &chance))
+                // A thumb scrolls in a bow, up or down, and leans, up to 34 degrees.
+                let (radius, lean) = (Double.random(in: 170...600, using: &chance), Double.random(in: -0.6...0.6, using: &chance))
                 let (side, up) = (number % 2 == 0 ? 1.0 : -1, number % 4 < 2 ? 1.0 : -1)
                 let scrolls = finger(
                     fast: .random(in: 500...2500, using: &chance), first: .random(in: 0.3...0.7, using: &chance), soon: .random(in: 0.03...0.08, using: &chance), long: 60
@@ -490,7 +490,7 @@ extension ViewTests {
                 latest = max(latest, hypot(points.last!.x - points[0].x, points.last!.y - points[0].y))
             }
             print("MEASURED simulated fingers: \(taken) of 2000 that scroll were taken for the knob, \(missed) of 2000 that turn it were not, clear after \(latest) points at most")
-            #expect(taken < 40 && missed < 40 && latest < 20)
+            #expect(taken < 20 && missed < 20 && latest < 20)
         }
 
         /// It goes as far as the finger around it, also when that isn't a perfect circle, and what the finger did before it was clear is not lost.
@@ -562,6 +562,26 @@ extension ViewTests {
                 }
             }
             #expect(opened == 2 && refused == 2)
+        }
+
+        /// The small one follows the large one that a finger turns, and must not turn that one once more.
+        @Test func aKnobThatIsTurnedIsLeftAlone() {
+            let (window, small) = Self.knobOfTheApp(92)
+            defer { window.isHidden = true }
+            let large = KnobView()
+            large.frame = CGRect(x: 100, y: 300, width: 204, height: 204)
+            window.rootViewController!.view.addSubview(large)
+            large.show(on: Tint(0x202020), light: LightSettings(), scale: 2, room: 24)
+            small.twin = large
+            small.turn(to: 0.3)
+            #expect(large.level == 0.3)
+            large.turned = { level, _ in small.turn(to: level - 0.05) }
+            let middle = Self.middle(of: large)
+            func place(_ share: Double) -> CGPoint { CGPoint(x: middle.x + cos(share * .pi) * 60, y: middle.y + sin(share * .pi) * 60) }
+            large.begin(at: place(0))
+            for step in 1...30 { large.go(to: place(Double(step) / 60)) }
+            #expect(abs(large.level - 0.3 - 1.0 / 3) < 0.05, "a quarter of the way around is a third of all of it")
+            large.end(isTap: false)
         }
 
         @Test func aFastCircleTurnsTheLargeKnob() {

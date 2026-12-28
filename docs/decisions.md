@@ -380,10 +380,13 @@ With the last step of the training, on the reporting half, simulated typing with
   `GRIPS=40 Tools/bench taps report moved mirrored "own way" crooked` measures it, with `TUNE=shift=0` before it for without.
 - **Delete always deletes, and the edge of shift is the letter beside it, when that is what comes next.** For two days the edge of delete was weighed too, since an
   "m" that landed a little too far right took the space before it away. Then somebody got an "m" from delete, again and again. Without that rule words come out as well as
-  with it (500 sentences each of the tuning half, simulated: Romanian 91.30 beside 91.36 %, English 92.49 both, mixed 92.25 beside 92.28 %), so it is gone. And after a tap
-  that fell short of delete, or while deleting, the letter's border on that side counts as delete too, never the letter's middle. Of 1,000 simulated taps meant for delete by a
-  thumb that lands 0.45 of a key short, 16 write a letter instead of 34, and 0.6 short 98 instead of 193, twice in a row 4 instead of 29. Delete weighs 4 % there. With half,
-  17 of 1,000 letters "m" typed right after a delete deleted again, instead of 3, and weighed after every letter words came out worse (English 92.19 %).
+  with it (500 sentences each, simulated, with it and as it is now: tuning half Romanian 91.36 and 91.33 %, English 92.49 and 92.54 %, mixed 92.28 % both; report half
+  88.41 % both, 92.54 and 92.49 %, 89.98 % both), so it is gone. The other way round, the letter's border on that side, never its middle, counts as delete while one deletes,
+  and after a tap that may have been meant for delete: as much as it was likely to, from where it landed and how likely the letter was there. Of 1,000 simulated taps meant for delete
+  by a thumb that lands 0.45 of a key short, 16 write a letter instead of 34, and 0.6 short 115 instead of 193, twice in a row 4 instead of 29.
+  The price is a real "m" near that border, right after another one or after a delete. At first delete weighed 4 % in both cases: of 10,000 letters "m" in rare words ("Grimm", "hmmm") by a
+  thumb that lands 0.15 of a key to the right, 421 were taken for delete, and 160 with no such rule, which lie on delete itself. As it is now they are 174, and right after a delete
+  28 instead of 154 where the thumb lands well. Held on there, it takes letters and never whole words. `DeleteTests` counts all of it.
 - **After a comma or another sign comes a space**, so a tap on the lower quarter of the signs over the space bar is one ("heart,!Kimberly"). Never the same
   sign again, and not after delete.
 - **The app shows where the taps land and where the borders went**, on a white empty keyboard, with how many taps hit the right key as drawn and with
@@ -645,10 +648,11 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
   has all the parts. The heat map is as it was, on request.
 - **A knob in a list grows where it is**, while a finger turns it, with the page out of focus around it. It turns from the first move. For a while a tap, a rest or a circle
   opened a large one in the middle of the page: the finger was then far from what it turned, and the list had scrolled before. What tells a turn from a scroll is how fast it is:
-  only a finger that goes up or down faster than 320 points a second scrolls, and the list waits until that is clear, 8 to 17 points. What the finger did until then is not lost.
-  Of 2,000 simulated fingers that turn, the list moved first under 1,449 before and under none now, and none of 2,000 that scroll fast turns a knob. Who scrolls slowly
-  with the finger on a knob does turn it. A tap opens it too, and then it stays until one taps beside it. The strength of the haptics is felt while it changes, as hard as the knob says.
-- **What can't be changed now says why, and what would help**, on a dark display under it (`MissingDisplay`). Touched all the same, the knob gives way a little and springs back,
+  only a finger that goes more up or down than sideways, faster than 320 points a second, scrolls, and the list waits until that is clear, 8 to 18 points. What the finger did until then is
+  not lost. Of 2,000 simulated fingers that turn, the list moved first under 1,449 before and under none now, and of 2,000 that scroll fast, leaning up to 34 degrees, one turns a knob. Who
+  scrolls slowly with the finger on a knob does turn it. A tap opens it too, and then it stays until one taps beside it, or a moment after it was turned if there is nothing to try. The
+  strength of the haptics is felt while it changes, as hard as the knob says.
+- **A knob that can't be turned now says why, and what would help**, on a dark display under it (`MissingDisplay`). Touched all the same, the knob gives way a little and springs back,
   the phone gives the vibration of a warning, and the display lights up. A gray line under the plate was too easy to miss.
 - **The compact halves are set on the real keyboard**, on the open phone. The small keyboard beside the settings grows to where iOS shows the real one, which takes its place, and
   shrinks back afterwards (`KeyboardFlight`). Nothing of the app can lie over a keyboard, so it stays under it until that is drawn, in the same place. With Reduce Motion iOS lets the

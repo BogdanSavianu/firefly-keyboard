@@ -20,6 +20,7 @@ struct MissingDisplay: View {
     @State private var isLit = false
     @State private var id = UUID()
     @Environment(\.scrollsTo) private var scrollsTo
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     private static let amber = Color(red: 1, green: 0.74, blue: 0.29)
 
@@ -28,7 +29,7 @@ struct MissingDisplay: View {
             HStack(spacing: 11) {
                 Group {
                     switch missing.symbol {
-                    case .of(let name): Image(systemName: name).symbolEffect(.wiggle, value: touched)
+                    case .of(let name): Image(systemName: name).symbolEffect(.wiggle, value: touched).symbolEffectsRemoved(reducesMotion)
                     case .opening: OpeningPhone(times: touched)
                     }
                 }
@@ -50,7 +51,8 @@ struct MissingDisplay: View {
         .id(id)
         // It may have come because of the touch, and be under the edge of the screen.
         .task(id: touched) {
-            guard touched > 0 else { return }
+            // Something else is missing now.
+            guard touched > 0 else { return isLit = false }
             scrollsTo(id)
             withAnimation(.easeOut(duration: 0.12)) { isLit = true }
             guard (try? await Task.sleep(for: .seconds(3.5))) != nil else { return }

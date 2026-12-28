@@ -9,8 +9,8 @@ public struct KeyMap: Sendable {
     var sign: String?
     /// Ours: how likely shift comes next, where a tap on its edge may have meant the letter beside it.
     var shift: Double?
-    /// Ours: how likely delete comes next, after another one, or after a tap that nearly was one and wrote the letter beside it. Who reaches for it and
-    /// lands short got an "m" each time.
+    /// Ours: how likely delete comes next, after another one, or after a tap that may have been meant for it and wrote the letter beside it. Who reaches
+    /// for it and lands short got an "m" each time.
     var delete: Double?
     private let hasOdds: Bool
     /// How somebody taps a key that isn't learned, with each thumb.
@@ -113,6 +113,13 @@ public struct KeyMap: Sendable {
         return fit(atX: x, y: y, on: grid.rows[place.row][place.key].frame, in: grid) + Math.log(delete) > best.score ? place : nil
     }
 
+    /// How likely a tap was meant for delete, though it wrote a letter: from where it landed, and how likely that letter was there.
+    func chanceOfDelete(atX x: Double, y: Double, in grid: KeyGrid) -> Double {
+        guard hasOdds, grid.signature == signature, let place = grid.delete, grid.isNearDelete(x: x, y: y), let best = letter(atX: x, y: y, in: grid) else { return 0 }
+        let score = fit(atX: x, y: y, on: grid.rows[place.row][place.key].frame, in: grid) + Math.log(delete ?? Self.edgeOdds.delete)
+        return 1 / (1 + Math.exp(best.score - score))
+    }
+
     private static func isInTheMiddle(_ x: Double, _ y: Double, of frame: Rect) -> Bool {
         abs(x - frame.midX) < frame.width * 0.25 && abs(y - frame.midY) < frame.height * 0.25
     }
@@ -141,7 +148,7 @@ public struct KeyMap: Sendable {
     }
 
     /// How often each is the next key: delete, and shift after a letter and where a word begins.
-    nonisolated(unsafe) public static var edgeOdds = (delete: 0.04, shift: 0.004, shiftFirst: 0.05)
+    nonisolated(unsafe) public static var edgeOdds = (delete: 0.003, shift: 0.004, shiftFirst: 0.05)
 
     private struct Reach {
         var row: Int, key: Int, score: Double

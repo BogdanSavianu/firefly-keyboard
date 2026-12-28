@@ -88,7 +88,8 @@ For everybody:
 - `checkReplacement`: a shortcut's text can be longer than all a field takes, and then an empty field is no sent message.
 - `KeyMap.sign`, `KeyMap.shift`: a tap on the lower edge of a sign, right after another sign, is the space, and one on the edge of shift is the letter beside
   it when that is likelier. `TypingEngine.isDeleting`: neither right after delete.
-- `KeyMap.delete`, `KeyGrid.isNearDelete`: while deleting, or after a tap that fell short of delete, one between the letter beside it and delete is delete.
+- `KeyMap.delete`, `KeyGrid.isNearDelete`: while deleting, and after a tap that may have been meant for delete (`KeyMap.chanceOfDelete`), delete is weighed against the letter beside it
+  in that letter's outer quarter. `TypingEngine.stopsDeleting`: not after a pick, or once the caret moved.
 - `TypingMemory.unwanted`, `refuse(_:)`, `offerAgain(_:)`: words somebody removed from the suggestions. `Corrector.mayOffer` leaves them out, also when the
   sentence model or a missing hyphen would put them in.
 - `Corrector.namedLogOdds` is 5: a capital inside a sentence is a name.

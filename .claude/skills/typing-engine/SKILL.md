@@ -47,12 +47,13 @@ Most bad fixes come from changing one stage to repair another. Say which stage f
   third of a key; ours has that only for the shifts (`Shift.most`). The corrector reads the centers without passing through `KeyMap`, so whatever moves
   keys that nobody has tapped needs a limit of its own.
 - **A tap on delete deletes, always.** Its edge was the letter beside it for two days, when that was likelier: words came out no better, and somebody got an "m" from
-  delete again and again. Only shift's edge is weighed (`KeyMap.edgeOdds`). The other way round, the border of the letter beside delete is weighed after a tap that fell
-  short and while deleting. Measure both mistakes: delete that writes, and "mm" that deletes.
+  delete again and again. Only shift's edge is weighed (`KeyMap.edgeOdds`). The other way round, the border of the letter beside delete is weighed while
+  deleting, and after a tap that fell short as much as that one was likely meant for delete. A fixed weight took the second "m" of "Grimm" and the one before it. Measure both mistakes, with
+  rare words too (`DeleteTests`): delete that writes, and "mm" that deletes.
 - Delete takes the letter beside it away: an "m" on its edge deleted the space before it, which breaks two words. The finished word knows better: `StrayDelete` puts the letter in and what
   was deleted back, only after a single delete near a letter. The `mended` suites delete on purpose, and nothing of that may come back.
 - What the next letter is likely to be may shift the borders a little, never past that middle.
-- The map for the next tap is made in the background after each letter. A touch only looks it up.
+- The map for the next tap is made right after each letter, before the suggestions, which wait. A touch only looks it up.
 
 ## What teaches it
 

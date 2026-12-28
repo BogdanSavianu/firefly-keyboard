@@ -190,7 +190,8 @@ public final class KnobView: UIView {
             light.on.opacity = self.level < 0.005 ? 0 : Float(min(max((self.level + 0.03 - share) * Double(Self.dots - 1) + 0.6, 0), 1))
         }
         CATransaction.commit()
-        twin?.turn(to: level, animated: animated)
+        // A finger on that one knows better.
+        if let twin, !twin.isTurning { twin.turn(to: level, animated: animated) }
     }
 
     /// Where it points: at one of its stops, if it has them.
@@ -232,8 +233,8 @@ public final class KnobView: UIView {
 
     override public func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let touch = held?.touch, touches.contains(touch) else { return }
-        // While the app was busy, iOS puts several moves into one.
-        let moves = event?.coalescedTouches(for: touch) ?? []
+        // While the app was busy, iOS puts several moves into one. The one beside the suggestions was tuned with the last of them.
+        let moves = large == nil ? event?.coalescedTouches(for: touch) ?? [] : []
         for move in moves.isEmpty ? [touch] : moves { go(to: move.location(in: window)) }
     }
 
@@ -408,6 +409,7 @@ public final class KnobView: UIView {
 
     /// It can't be turned now: it gives way a little, and springs back.
     func shake() {
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
         let shake = CAKeyframeAnimation(keyPath: "transform.rotation.z")
         (shake.values, shake.duration, shake.isAdditive) = ([0, 0.24, -0.17, 0.1, -0.05, 0], 0.42, true)
         shake.timingFunctions = Array(repeating: CAMediaTimingFunction(name: .easeInEaseOut), count: 5)

@@ -84,8 +84,8 @@ final class KnobGrip: UIGestureRecognizer {
             let (across, down) = (abs(point.x - points[0].x), abs(point.y - points[0].y))
             let far = hypot(across, down)
             guard far > 8 else { return }
-            // The list only goes up and down.
-            guard down > 2 * across else { return meaning = .knob }
+            // The list only goes up and down. A thumb that scrolls it leans, but never as far as this.
+            guard down > across else { return meaning = .knob }
             let first = times.firstIndex { time - $0 < 0.06 } ?? 0
             let from = min(first, points.count - 2)
             let speed = hypot(point.x - points[from].x, point.y - points[from].y) / max(time - times[from], 0.001)
