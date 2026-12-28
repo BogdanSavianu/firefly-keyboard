@@ -143,39 +143,37 @@ struct DigitTests {
         #expect(after(deleting: true, 0.97) == "heart" + sign + above)
     }
 
-    /// An "m" that lands a little too far right is on delete's edge, and took the space before it away.
-    @Test func theEdgeOfDeleteIsTheLetterBesideIt() {
-        func after(_ text: String, share: Double = 0.03) -> String {
-            let field = Field(), board = board(field, isRow: false)
-            var time = 0.0
-            for character in text { board.type(String(character), at: &time) }
-            let key = board.frame("delete")
-            func tap(_ share: Double) {
-                board.fingers.land(1, x: key.x + key.width * share, y: key.midY, at: time)
-                board.fingers.lift(1, x: key.x + key.width * share, y: key.midY, at: time + 0.05)
-                time += 0.4
-            }
-            tap(share)
-            return field.string
-        }
-        #expect(after("so") == "som")
-        #expect(after("of ", share: 0.3) == "of")
-        // Nothing begins so.
-        #expect(after("xq") == "x")
-        // A correction is taken back.
-        #expect(after("teh ") == "teh ")
-    }
-
-    @Test func aFingerThatLeavesDeleteTypesTheLetter() {
+    /// Taps one after another in delete's row, so many key widths from delete's left edge.
+    private func text(_ typed: String, thenTapping places: [Double]) -> String {
         let field = Field(), board = board(field, isRow: false)
         var time = 0.0
-        for character in "so" { board.type(String(character), at: &time) }
-        let key = board.frame("delete"), m = board.frame("m")
-        board.fingers.land(1, x: key.x + key.width * 0.03, y: key.midY, at: time)
-        board.fingers.move(1, x: m.midX, y: m.midY, at: time + 0.2)
-        for _ in 0..<3 { board.fingers.deadline.map { board.fingers.tick($0) } }
-        board.fingers.lift(1, x: m.midX, y: m.midY, at: time + 1)
-        #expect(field.string == "som")
+        for character in typed { board.type(String(character), at: &time) }
+        let key = board.frame("delete"), width = board.frame("m").width
+        for place in places {
+            board.fingers.land(1, x: key.x + width * place, y: key.midY, at: time)
+            board.fingers.lift(1, x: key.x + width * place, y: key.midY, at: time + 0.05)
+            time += 0.4
+        }
+        return field.string
+    }
+
+    /// Whoever sees delete and taps it means it, wherever on it.
+    @Test(arguments: ["so", "su", "ca ", "of ", "a", "proble", "sum", "xq"]) func deleteDeletes(_ typed: String) {
+        for place in [0.02, 0.1, 0.3, 0.75, 1.4] { #expect(text(typed, thenTapping: [place]) == String(typed.dropLast()), "at \(place)") }
+    }
+
+    /// Who reaches for delete and lands short writes an "m" once, not again and again.
+    @Test func aTapThatFellShortOfDeleteIsNoLetterTwice() {
+        let short = -0.2
+        #expect(text("casa", thenTapping: [short]) == "casam")
+        #expect(text("casa", thenTapping: [short, short]) == "casa")
+        #expect(text("casa", thenTapping: [short, short, short, short]) == "ca")
+        // One of several, where no "m" is likely.
+        #expect(text("brad", thenTapping: [0.75, 0.75, short]) == "b")
+        // In the middle of the "m" it is one, and so is another where words have two.
+        #expect(text("casa", thenTapping: [0.75, -0.55]) == "casm")
+        #expect(text("su", thenTapping: [-0.4, -0.4]) == "summ")
+        #expect(text("co", thenTapping: [short, short]) == "comm")
     }
 
     @Test func deleteHeldOnItsEdgeDeletes() {
@@ -184,8 +182,8 @@ struct DigitTests {
         for character in "maybe so" { board.type(String(character), at: &time) }
         let key = board.frame("delete")
         board.fingers.land(1, x: key.x + key.width * 0.03, y: key.midY, at: time)
-        #expect(field.string == "maybe so")
-        for _ in 0..<3 {
+        #expect(field.string == "maybe s")
+        for _ in 0..<2 {
             time = board.fingers.deadline ?? .nan
             board.fingers.tick(time)
         }

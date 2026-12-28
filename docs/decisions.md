@@ -378,10 +378,17 @@ With the last step of the training, on the reporting half, simulated typing with
   90.54 %, English 93.15 and 93.17 %, mixed 91.15 and 91.19 %, correct words broken 10.05 and 10.23, 2.08 and 2.19, 6.88 and 7.00 in 1,000. The time for a letter stayed at
   0.09 ms on the Mac. This was the folded keyboard.
   `GRIPS=40 Tools/bench taps report moved mirrored "own way" crooked` measures it, with `TUNE=shift=0` before it for without.
-- **The edge of delete and shift is the letter beside it, when that is what comes next.** An "m" that landed a little too far right took the space
-  before it away: "of migratory" became "ofigratory". Now a tap there is weighed: delete is 4 % of the keys, shift hardly any, and a letter as likely as
-  the word makes it. Not while deleting, nor when delete would take a correction back. Held there, delete deletes. On the tuning half 0.07 % of
-  the taps meant for delete would become a letter, beside 1 % that miss delete anyway.
+- **Delete always deletes, and the edge of shift is the letter beside it, when that is what comes next.** For two days the edge of delete was weighed too, since an
+  "m" that landed a little too far right took the space before it away. Then somebody got an "m" from delete, again and again. Without that rule words come out as well as
+  with it (500 sentences each, simulated, with it and as it is now: tuning half Romanian 91.36 and 91.33 %, English 92.49 and 92.54 %, mixed 92.28 % both; report half
+  88.41 % both, 92.54 and 92.49 %, 89.98 % both), so it is gone. The other way round, the letter's border on that side, never its middle, counts as delete while one deletes,
+  and after a tap that may have been meant for delete: as much as it was likely to, from where it landed and how likely the letter was there. Of 1,000 simulated taps meant for delete
+  by a thumb that lands 0.45 of a key short, 16 write a letter instead of 34, and 0.6 short 115 instead of 193, twice in a row 4 instead of 29.
+  The price is a real "m" near that border, right after another one or after a delete. At first delete weighed 4 % in both cases: of 10,000 letters "m" in rare words ("Grimm", "hmmm") by a
+  thumb that lands 0.15 of a key to the right, 421 were taken for delete, and 160 with no such rule, which lie on delete itself. As it is now they are 174, and right after a delete
+  28 instead of 154 where the thumb lands well. (`DeleteTests` draws taps of its own and gets 146 and 20 for these two.) Held on there, it takes letters and never whole words.
+  The rule that puts back what an accidental delete took (`StrayDelete`) keeps its 4 %: with less it was quicker to put back what was deleted on purpose. The sentences in which
+  words are deleted on purpose don't show it, both halves came out the same to within three words.
 - **After a comma or another sign comes a space**, so a tap on the lower quarter of the signs over the space bar is one ("heart,!Kimberly"). Never the same
   sign again, and not after delete.
 - **The app shows where the taps land and where the borders went**, on a white empty keyboard, with how many taps hit the right key as drawn and with
@@ -641,10 +648,14 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
   it; of a few choices one key is down, as on an old radio; an amount is a knob; what was learned is on dark displays. A key
   that can do nothing now is pale and keeps its place. Lists stay where rows are deleted or moved: the words, the log and the action keys. `App/Panel`
   has all the parts. The heat map is as it was, on request.
-- **A knob in a list opens a large one**, with the page out of focus behind it, and only that one turns. In the list nobody could tell a finger that turns from one that
-  scrolls: knobs changed while scrolling, and did nothing when they were meant. Now a tap, a short rest or a circle opens it, and a finger that goes up or down only
-  scrolls: 0 of 2000 scrolling fingers opened one, and 11 of 2000 circles didn't (simulated). The finger that opened it can go on turning. The strength of the haptics is
-  felt while it changes, as hard as the knob says.
+- **A knob in a list grows where it is**, while a finger turns it, with the page out of focus around it. It turns from the first move. For a while a tap, a rest or a circle
+  opened a large one in the middle of the page: the finger was then far from what it turned, and the list had scrolled before. What tells a turn from a scroll is how fast it is:
+  only a finger that goes more up or down than sideways, faster than 320 points a second, scrolls, and the list waits until that is clear, 8 to 18 points. What the finger did until then is
+  not lost. Of 2,000 simulated fingers that turn, the list moved first under 1,449 before and under none now, and of 2,000 that scroll fast, leaning up to 34 degrees, one turns a knob. Who
+  scrolls slowly with the finger on a knob does turn it. A tap opens it too, and then it stays until one taps beside it, or a moment after it was turned if there is nothing to try. The
+  strength of the haptics is felt while it changes, as hard as the knob says.
+- **A knob that can't be turned now says why, and what would help**, on a dark display under it (`MissingDisplay`). Touched all the same, the knob gives way a little and springs back,
+  the phone gives the vibration of a warning, and the display lights up. A gray line under the plate was too easy to miss.
 - **The compact halves are set on the real keyboard**, on the open phone. The small keyboard beside the settings grows to where iOS shows the real one, which takes its place, and
   shrinks back afterwards (`KeyboardFlight`). Nothing of the app can lie over a keyboard, so it stays under it until that is drawn, in the same place. With Reduce Motion iOS lets the
   keyboard slide in as always.
@@ -740,6 +751,8 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
   | Both in one phrase, 32 | 53 % | 75 % |
 
   Half the answers came within 0.74 s on this Mac's Wi-Fi, 95 % within 1.5 s. Real people's short phrases, and the phone, were not measured.
+  The app says that the cloud is more accurate than the phone. In these phrases it was, 168 of 199 beside 141, but all of that comes from Romanian and from both languages in one phrase.
+  In English alone there is no difference.
 - **A language model can clean up what the cloud heard**: "um", false starts, "at seven, no, at eight", slips. It is off, and asked for apart, since the words then go to one more
   company, OpenAI, as text. Only what was just dictated is sent, nothing around it. It needs a key from OpenRouter, and each request allows only OpenAI and only if nothing is kept. Rules of our
   own that strike out "um" were built and thrown away the same day: they would hit real words too. GPT-6 Luna did best of three models on 14 sentences, and a thousand cost about 3 cents.

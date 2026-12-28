@@ -191,6 +191,7 @@ extension TypingEngine {
     public mutating func accept(_ suggestion: Suggestion, in document: some TextDocument) -> Bool {
         let logged = begins(.pick(suggestion))
         defer { if logged { ends() } }
+        stopsDeleting()
         attach(document)
         guard makeSure(of: document) else { return false }
         if defersSuggestions && suggestion.kind != .literal {
@@ -318,6 +319,7 @@ extension TypingEngine {
     public mutating func accept(emoji: String, in document: some TextDocument) {
         let logged = begins(.pickEmoji(emoji))
         defer { if logged { ends() } }
+        stopsDeleting()
         attach(document)
         guard makeSure(of: document) else { return }
         guard !defersSuggestions || !suggestionsAreStale && emojiSuggestions.contains(emoji) else { return }
@@ -393,8 +395,10 @@ extension TypingEngine {
         }
         // Whoever deletes goes on deleting, and after a correction delete takes it back.
         if layer == .letters, !isDeleting, revert?.isCommitted(before: text.before) != true {
-            map?.edges = (KeyMap.edgeOdds.delete, wordForKeys?.isEmpty == false ? KeyMap.edgeOdds.shift : KeyMap.edgeOdds.shiftFirst)
+            map?.shift = wordForKeys?.isEmpty == false ? KeyMap.edgeOdds.shift : KeyMap.edgeOdds.shiftFirst
         }
+        // Who fell short of delete tries again.
+        if layer == .letters, isDeleting || missedDelete > 0 { map?.delete = isDeleting ? KeyMap.edgeOdds.delete : missedDelete }
         return map
     }
 

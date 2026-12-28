@@ -6,7 +6,9 @@ import SwiftUI
 /// its place afterwards. Nothing of ours can lie over the real one, whatever the level of its window.
 @Observable final class KeyboardFlight {
     /// Where the small one is, in the window. nil while none is seen.
-    var home: CGRect?
+    fileprivate(set) var home: CGRect?
+    /// Whose place that is. When the phone opens or closes, the new page comes before the old one goes.
+    @ObservationIgnored fileprivate var owner: UUID?
     /// What it shows: the words, as the page has them.
     var words: [Suggestion] = []
     /// It left its place.
@@ -69,14 +71,15 @@ extension View {
 
 private struct Home: ViewModifier {
     var words: [Suggestion]
+    @State private var id = UUID()
     @Environment(KeyboardFlight.self) private var flight
 
     func body(content: Content) -> some View {
         content
             .opacity(flight.isAway ? 0 : 1)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if !flight.isAway { flight.home = $0 } }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if !flight.isAway { (flight.home, flight.owner) = ($0, id) } }
             .onAppear { flight.words = words }
-            .onDisappear { flight.home = nil }
+            .onDisappear { if flight.owner == id { flight.home = nil } }
     }
 }
 

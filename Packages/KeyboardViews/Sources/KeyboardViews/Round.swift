@@ -30,6 +30,22 @@ struct Round {
         return atan2(one.dx * two.dy - one.dy * two.dx, one.dx * two.dx + one.dy * two.dy)
     }
 
+    /// Whether they are a piece of a circle around this point, and not a line that passes it: a line stays between its ends.
+    func bends(around middle: CGPoint) -> Bool {
+        guard let first = points.first, let last = points.last else { return false }
+        let (far, now) = (hypot(first.x - middle.x, first.y - middle.y), hypot(last.x - middle.x, last.y - middle.y))
+        let angle = abs(angle(around: middle)), long = hypot(last.x - first.x, last.y - first.y)
+        // Close to the middle every line is a large angle.
+        guard min(far, now) > 16, angle > 0.7, long > 1 else { return false }
+        let (dx, dy) = ((last.x - first.x) / long, (last.y - first.y) / long)
+        // How far a point is from the line between both ends, to its left.
+        func off(_ point: CGPoint) -> Double { (point.x - first.x) * dy - (point.y - first.y) * dx }
+        let side = off(middle) > 0 ? -1.0 : 1
+        let out = points.reduce(0) { max($0, off($1) * side) }
+        let round = (far + now) / 2 * (1 - cos(min(angle, .pi) / 2))
+        return out > max(3, 0.5 * round)
+    }
+
     /// The circle nearest to these points. nil while they could still be anything else.
     var circle: (middle: CGPoint, radius: Double)? {
         guard points.count >= 8 else { return nil }

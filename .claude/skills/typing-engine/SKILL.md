@@ -46,12 +46,14 @@ Most bad fixes come from changing one stage to repair another. Say which stage f
 - The limit that keeps every key usable: **a tap in the middle of a key always types that key** (`KeyMap.key`). Hex also lets no center move more than about a
   third of a key; ours has that only for the shifts (`Shift.most`). The corrector reads the centers without passing through `KeyMap`, so whatever moves
   keys that nobody has tapped needs a limit of its own.
-- Delete and shift take the letters beside them away: an "m" on delete's edge deleted the space before it, which breaks two words. Their edges have
-  odds of their own (`KeyMap.edgeOdds`). Held there, delete still has to delete, and after a delete the next tap is most likely another one.
-  The next letter isn't known yet when the finger lands, so many still delete. The finished word knows better: `StrayDelete` puts the letter in and what
+- **A tap on delete deletes, always.** Its edge was the letter beside it for two days, when that was likelier: words came out no better, and somebody got an "m" from
+  delete again and again. Only shift's edge is weighed (`KeyMap.edgeOdds`). The other way round, the border of the letter beside delete is weighed while
+  deleting, and after a tap that fell short as much as that one was likely meant for delete. A fixed weight took the second "m" of "Grimm" and the one before it. Measure both mistakes, with
+  rare words too (`DeleteTests`): delete that writes, and "mm" that deletes.
+- Delete takes the letter beside it away: an "m" on its edge deleted the space before it, which breaks two words. The finished word knows better: `StrayDelete` puts the letter in and what
   was deleted back, only after a single delete near a letter. The `mended` suites delete on purpose, and nothing of that may come back.
 - What the next letter is likely to be may shift the borders a little, never past that middle.
-- The map for the next tap is made in the background after each letter. A touch only looks it up.
+- The map for the next tap is made right after each letter, before the suggestions, which wait. A touch only looks it up.
 
 ## What teaches it
 

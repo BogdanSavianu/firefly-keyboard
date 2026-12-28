@@ -111,6 +111,8 @@ public struct TypingEngine {
     public var deleteTap: (x: Double, y: Double)?
     /// Ours: the last key was delete.
     private(set) var isDeleting = false
+    /// Ours: how likely the last tap was meant for delete, though it wrote a letter.
+    private(set) var missedDelete = 0.0
     var revert: Revert?
     /// Ours: the corrections that still stand, the last one last.
     var changes: [Change] = []
@@ -150,6 +152,8 @@ public struct TypingEngine {
         deleteTap = nil
         if action == .delete { typing.strayDelete = nil }
         isDeleting = action == .delete
+        missedDelete = 0
+        if case .character = action, layer == .letters, let tap, let grid = corrector?.grid { missedDelete = keyMap?.chanceOfDelete(atX: tap.x, y: tap.y, in: grid) ?? 0 }
         switch action {
         case .shift:
             shift = shift == .off ? .on : .off
@@ -613,6 +617,7 @@ public struct TypingEngine {
     }
 
     mutating func moveCaret(by offset: Int, in document: some TextDocument) {
+        stopsDeleting()
         history.clear()
         document.moveCursor(by: offset)
         log?.note(.move(offset))
@@ -747,6 +752,7 @@ public struct TypingEngine {
             leaveVisited(known)
             deleteHeld = false
             deleteSlide = nil
+            stopsDeleting()
             if text.isEmpty, !sessionEnded {
                 keepWord(in: known)
                 corrector?.forgetContext()
@@ -932,6 +938,7 @@ public struct TypingEngine {
     public mutating func leaveField() {
         let logged = begins(.leaveField)
         defer { if logged { ends() } }
+        stopsDeleting()
         finishDraft(sent: false)
         corrector?.forgetContext()
         text = TextState()
@@ -983,6 +990,9 @@ public struct TypingEngine {
         defer { dictations = [] }
         return dictations
     }
+
+    /// Ours: what comes next has nothing to do with the last key.
+    mutating func stopsDeleting() { (isDeleting, missedDelete) = (false, 0) }
 
     mutating func forgetWord() {
         lastSpace = nil

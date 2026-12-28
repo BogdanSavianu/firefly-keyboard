@@ -66,6 +66,7 @@ struct Panels<Content: View>: View {
                     .padding(.bottom, 28)
                     .frame(maxWidth: .infinity)
             }
+            .environment(\.scrollsTo) { id in withAnimation { reader.scrollTo(id) } }
             .scrollDismissesKeyboard(.interactively)
             .onPreferenceChange(WrittenIn.self) { writtenIn = $0 }
             // iOS makes room for a keyboard of its own height, and ours is taller a moment later.
@@ -74,6 +75,11 @@ struct Panels<Content: View>: View {
             }
         }
     }
+}
+
+extension EnvironmentValues {
+    /// Shows something in `Panels` that has this id, if it is not seen.
+    @Entry var scrollsTo: (UUID) -> Void = { _ in }
 }
 
 extension View {

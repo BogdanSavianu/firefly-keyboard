@@ -83,7 +83,7 @@ struct UnlockView: View {
         case .look: "Every other look comes with it."
         case .artisan: "Every look comes with them."
         case .ownLook: "Every look and artisan key comes with them."
-        case .cloud: "For when you mix your languages."
+        case .cloud: "You talk. It writes clean text."
         case .ended: "What you made is kept, and comes back when you unlock it."
         }
     }
@@ -138,7 +138,7 @@ struct UnlockView: View {
     @ViewBuilder private var cloud: some View {
         Plate(columns: 1) {
             Display {
-                Label("Two languages in one sentence", systemImage: "waveform")
+                Label("More accurate than on the phone", systemImage: "checkmark.seal")
                 Label("Leaves out “um” and slips", systemImage: "wand.and.sparkles")
                 Label("Every look and artisan key", systemImage: "paintpalette")
             }

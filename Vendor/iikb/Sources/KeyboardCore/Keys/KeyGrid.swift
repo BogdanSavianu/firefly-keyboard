@@ -236,6 +236,18 @@ public struct KeyGrid: Sendable {
         return dx <= pitch.x / 4 && dy <= pitch.y / 4
     }
 
+    /// Ours: where delete is.
+    var delete: (row: Int, key: Int)? {
+        for (row, keys) in rows.enumerated() { if let key = keys.firstIndex(where: { $0.key.action == .delete }) { return (row, key) } }
+        return nil
+    }
+
+    /// Ours: whether a tap beside delete is close enough to have been meant for it.
+    func isNearDelete(x: Double, y: Double) -> Bool {
+        guard let place = delete, case let cell = cell(of: rows[place.row][place.key].frame) else { return false }
+        return cell.x - x <= pitch.x * 0.4 && x < cell.x + cell.width && y >= cell.y && y <= cell.y + cell.height
+    }
+
     /// Whether a key labeled `label` touches one labeled `other`, corners included: where a thumb that misses the
     /// other lands.
     func touches(_ label: String, _ other: String) -> Bool {

@@ -441,43 +441,147 @@ extension ViewTests {
             #expect(choice.level == 0 && choice.accessibilityTraits.contains(.notEnabled))
         }
 
-        /// A finger that scrolls the settings turned the knobs it went over, and one that meant to turn them scrolled.
-        @Test func onlyAFingerThatMeansItOpensAKnob() {
+        /// A finger that scrolls the settings turned the knobs it went over, and one that meant to turn them scrolled. They differ in how fast they go.
+        @Test func onlyAFingerThatMeansItTurnsAKnob() {
             typealias Way = KnobGrip.Way
-            func meaning(_ points: [CGPoint]) -> Way.Meaning {
-                var way = Way(from: points[0])
-                for point in points.dropFirst() { way.add(point) }
-                return way.meaning
-            }
             var chance = Dice(seed: 3)
             func near() -> Double { .random(in: -0.6...0.6, using: &chance) }
-            #expect(meaning([.zero, CGPoint(x: 3, y: -5)]) == .unclear)
-            #expect(meaning((0...20).map { CGPoint(x: Double($0) * 2, y: Double($0) * 0.3) }) == .knob, "sideways")
+            /// - Parameters fast: its speed, in points a second; first: the share of that it lands with; soon: seconds until it has it.
+            func finger(fast: Double, first: Double, soon: Double, long: Double, _ place: (Double) -> CGPoint) -> (way: Way, isKnob: Bool) {
+                var (far, time) = (0.0, 0.0)
+                var way = Way(from: place(0), at: 0)
+                while far < long, way.meaning == .unclear {
+                    time += 1 / 120
+                    // One that rests, or nearly.
+                    if time > 0.15 { return (way, true) }
+                    far += fast * (first + (1 - first) * min(time / soon, 1)) / 120
+                    let at = place(far)
+                    way.add(CGPoint(x: at.x + near(), y: at.y + near()), at: time)
+                }
+                return (way, way.meaning == .knob)
+            }
+            #expect(finger(fast: 100, first: 0, soon: 0.1, long: 4) { CGPoint(x: 0, y: $0) }.way.meaning == .unclear)
+            #expect(finger(fast: 900, first: 0, soon: 0.1, long: 40) { CGPoint(x: $0, y: $0 * 0.3) }.isKnob, "sideways nothing scrolls")
             var taken = 0
             for number in 0..<2000 {
-                // A thumb scrolls in a bow, up or down, fast or slowly, and sometimes back again.
-                let (radius, long) = (Double.random(in: 170...600, using: &chance), Double.random(in: 40...260, using: &chance))
-                let (side, way, lean) = (number % 2 == 0 ? 1.0 : -1, number % 4 < 2 ? 1.0 : -1, Double.random(in: -0.35...0.35, using: &chance))
-                let (steps, turnsBack) = (Int.random(in: 6...60, using: &chance), number % 3 == 0)
-                let points = (0...steps).map { step in
-                    let share = Double(step) / Double(steps)
-                    let angle = long / radius * (turnsBack ? sin(share * .pi) : share) + lean
-                    return CGPoint(x: side * radius * (cos(lean) - cos(angle)) + near(), y: way * radius * (sin(angle) - sin(lean)) + near())
+                // A thumb scrolls in a bow, up or down, and leans, up to 34 degrees.
+                let (radius, lean) = (Double.random(in: 170...600, using: &chance), Double.random(in: -0.6...0.6, using: &chance))
+                let (side, up) = (number % 2 == 0 ? 1.0 : -1, number % 4 < 2 ? 1.0 : -1)
+                let scrolls = finger(
+                    fast: .random(in: 500...2500, using: &chance), first: .random(in: 0.3...0.7, using: &chance), soon: .random(in: 0.03...0.08, using: &chance), long: 60
+                ) {
+                    let angle = $0 / radius + lean
+                    return CGPoint(x: side * radius * (cos(lean) - cos(angle)), y: up * radius * (sin(angle) - sin(lean)))
                 }
-                if meaning(points) == .knob { taken += 1 }
+                if scrolls.way.meaning != .list { taken += 1 }
             }
-            #expect(taken == 0, "of 2000 fingers that scroll")
-            var missed = 0
+            var missed = 0, latest = 0.0
             for number in 0..<2000 {
+                // Around it, or in a line.
                 let (radius, start) = (Double.random(in: 14...60, using: &chance), Double.random(in: 0...(2 * .pi), using: &chance))
-                let points = (0...40).map { step in
-                    let angle = start + (number % 2 == 0 ? 1 : -1) * 1.3 * .pi * Double(step) / 40
-                    return CGPoint(x: radius * cos(angle) + near(), y: radius * sin(angle) + near())
+                let turn = number % 2 == 0 ? 1.0 : -1
+                let turns = finger(fast: .random(in: 60...350, using: &chance), first: 0, soon: .random(in: 0.05...0.15, using: &chance), long: 60) {
+                    if number % 3 == 0 { return CGPoint(x: cos(start) * $0, y: sin(start) * $0) }
+                    let angle = start + turn * $0 / radius
+                    return CGPoint(x: radius * cos(angle), y: radius * sin(angle))
                 }
-                if meaning(points) != .knob { missed += 1 }
+                if !turns.isKnob { missed += 1 }
+                let points = turns.way.points
+                latest = max(latest, hypot(points.last!.x - points[0].x, points.last!.y - points[0].y))
             }
-            print("MEASURED two thirds of a circle on a small knob: \(missed) of 2000 did not open it, and \(taken) of 2000 that scroll did")
-            #expect(missed < 40)
+            print("MEASURED simulated fingers: \(taken) of 2000 that scroll were taken for the knob, \(missed) of 2000 that turn it were not, clear after \(latest) points at most")
+            #expect(taken < 20 && missed < 20 && latest < 20)
+        }
+
+        /// It goes as far as the finger around it, also when that isn't a perfect circle, and what the finger did before it was clear is not lost.
+        @Test func aKnobOfTheAppGoesAsFarAsTheFinger() {
+            let (window, knob) = Self.knobOfTheApp(92)
+            defer { window.isHidden = true }
+            knob.show(on: Tint(0x202020), light: LightSettings(), scale: 2, grown: 156)
+            let middle = Self.middle(of: knob)
+            func errors(_ reach: Double) -> [Double] {
+                knob.reach = reach
+                var chance = Dice(seed: 21)
+                return (0..<600).map { number in
+                    let (radius, start) = (Double.random(in: 22...75, using: &chance), Double.random(in: 0...(2 * .pi), using: &chance))
+                    let (turn, wide, slow) = (number % 2 == 0 ? 1.0 : -1, Double.random(in: -0.15...0.15, using: &chance), Double.random(in: 0.5...1.5, using: &chance))
+                    let far = Double.random(in: 0.2...0.6, using: &chance)
+                    func place(_ share: Double) -> CGPoint {
+                        let angle = start + turn * share * far * 1.5 * .pi
+                        let now = radius * (1 + wide * sin(share * slow * .pi))
+                        return CGPoint(x: middle.x + cos(angle) * now, y: middle.y + sin(angle) * now)
+                    }
+                    let begin = 0.5 - turn * far / 2
+                    knob.turn(to: begin)
+                    knob.begin(at: place(0))
+                    for step in 1...60 { knob.go(to: place(Double(step) / 60)) }
+                    knob.end(isTap: false)
+                    return abs(knob.level - begin - turn * far)
+                }.sorted()
+            }
+            let (before, now) = (errors(34), errors(156 * 0.4))
+            print("MEASURED turning around it, how far off: \(now[300]) in the middle, \(now[570]) at 95 %; with the smaller reach \(before[300]) and \(before[570])")
+            #expect(now[570] < 0.12)
+            // From anywhere on it a line up or to the right is more, and down or to the left less.
+            var chance = Dice(seed: 22)
+            var wrong = 0
+            for number in 0..<600 {
+                let (far, start) = (Double.random(in: 0...45, using: &chance), Double.random(in: 0...(2 * .pi), using: &chance))
+                let (lean, long, radius) = (Double.random(in: -0.25...0.25, using: &chance), Double.random(in: 40...80, using: &chance), Double.random(in: 200...600, using: &chance))
+                let angle = Double(number % 4) * .pi / 2 + lean
+                knob.turn(to: 0.5)
+                func place(_ share: Double) -> CGPoint {
+                    let (on, off) = (long * share, long * share * long * share / 2 / radius)
+                    return CGPoint(x: middle.x + cos(start) * far + cos(angle) * on - sin(angle) * off, y: middle.y + sin(start) * far + sin(angle) * on + cos(angle) * off)
+                }
+                knob.begin(at: place(0))
+                for step in 1...50 { knob.go(to: place(Double(step) / 50)) }
+                knob.end(isTap: false)
+                // Right, down, left, up.
+                if (knob.level - 0.5) * [1.0, -1, -1, 1][number % 4] <= 0 { wrong += 1 }
+            }
+            print("MEASURED lines from anywhere on it: \(wrong) of 600 turned it the wrong way")
+            #expect(wrong < 60)
+        }
+
+        /// One that can't be turned now says so to whoever touches it, and leaves the list to whoever scrolls.
+        @Test func aPaleKnobRefuses() {
+            var (opened, refused) = (0, 0)
+            for isPale in [false, true] {
+                for move in [CGPoint(x: 0, y: 0), CGPoint(x: 30, y: 0), CGPoint(x: 0, y: 60)] {
+                    let listed = ListedKnob()
+                    listed.isPale = isPale
+                    (listed.opens, listed.refused) = ({ opened += 1 }, { refused += 1 })
+                    let (grip, finger) = (listed.gestureRecognizers!.first!, Finger())
+                    grip.touchesBegan([finger], with: UIEvent())
+                    if move != .zero {
+                        (finger.at, finger.time) = (move, finger.time + 0.1)
+                        grip.touchesMoved([finger], with: UIEvent())
+                    }
+                    grip.touchesEnded([finger], with: UIEvent())
+                }
+            }
+            #expect(opened == 2 && refused == 2)
+        }
+
+        /// The small one follows the large one that a finger turns, and must not turn that one once more.
+        @Test func aKnobThatIsTurnedIsLeftAlone() {
+            let (window, small) = Self.knobOfTheApp(92)
+            defer { window.isHidden = true }
+            let large = KnobView()
+            large.frame = CGRect(x: 100, y: 300, width: 204, height: 204)
+            window.rootViewController!.view.addSubview(large)
+            large.show(on: Tint(0x202020), light: LightSettings(), scale: 2, room: 24)
+            small.twin = large
+            small.turn(to: 0.3)
+            #expect(large.level == 0.3)
+            large.turned = { level, _ in small.turn(to: level - 0.05) }
+            let middle = Self.middle(of: large)
+            func place(_ share: Double) -> CGPoint { CGPoint(x: middle.x + cos(share * .pi) * 60, y: middle.y + sin(share * .pi) * 60) }
+            large.begin(at: place(0))
+            for step in 1...30 { large.go(to: place(Double(step) / 60)) }
+            #expect(abs(large.level - 0.3 - 1.0 / 3) < 0.05, "a quarter of the way around is a third of all of it")
+            large.end(isTap: false)
         }
 
         @Test func aFastCircleTurnsTheLargeKnob() {
