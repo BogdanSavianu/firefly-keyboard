@@ -993,7 +993,7 @@ public final class KeyboardView: UIView {
             size: CGSize(width: drawn.width, height: drawn.height),
             print: Print(face, letterSize: letterSize, labelSize: labelSize, top: top, style: style, rises: room?.rises ?? 0),
             isDimmed: face.isDimmed, colors: colors, opacity: Look.opacity(style.material), form: form,
-            shape: shape, isDark: theme.isDark, radius: outline.radius, artisan: artisan,
+            shape: shape, isDark: theme.isDark, radius: outline.radius, shine: style.shine, artisan: artisan,
             smiles: key.action == .space && style.housing?.smiles == true && drawn.width > (face.corner == nil && picking?.uses[name] == nil ? 60 : 170))
     }
 

@@ -14,10 +14,10 @@ struct KeysPart: View {
                 Tile(title: form.title, isChosen: style.form == form) { choose(form) } picture: { picture { $0.choose(form) } }
             }
         }
-        if style.form == .flat {
-            Panel(title: "Material", columns: 3) {
-                KeyChoices(values: KeyboardModel.Settings.Material.allCases, chosen: $style.material) { $0.title }
-            }
+        Panel(title: "Material", columns: 3) {
+            if style.form == .flat { KeyChoices(values: KeyboardModel.Settings.Material.allCases, chosen: $style.material) { $0.title } }
+            // In steps, or all keys are drawn again for what nobody can see.
+            Knob(title: "Shine", value: Binding { style.shine } set: { style.shine = ($0 * 50).rounded() / 50 }).wholeRow()
         }
         Panel(title: "Space") {
             Knob(title: "Around the keys", value: $style.spacing.margin, range: Spacing.margins)

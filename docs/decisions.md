@@ -479,6 +479,8 @@ With the last step of the training, on the reporting half, simulated typing with
   chooses counts for both, but a print only where it can be read (3 to 1). Colors can also hold it to one side. What was changed on the two before is
   joined by itself: Night's choice wins where both had one (`joinNightAndDay`). White in the dark together with black in light mode can't be had anymore.
 - **Gelato's case is dark while the phone is.** A white one shines at night. A color somebody chooses for it is the same by day and by night.
+- **How shiny the keys are is a knob, for each look** (`Style.shine`). In the middle they are as they always were. Below that they lose the light on their edges and in the hollow, down to
+  matte plastic, which keeps a third of what falls on it from above, or one would no longer see its shape. Above it a window shines on their tops. Taffy begins at 15 %: on request, it was too shiny.
 - **Pastel plastic turns deeper in the shade, not darker.** With black in it, the sides of pastel keys looked brown (`Tint.inShade`).
 - **Taffy's case is a stack of boards**, and each looks out from behind the one before it along a wave. They go around the keyboard. Only
   with the narrowest margin on the turned phone there is no room for that at the sides, and they are cut straight there: waves above and below alone
@@ -557,6 +559,8 @@ With the last step of the training, on the reporting half, simulated typing with
   opened in 4 ms instead of 1.1 (Mac), and was less like the drawing.
 - **Nothing is written on an artisan key**, no letter, no number and no word on the space bar. A small letter in the corner was tried and looked like a
   mistake in the picture. The Typing page still shows there what each key does.
+- **They can be the same on every look** (`Settings.sharedArtisans`). The key for it has a piece of each keyboard on it: pressed, the artisan drops onto all of them, and a look that takes none
+  goes pale. Changed on one look, they change on all. Each look keeps its own for when that is switched off, and the one it is switched off on keeps what is seen there.
 - **A picture is opened and cut once**, for the key, and the light takes its shape from what was drawn. Taffy opens in 32 ms, with 17 artisans, the space
   bar among them, in 60 (simulator). Before, without the space bar, 16 took 57.
 

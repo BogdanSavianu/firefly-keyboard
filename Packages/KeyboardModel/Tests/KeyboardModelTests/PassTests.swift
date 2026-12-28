@@ -54,6 +54,18 @@ import Testing
         #expect(settings == used && settings.inForce(at: now) == used)
     }
 
+    /// Shared ones are seen on the looks that are locked with them, and on no free one.
+    @Test func sharedArtisansAreLockedToo() {
+        var settings = used
+        settings.keep(settings.dressed(settings.style("taffy")!), sharing: true)
+        settings.pass = Pass()
+        let shown = settings.inForce(at: now)
+        #expect(shown.gallery.allSatisfy { $0.artisans == ($0.isPaid ? ["return": .burger] : [:]) })
+        settings.pass = Pass(isSubscribed: true)
+        #expect(settings.inForce(at: now).gallery.allSatisfy { $0.artisans == ["return": .burger] })
+        #expect(settings.style("night")?.artisans == ["a": .koi, "space": .coral])
+    }
+
     @Test func aLookChosenMeanwhileIsOnlyForMeanwhile() throws {
         var settings = used
         settings.pass = Pass()

@@ -107,6 +107,26 @@ extension ViewTests {
             }
         }
 
+        /// Every look, matte to wet: Tools/look <simulator id> <folder> drawShine.
+        @Test(.enabled(if: folder != nil)) func drawShine() throws {
+            let folder = try #require(Self.folder)
+            for style in Style.made {
+                for shine in [0, 0.15, 0.3, 0.5, 0.75, 1] {
+                    var settings = Settings()
+                    (settings.capitalizes, settings.look) = (false, style.id)
+                    settings.style.shine = shine
+                    let view = KeyboardView(document: Nowhere(), settings: settings)
+                    view.overrideUserInterfaceStyle = .light
+                    view.updateTraitsIfNeeded()
+                    view.samples = ["i", "and", "the"].map { Suggestion($0, .candidate) }
+                    view.frame = CGRect(x: 0, y: 0, width: 452, height: 200)
+                    view.layoutIfNeeded()
+                    view.fitItsKeys()
+                    try #require(view.picture(scale: 2)?.pngData()).write(to: URL(filePath: "\(folder)/shine-\(style.id)-\(Int(shine * 100)).png"))
+                }
+            }
+        }
+
         /// The open phone's halves, wide to compact: Tools/look <simulator id> <folder> drawHalves.
         @Test(.enabled(if: folder != nil)) func drawHalves() throws {
             let folder = try #require(Self.folder)

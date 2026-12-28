@@ -21,7 +21,7 @@ public enum LookPicture {
             top: CGSize(width: drawn.width - 2 * shape.side, height: drawn.height - shape.top - shape.bottom), style: style)
         let cap = Cap(
             size: CGSize(width: drawn.width, height: drawn.height), print: print, isDimmed: false, colors: colors, opacity: Look.opacity(style.material),
-            form: form, shape: shape, isDark: theme.isDark, radius: radius)
+            form: form, shape: shape, isDark: theme.isDark, radius: radius, shine: style.shine)
         var caps = Caps()
         caps.scale = scale * height / metrics.keyHeight
         guard let blank = caps.blank(of: cap) else { return nil }

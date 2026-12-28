@@ -732,6 +732,62 @@ import Testing
         #expect(settings.styles.isEmpty)
     }
 
+    @Test func shineIsKept() throws {
+        #expect(Style.made.allSatisfy { ($0.shine < Style.usualShine) == ($0.id == "taffy") })
+        var settings = Settings()
+        var (night, taffy) = (Style.night, Style.taffy)
+        night.shine = 0.8
+        settings.keep(night)
+        // As it comes, it is not kept.
+        settings.keep(taffy)
+        var kept = try read(String(decoding: JSONEncoder().encode(settings), as: UTF8.self))
+        #expect(kept.styles == [night] && kept.style("taffy") == .taffy)
+        taffy.shine = Style.usualShine
+        settings.keep(taffy)
+        settings.keep({ var mine = Style.taffy.copy(named: "Mine"); mine.shine = 1; return mine }())
+        kept = try read(String(decoding: JSONEncoder().encode(settings), as: UTF8.self))
+        #expect(kept.gallery.map(\.shine) == [0.8, 0.5, 0.5, 0.5, 0.5, 1])
+        #expect(!taffy.isOriginal(.keys) && taffy.isOriginal(.colors))
+        taffy.reset(.keys)
+        #expect(taffy == .taffy)
+        // A copy from before there was shine is as shiny as what it was made from, and nothing is shinier than wet.
+        let old = try read(#"{"look":"mine","styles":[{"id":"mine","name":"Mine","origin":"taffy"},{"id":"wet","name":"Wet","shine":7}]}"#)
+        #expect(old.style("mine")?.shine == Style.taffy.shine && old.style("wet")?.shine == 1)
+    }
+
+    /// The same artisans on every look, and each look's own again afterwards.
+    @Test func artisansCanBeShared() throws {
+        var settings = Settings()
+        var (taffy, gelato) = (Style.taffy, Style.gelato)
+        (taffy.artisans, gelato.artisans) = (["j": .tabby], ["space": .koi])
+        settings.keep(taffy)
+        settings.keep(gelato)
+        settings.keep(taffy, sharing: true)
+        settings = try read(String(decoding: JSONEncoder().encode(settings), as: UTF8.self))
+        #expect(settings.inForce().gallery.allSatisfy { $0.artisans == ["j": .tabby] })
+        #expect(settings.inForce().style("typewriter")?.artisan(on: "j") == nil, "it takes none")
+        #expect(settings.style("gelato") == gelato && settings.style("night") == .night, "each keeps its own")
+
+        // Changed on one, it is changed on all.
+        var shown = settings.dressed(gelato)
+        #expect(shown.artisans == ["j": .tabby])
+        shown.put(.donut, on: "a")
+        settings.keep(shown, sharing: true)
+        #expect(settings.inForce().gallery.allSatisfy { $0.artisans == ["j": .tabby, "a": .donut] })
+        #expect(settings.style("gelato") == gelato && settings.style("taffy") == taffy)
+        // A new look has them for its own too.
+        settings.keep(settings.dressed(.night).copy(named: "Mine"), sharing: true)
+        #expect(settings.gallery.last?.artisans == ["j": .tabby, "a": .donut])
+
+        // No longer shared, they stay where that was said.
+        settings.keep(settings.dressed(taffy), sharing: false)
+        #expect(settings.inForce().style("taffy")?.artisans == ["j": .tabby, "a": .donut])
+        #expect(settings.inForce().style("gelato") == gelato && settings.inForce().style("night") == .night)
+        #expect(settings.inForce() == settings)
+        // An artisan of a newer version doesn't cost the others.
+        #expect(try read(#"{"look":"taffy","version":1,"sharedArtisans":{"j":"cat-tabby","k":"unicorn"}}"#).sharedArtisans == ["j": .tabby])
+    }
+
     /// One part that a newer version wrote doesn't cost the rest of the look, and one broken look not the others.
     @Test func looksFromAnotherVersionKeepWhatTheyCan() throws {
         let saved = #"{"look":"mine","styles":[{"name":"no id"},{"id":"mine","name":"Mine","form":"hexagon","letters":{"cap":{"red":1,"green":0,"blue":0},"legend":{"red":1,"green":1,"blue":1}},"housing":{"color":{"red":0,"green":0,"blue":1},"finish":"marble"}}]}"#

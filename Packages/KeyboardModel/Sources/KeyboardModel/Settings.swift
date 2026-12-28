@@ -50,6 +50,8 @@ public struct Settings: Codable, Hashable, Sendable {
     public var lightLook: String?
     /// One's own looks, and those of ours that were changed, in place of the original.
     public var styles: [Style] = []
+    /// The artisan keys of all looks, by key, where they are the same on every one. Each look keeps its own meanwhile.
+    public var sharedArtisans: [String: Artisan]?
     /// Another look each time the keyboard opens.
     public var isCircus = false
     /// A word of one's own, small on the space bar.
@@ -131,6 +133,7 @@ public struct Settings: Codable, Hashable, Sendable {
                 keep(style)
             }
         }
+        sharedArtisans = (read(.sharedArtisans, nil) as [String: String]?)?.compactMapValues(Artisan.init)
         isCircus = read(.isCircus, standard.isCircus)
         spaceText = String(read(.spaceText, standard.spaceText).prefix(Self.spaceTextLength))
         let known = read(.languages, standard.languages).filter { KeyboardLanguage.named($0) != nil }.prefix(KeyboardLanguage.mostAtOnce)
@@ -230,6 +233,24 @@ public struct Settings: Codable, Hashable, Sendable {
         } else {
             styles.append(style)
         }
+    }
+
+    /// Keeps a look that was changed in the app, where it had the artisans of all looks if they are shared.
+    /// - Parameter sharing: whether its artisans are on every look from now on.
+    public mutating func keep(_ style: Style, sharing: Bool) {
+        var style = style
+        // Its own come back when they are no longer shared.
+        let own = sharing && sharedArtisans != nil ? self.style(style.id)?.artisans : nil
+        sharedArtisans = sharing ? style.artisans : nil
+        if let own { style.artisans = own }
+        keep(style)
+    }
+
+    /// A look with the artisans it has now, its own or those of all.
+    public func dressed(_ style: Style) -> Style {
+        var style = style
+        if let sharedArtisans { style.artisans = sharedArtisans }
+        return style
     }
 
     /// Deletes one's own look, or takes back the changes to one of ours.

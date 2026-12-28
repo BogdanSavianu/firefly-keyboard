@@ -21,6 +21,7 @@ extension Style {
         (housing.hasScrews, housing.smiles) = (true, true)
         ($0.housing, $0.plate) = (housing, Tint(0x35131F))
         $0.color("space", 0x9BBDE2, 0x16324A)
+        $0.shine = 0.15
     }
 
     /// A pastel rainbow over a white case, or a dark one in the dark: pink in the lower left and blue in the upper right.

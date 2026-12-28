@@ -9,9 +9,13 @@ struct ArtisansPart: View {
     /// How many times wider than high that key is.
     var length = 1.0
     var isLocked: Bool
+    /// Whether they are on every look, and which looks there are.
+    @Binding var isShared: Bool
+    var gallery: [Style]
     @Environment(\.unlock) private var unlock
 
     var body: some View {
+        Plate(columns: 1) { ShareKey(style: style, gallery: gallery, isLocked: isLocked, isOn: isLocked ? .constant(false) : $isShared, buy: buy) }
         HStack {
             Text(place.map { "On \(ColorTarget.title(of: $0))" } ?? "Tap a key, then choose one.")
                 .font(.subheadline.weight(.semibold))
@@ -45,6 +49,8 @@ struct ArtisansPart: View {
     }
 
     private var chosen: Artisan? { isLocked ? nil : place.flatMap { style.artisans[$0] } }
+
+    private func buy() { unlock(.artisan(on: style)) { isShared = true } }
 
     private func choose(_ artisan: Artisan) {
         guard isLocked, let place else { return put(artisan) }

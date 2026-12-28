@@ -13,6 +13,8 @@ struct Cap: Hashable {
     var shape: Look.Shape
     var isDark: Bool
     var radius: Double
+    /// How shiny it is, 0 to 1.
+    var shine = Style.usualShine
     /// Made by hand, in place of what the colors and the form say. It has no print.
     var artisan: Artisan?
     /// Pressed into the cap, as on the space bar of a keyboard that is happy to see you.
@@ -27,7 +29,7 @@ struct Cap: Hashable {
         // An artisan key looks the same wherever it is, by day and by night.
         if artisan != nil {
             blank.colors = KeyColors(cap: .black, legend: .black)
-            (blank.opacity, blank.form, blank.isDark, blank.radius, blank.smiles) = (1, .flat, false, 0, false)
+            (blank.opacity, blank.form, blank.isDark, blank.radius, blank.shine, blank.smiles) = (1, .flat, false, 0, Style.usualShine, false)
         }
         return blank
     }
@@ -49,6 +51,11 @@ struct Cap: Hashable {
         CGRect(origin: .zero, size: size)
             .inset(by: UIEdgeInsets(top: shape.top, left: shape.side, bottom: shape.bottom, right: shape.side))
     }
+
+    /// How much of the usual light it throws back: none of it when it is matte.
+    fileprivate var gloss: Double { min(shine / Style.usualShine, 1) }
+    /// What it throws back besides, like something wet.
+    fileprivate var gleam: Double { max((shine - Style.usualShine) / (1 - Style.usualShine), 0) }
 
     fileprivate struct Legend: Hashable {
         var print: Print
@@ -161,7 +168,8 @@ struct Caps {
                 let lip = max(3.5 * shape.bottom / 8, 1.5)
                 let base = bounds.inset(by: UIEdgeInsets(top: 0, left: line, bottom: lip, right: line))
                 fill(context, UIBezierPath(roundedRect: base, cornerRadius: max(cap.radius - line, 1)), [(colors.cap.mixed(with: Self.shade, 0.3), 0), (colors.cap.mixed(with: Self.shade, 0.32), 1)], alpha: 1)
-                fill(context, top, [(colors.cap.mixed(with: Self.shade, 0.01), 0), (colors.cap.mixed(with: Self.shade, 0.1), 1)], alpha: 1)
+                fill(context, top, [(colors.cap.mixed(with: Self.shade, 0.045 - 0.035 * cap.gloss), 0), (colors.cap.mixed(with: Self.shade, 0.055 + 0.045 * cap.gloss), 1)], alpha: 1)
+                gleam(on: cap, in: context)
                 return
             }
             if cap.isDark, cap.opacity == 1, colors.cap.luminance < 0.05 {
@@ -171,7 +179,8 @@ struct Caps {
                 fill(context, outline, [(colors.cap.mixed(with: .black, 0.36), 0), (colors.cap.mixed(with: .black, 0.36), 0.93), (colors.cap.mixed(with: .black, 0.56), 1)], alpha: 1)
                 let base = bounds.inset(by: UIEdgeInsets(top: 0, left: 0, bottom: max(3 * shape.bottom / 8, 1.5), right: 0))
                 fill(context, UIBezierPath(roundedRect: base, cornerRadius: cap.radius), [(colors.cap.mixed(with: .black, 0.18), 0), (colors.cap.mixed(with: .black, 0.21), 1)], alpha: 1)
-                fill(context, top, [(colors.cap.mixed(with: .white, 0.02), 0), (colors.cap.mixed(with: .black, 0.16), 1)], alpha: 1)
+                fill(context, top, [(colors.cap.mixed(with: .white, 0.02 * cap.gloss), 0), (colors.cap.mixed(with: .black, 0.06 + 0.1 * cap.gloss), 1)], alpha: 1)
+                gleam(on: cap, in: context)
                 return
             }
             fill(context, UIBezierPath(roundedRect: bounds, cornerRadius: cap.radius), sides, alpha: cap.opacity)
@@ -184,8 +193,9 @@ struct Caps {
             fill(
                 context, top,
                 !isWhite
-                    ? [(colors.cap.mixed(with: .white, 0.06), 0), (colors.cap.mixed(with: .black, 0.1), 1)]
-                    : [(colors.cap.mixed(with: .white, 0.4), 0), (colors.cap.mixed(with: Self.shade, 0.06), 1)], alpha: cap.opacity)
+                    ? [(colors.cap.mixed(with: .white, 0.06 * cap.gloss), 0), (colors.cap.mixed(with: .black, 0.03 + 0.07 * cap.gloss), 1)]
+                    : [(colors.cap.mixed(with: .white, 0.4 * cap.gloss), 0), (colors.cap.mixed(with: Self.shade, 0.06), 1)], alpha: cap.opacity)
+            gleam(on: cap, in: context)
             // The room's light on the upper edge.
             context.saveGState()
             let edge = UIBezierPath(roundedRect: face.insetBy(dx: 0.3, dy: 0.3), cornerRadius: shape.radius(in: cap.radius))
@@ -193,7 +203,7 @@ struct Caps {
             context.setLineWidth(0.6)
             context.replacePathWithStrokedPath()
             context.clip()
-            let shine = [isWhite ? 0.9 : cap.isDark ? 0.13 : 0.3, 0].map { UIColor(white: 1, alpha: $0).cgColor }
+            let shine = [(isWhite ? 0.9 : cap.isDark ? 0.13 : 0.3) * cap.gloss, 0].map { UIColor(white: 1, alpha: $0).cgColor }
             if let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: shine as CFArray, locations: nil) {
                 context.drawLinearGradient(
                     gradient, start: CGPoint(x: 0, y: face.minY), end: CGPoint(x: 0, y: face.minY + cap.radius), options: [])
@@ -230,18 +240,20 @@ struct Caps {
         let shaded = color.inShade
         func shade(_ amount: Double) -> Tint { color.mixed(with: shaded, amount) }
         func bright(_ amount: Double) -> Tint { color.mixed(with: .white, amount) }
+        // A matte key still has its shape: a third of the light stays on what looks up.
+        func lit(_ amount: Double) -> Tint { bright(amount * (0.3 + 0.7 * cap.gloss)) }
         if cap.form == .circle {
             // A glass top in a metal ring of the print's color.
             let metal = cap.colors.legend
             fill(context, outline, [(metal, 0), (metal.mixed(with: .black, 0.3), 0.45), (metal.mixed(with: .black, 0.62), 1)], alpha: 1)
             let inner = UIBezierPath(roundedRect: face.insetBy(dx: -0.8, dy: -0.8), cornerRadius: face.height / 2 + 0.8)
             fill(context, inner, [(metal.mixed(with: .black, 0.75), 0), (metal.mixed(with: .black, 0.35), 1)], alpha: 1)
-            fill(context, top, [(bright(isDark ? 0.16 : 0.3), 0), (color, 0.55), (shade(0.25), 1)], alpha: 1)
+            fill(context, top, [(lit(isDark ? 0.16 : 0.3), 0), (color, 0.55), (shade(0.25), 1)], alpha: 1)
             // What the window leaves on the glass.
             context.saveGState()
             top.addClip()
             let gleam = CGRect(x: face.minX + face.height * 0.14, y: face.minY + 1.2, width: face.width - face.height * 0.28, height: face.height * 0.4)
-            gradient(context, [(1, isDark ? 0.2 : 0.55), (1, 0)], in: UIBezierPath(roundedRect: gleam, cornerRadius: gleam.height / 2))
+            gradient(context, [(1, (isDark ? 0.2 : 0.55) * cap.gloss + 0.35 * cap.gleam), (1, 0)], in: UIBezierPath(roundedRect: gleam, cornerRadius: gleam.height / 2))
             context.restoreGState()
             return
         }
@@ -264,12 +276,18 @@ struct Caps {
         }
         let (w, h) = (bounds.width, bounds.height)
         let low = cap.form == .low
-        plane([.zero, CGPoint(x: w, y: 0), CGPoint(x: r, y: t), CGPoint(x: l, y: t)], bright(isDark ? 0.1 : 0.16), bright(isDark ? 0.16 : 0.3), .zero, CGPoint(x: 0, y: t))
+        plane([.zero, CGPoint(x: w, y: 0), CGPoint(x: r, y: t), CGPoint(x: l, y: t)], lit(isDark ? 0.1 : 0.16), lit(isDark ? 0.16 : 0.3), .zero, CGPoint(x: 0, y: t))
         plane([.zero, CGPoint(x: l, y: t), CGPoint(x: l, y: b), CGPoint(x: 0, y: h)], shade(low ? 0.14 : 0.2), shade(low ? 0.3 : 0.36), .zero, CGPoint(x: 0, y: h))
         plane([CGPoint(x: w, y: 0), CGPoint(x: r, y: t), CGPoint(x: r, y: b), CGPoint(x: w, y: h)], shade(low ? 0.16 : 0.27), shade(low ? 0.34 : 0.46), .zero, CGPoint(x: 0, y: h))
         plane([CGPoint(x: 0, y: h), CGPoint(x: l, y: b), CGPoint(x: r, y: b), CGPoint(x: w, y: h)], shade(low ? 0.24 : 0.3), shade(low ? 0.44 : 0.58), CGPoint(x: 0, y: b), CGPoint(x: 0, y: h))
         // The front catches some light where it bends.
-        if !low { gradient(context, [(1, isDark ? 0.07 : 0.16), (1, 0)], in: UIBezierPath(rect: CGRect(x: l, y: b, width: r - l, height: (h - b) * 0.55))) }
+        if !low {
+            gradient(context, [(1, (isDark ? 0.07 : 0.16) * cap.gloss), (1, 0)], in: UIBezierPath(rect: CGRect(x: l, y: b, width: r - l, height: (h - b) * 0.55)))
+            if cap.gleam > 0 {
+                let line = UIBezierPath(roundedRect: CGRect(x: l + 3, y: b + 1.2, width: r - l - 6, height: (h - b) * 0.3), cornerRadius: (h - b) * 0.15)
+                gradient(context, [(1, (isDark ? 0.2 : 0.42) * cap.gleam), (1, 0.05)], in: line)
+            }
+        }
         context.restoreGState()
 
         // The top, hollow for the finger: a trough, or a bowl.
@@ -283,7 +301,7 @@ struct Caps {
         switch cap.form {
         case .round:
             let middle = CGPoint(x: face.midX, y: face.midY + face.height * 0.1)
-            let colors = [shade(isDark ? 0.2 : 0.1), color, bright(isDark ? 0.13 : 0.34)].map(\.cg)
+            let colors = [shade(isDark ? 0.2 : 0.1), color, lit(isDark ? 0.13 : 0.34)].map(\.cg)
             // As wide as the key is, so that the space bar has the bowl of a long key.
             context.translateBy(x: middle.x, y: middle.y)
             context.scaleBy(x: face.width / face.height, y: 1)
@@ -292,15 +310,16 @@ struct Caps {
                     made, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: face.height * 0.74, options: .drawsAfterEndLocation)
             }
         case .low:
-            linear(context, [(bright(isDark ? 0.07 : 0.2), 0), (color, 0.5), (shade(isDark ? 0.14 : 0.05), 1)], from: CGPoint(x: 0, y: t), to: CGPoint(x: 0, y: b))
+            linear(context, [(lit(isDark ? 0.07 : 0.2), 0), (color, 0.5), (shade(isDark ? 0.14 : 0.05), 1)], from: CGPoint(x: 0, y: t), to: CGPoint(x: 0, y: b))
         default:
             let edge = min(face.width * 0.3, 11) / face.width
             linear(
-                context, [(bright(isDark ? 0.14 : 0.34), 0), (shade(isDark ? 0.1 : 0.05), edge), (shade(isDark ? 0.14 : 0.07), 0.5), (color, 1 - edge), (bright(isDark ? 0.08 : 0.22), 1)],
+                context, [(lit(isDark ? 0.14 : 0.34), 0), (shade(isDark ? 0.1 : 0.05), edge), (shade(isDark ? 0.14 : 0.07), 0.5), (color, 1 - edge), (lit(isDark ? 0.08 : 0.22), 1)],
                 from: CGPoint(x: l, y: 0), to: CGPoint(x: r, y: 0))
-            gradient(context, [(1, isDark ? 0.05 : 0.14), (1, 0)], in: UIBezierPath(rect: CGRect(x: l, y: t, width: face.width, height: face.height * 0.45)))
+            gradient(context, [(1, (isDark ? 0.05 : 0.14) * cap.gloss), (1, 0)], in: UIBezierPath(rect: CGRect(x: l, y: t, width: face.width, height: face.height * 0.45)))
         }
         context.restoreGState()
+        gleam(on: cap, in: context)
 
         // The room's light on the edge of the top, strongest at the upper one.
         context.saveGState()
@@ -308,7 +327,7 @@ struct Caps {
         context.setLineWidth(0.7)
         context.replacePathWithStrokedPath()
         context.clip()
-        gradient(context, [(1, isDark ? 0.3 : 0.75), (1, isDark ? 0.06 : 0.2)], in: UIBezierPath(rect: face))
+        gradient(context, [(1, (isDark ? 0.3 : 0.75) * (0.12 + 0.88 * cap.gloss)), (1, (isDark ? 0.06 : 0.2) * cap.gloss)], in: UIBezierPath(rect: face))
         context.restoreGState()
         // And the end of the skirt, in the dark between the keys.
         context.saveGState()
@@ -317,6 +336,17 @@ struct Caps {
         context.setStrokeColor(UIColor(white: 0, alpha: 0.22).cgColor)
         context.strokePath()
         context.restoreGState()
+    }
+
+    /// A window in the upper half of a shiny key's top, bent with it.
+    private func gleam(on cap: Cap, in context: CGContext) {
+        guard cap.gleam > 0 else { return }
+        let face = cap.face
+        let isDark = cap.colors.cap.luminance < 0.12
+        let inset = min(face.height * 0.13, 4)
+        let window = CGRect(x: face.minX + inset, y: face.minY + inset * 0.6, width: face.width - 2 * inset, height: face.height * 0.4)
+        let radius = min(max(cap.shape.radius(in: cap.radius) - inset / 2, 2), window.height / 2)
+        gradient(context, [(1, (isDark ? 0.34 : 0.8) * cap.gleam), (1, (isDark ? 0.05 : 0.12) * cap.gleam)], in: UIBezierPath(roundedRect: window, cornerRadius: radius))
     }
 
     /// Two eyes and a mouth, cut into the plastic: dark, with light on the lower rim. Where that could not be seen they are filled with white.
