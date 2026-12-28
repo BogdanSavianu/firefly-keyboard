@@ -702,6 +702,20 @@ import UIKit
         for view in views { #expect(view.rests || view === views[2] || view.isAway) }
     }
 
+    /// iOS always said that a keyboard comes, until now. Without the word, one that is shown would stay blank.
+    @Test func aKeyboardShownWithoutAWordComesByItself() async throws {
+        let view = KeyboardView(document: Field(), settings: Settings(), waits: true)
+        view.frame = CGRect(x: 0, y: 0, width: 452, height: 320)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 452, height: 700))
+        window.addSubview(view)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        #expect(view.rests)
+        try await Task.sleep(for: .milliseconds(600))
+        view.layoutIfNeeded()
+        #expect(!view.rests && view.pictureBytes > 1_000_000)
+    }
+
     /// iOS makes keyboards it never shows, and keeps them. On the phone each had all its pictures and a light, and nobody counted them.
     @Test func aKeyboardThatIsNeverShownDrawsNothing() throws {
         var settings = Settings()

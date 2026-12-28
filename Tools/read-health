@@ -36,7 +36,7 @@ for b in builds:
         if (o := b.get(key)) and o["last"]["megabytes"] - o["first"]["megabytes"] >= 10:
             old, new = o["first"].get("kinds") or {}, o["last"].get("kinds") or {}
             grown = sorted(((new[k] - old.get(k, 0), k) for k in new), reverse=True)[:5]
-            print(f"\n{name}: {o['first']['megabytes']:.0f} to {o['last']['megabytes']:.0f} MB over {o['count']} openings, {o.get('keyboards', 1)} apps")
+            print(f"\n{name}: {o['first']['megabytes']:.0f} to {o['last']['megabytes']:.0f} MB over {o['count']} openings, {o.get('keyboards', 1)} keyboards in memory")
             print("  grew: " + ", ".join(f"{k} +{by:.0f}" for by, k in grown if by >= 1))
     if short:
         print(f"\n{name}, memory short at {local(short['date'])}: {short['first']['megabytes']:.0f} then {short['most']['megabytes']:.0f} MB, {short['left']:.0f} left, "

@@ -1524,6 +1524,16 @@ public final class KeyboardView: UIView {
         if knob != nil { Task { [weak self] in await self?.readVolume() } }
     }
 
+    /// Should iOS ever show one without saying that it comes, it would stay blank.
+    public override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard waits, window != nil else { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(200))
+            if let self, waits, window != nil { come() }
+        }
+    }
+
     /// iOS may not say that a keyboard went. When little memory is left, those that came before this one rest too, a moment later, as they
     /// may still be on their way out. A touch, or their app, wakes them.
     private func restOthers() {
