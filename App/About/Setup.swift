@@ -1,5 +1,6 @@
 import Foundation
 import KeyboardModel
+import KeyboardViews
 
 /// Whether the keyboard was turned on in the phone's settings.
 enum Setup {
@@ -15,5 +16,22 @@ enum Setup {
     /// iOS keeps the list where any app can read it. Empty if it doesn't.
     static var keyboards: PhoneKeyboards {
         PhoneKeyboards(UserDefaults.standard.stringArray(forKey: "AppleKeyboards") ?? [], app: Bundle.main.bundleIdentifier ?? "dev.savianu.keyboard")
+    }
+
+    /// Until ours is the keyboard that is open. iOS doesn't tell an app which one is, but ours answers.
+    /// - Parameter isMissing: called again and again once it took too long.
+    /// - Returns: false if nobody waits any more.
+    static func waitForFirefly(isMissing: () -> Void) async -> Bool {
+        var asked = 0
+        var isHere = false
+        Announcement.here.listen { isHere = true }
+        defer { Announcement.here.listen {} }
+        while !isHere {
+            Announcement.isAnybodyThere.post()
+            guard (try? await Task.sleep(for: .seconds(0.4))) != nil else { return false }
+            asked += 1
+            if !isHere, asked >= 5 { isMissing() }
+        }
+        return true
     }
 }

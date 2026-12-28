@@ -9,7 +9,7 @@ struct FeelSection: View {
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.scenePhase) private var phase
     @State private var haptics = KeyHaptics()
-    @State private var felt: KeyboardModel.Settings?
+    @State private var felt: KeyboardModel.Settings.Feel?
     /// The keyboard can write into our folder only with Full Access, and does so when it opens.
     @State private var hasFullAccess = true
 
@@ -28,6 +28,7 @@ struct FeelSection: View {
                         // The knob says it.
                         .accessibilityHidden(true)
                     Knob(title: "Strength", value: $model.settings.feelStrength, range: 0.1...1, clicks: false)
+                        .onChange(of: Int(model.settings.feelStrength * 25)) { haptics.knock(model.settings) }
                         .frame(maxWidth: size.isAccessibilitySize ? .infinity : 110)
                         .disabled(model.settings.feel == .off)
                 }
@@ -40,7 +41,7 @@ struct FeelSection: View {
             }
             if needsAccess { Note("Without it, the keyboard can’t play haptics.") }
         }
-        .task(id: [model.settings.feel.rawValue, String(model.settings.feelStrength)], play)
+        .task(id: model.settings.feel, play)
         .onChange(of: phase, initial: true) { hasFullAccess = Kept.health.written != nil }
     }
 
@@ -48,12 +49,10 @@ struct FeelSection: View {
 
     /// Not when the screen opens, and once a knob rests.
     private func play() async {
-        let settings = model.settings
-        guard let before = felt else { return felt = settings }
-        guard before.feel != settings.feel || before.feelStrength != settings.feelStrength,
-            (try? await Task.sleep(for: .seconds(0.15))) != nil
-        else { return }
-        felt = settings
-        haptics.sample(settings)
+        let feel = model.settings.feel
+        guard let before = felt else { return felt = feel }
+        guard before != feel, (try? await Task.sleep(for: .seconds(0.15))) != nil else { return }
+        felt = feel
+        haptics.sample(model.settings)
     }
 }

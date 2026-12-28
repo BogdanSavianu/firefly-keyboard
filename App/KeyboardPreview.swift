@@ -3,8 +3,8 @@ import KeyboardModel
 import KeyboardViews
 import SwiftUI
 
-/// The keyboard itself, typing into nothing. It is the one of the closed phone, whatever the phone is now: the open one is wide and low, and was
-/// too small beside settings. It is laid out as wide as the real one and then made smaller, so that keys and margins look as they will.
+/// The keyboard itself, typing into nothing. It is usually the one of the closed phone, whatever the phone is now: the open one is wide and low, and
+/// was too small beside settings. It is laid out as wide as the real one and then made smaller, so that keys and margins look as they will.
 struct KeyboardPreview: UIViewRepresentable {
     var settings: Settings
     /// What VoiceOver says, where it is one picture.
@@ -23,11 +23,13 @@ struct KeyboardPreview: UIViewRepresentable {
     var plays = false
     /// Smaller than there is room for, to be no higher than this.
     var highest = Double.infinity
+    /// Another one only where it becomes the real one.
+    var posture = Posture.folded
     /// A tap chooses one of these keys, and no key types.
     var picking: KeyboardView.Picking?
     var picked: (String, CGPoint) -> Void = { _, _ in }
 
-    func makeUIView(context: Context) -> Scaled { Scaled(KeyboardView(document: Nowhere(), settings: settings)) }
+    func makeUIView(context: Context) -> Scaled { Scaled(KeyboardView(document: Nowhere(), settings: settings), posture) }
 
     func updateUIView(_ view: Scaled, context: Context) {
         view.isCut = isCut
@@ -53,13 +55,14 @@ struct KeyboardPreview: UIViewRepresentable {
 
     final class Scaled: UIView {
         let keyboard: KeyboardView
+        private let posture: Posture
         var isCut = false { didSet { if isCut != oldValue { setNeedsLayout() } } }
         var plays = false { didSet { if plays != oldValue { play() } } }
         private var playing: Task<Void, Never>?
         private let fade = CAGradientLayer()
 
-        init(_ keyboard: KeyboardView) {
-            self.keyboard = keyboard
+        init(_ keyboard: KeyboardView, _ posture: Posture) {
+            (self.keyboard, self.posture) = (keyboard, posture)
             super.init(frame: .zero)
             keyboard.drawsBoard = true
             keyboard.allowsBar = false
@@ -92,11 +95,11 @@ struct KeyboardPreview: UIViewRepresentable {
         private var isDark: Bool { traitCollection.userInterfaceStyle == .dark }
 
         /// How large it really is.
-        var real: CGSize { KeyboardPreview.size(keyboard.board.settings, isDark: isDark, hasBar: keyboard.allowsBar) }
+        var real: CGSize { KeyboardPreview.size(keyboard.board.settings, posture, isDark: isDark, hasBar: keyboard.allowsBar) }
 
         /// How much of it is seen where it is cut: the rows above the letters, their first row, and some of the next, which fades.
         var cut: Double {
-            let metrics = KeyboardPreview.metrics(keyboard.board.settings, isDark: isDark)
+            let metrics = KeyboardPreview.metrics(keyboard.board.settings, posture, isDark: isDark)
             let hasBar = keyboard.allowsBar && keyboard.board.settings.suggests
             return (hasBar ? metrics.barHeight : 0) + metrics.topInset + metrics.shortRowsHeight + 1.7 * (metrics.keyHeight + metrics.rowGap)
         }
@@ -120,18 +123,19 @@ struct KeyboardPreview: UIViewRepresentable {
         }
     }
 
-    static func size(_ settings: Settings, isDark: Bool, hasBar: Bool = false) -> CGSize {
-        let metrics = metrics(settings, isDark: isDark)
+    static func size(_ settings: Settings, _ posture: Posture = .folded, isDark: Bool, hasBar: Bool = false) -> CGSize {
+        let metrics = metrics(settings, posture, isDark: isDark)
         // Without a case, iOS goes on below the plate. Here there is as much of that as beside it.
         let foot = settings.style(dark: isDark).housing == nil ? max(metrics.sideInset - 4, 0) : 0
         return CGSize(
-            width: Posture.folded.usualWidth,
+            width: posture.usualWidth,
             height: KeyboardView.height(settings, isDark: isDark, metrics: metrics, hasBar: hasBar && settings.suggests) + foot)
     }
 
-    private static func metrics(_ settings: Settings, isDark: Bool) -> Metrics {
-        let rows = (settings.tools(in: .folded).isEmpty ? 0 : 1) + (settings.showsNumberRow ? 1 : 0)
-        return Metrics(.folded, split: false, spacing: settings.style(dark: isDark).room, width: Posture.folded.usualWidth, shortRows: rows)
+    private static func metrics(_ settings: Settings, _ posture: Posture, isDark: Bool) -> Metrics {
+        let rows = (settings.tools(in: posture).isEmpty ? 0 : 1) + (settings.showsNumberRow ? 1 : 0)
+        return Metrics(
+            posture, split: settings.isSplit(posture), compact: settings.compact, spacing: settings.style(dark: isDark).room, width: posture.usualWidth, shortRows: rows)
     }
 
     private final class Nowhere: TextDocument {

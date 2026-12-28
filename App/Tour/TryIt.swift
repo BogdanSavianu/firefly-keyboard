@@ -52,7 +52,11 @@ struct TryIt: View {
             // Once the page stands still.
             try? await Task.sleep(for: .seconds(0.5))
             isWriting = true
-            await ask()
+            let isHere = await Setup.waitForFirefly {
+                // It was open before, but another one came up now.
+                if isOurs, !isSaid, practice.done.isEmpty { withAnimation(.smooth(duration: 0.3)) { isOurs = false } }
+            }
+            if isHere { show() }
         }
     }
 
@@ -68,22 +72,6 @@ struct TryIt: View {
     }
 
     private func show() { withAnimation(.smooth(duration: 0.3)) { isOurs = true } }
-
-    /// iOS doesn't tell an app which keyboard is open, but ours answers.
-    private func ask() async {
-        var asked = 0
-        var isHere = false
-        Announcement.here.listen { isHere = true }
-        defer { Announcement.here.listen {} }
-        while !Task.isCancelled, !isHere {
-            Announcement.isAnybodyThere.post()
-            try? await Task.sleep(for: .seconds(0.4))
-            asked += 1
-            // It was open before, but another one came up now.
-            if !isHere, asked >= 5, isOurs, !isSaid, practice.done.isEmpty { withAnimation(.smooth(duration: 0.3)) { isOurs = false } }
-        }
-        if isHere { show() }
-    }
 
     // MARK: What to do
 

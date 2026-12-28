@@ -136,6 +136,10 @@ teach, and no test of ours would see it.
 - On iOS 27 the system draws a round gray panel around our view, 7 points wider on each side when folded (452 of 466). **Nothing we draw outside
   our view shows**, not even with `clipsToBounds` off on every view above it, so the panel keeps its color. Leave our background clear and lay
   the keys on it [ours, simulator].
+- **An app cannot draw over an open keyboard**, not with a window of its own at any level. What should pass into the real one has to end exactly where that comes up, and
+  fade once it is drawn: on the open phone it has 16 points under it and 11 above it inside iOS's gray. While the extension loads, iOS shows a gray strip along the bottom
+  [ours, simulator].
+- `UIView.performWithoutAnimation` around `becomeFirstResponder` and `resignFirstResponder` leaves out iOS's slide [ours, simulator].
 - The height comes from the Auto Layout constraints of what is inside the input view. Do not set a frame. iikb found a plain
   height constraint on the input view ignored; Apple's documentation says to use one. [check]
 - Nothing can be drawn above the keyboard's top edge [Apple 2017]. Without a suggestion bar the top row's pop-up opens beside the key, or the

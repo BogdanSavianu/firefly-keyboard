@@ -3,7 +3,8 @@ import UIKit
 
 /// The knob beside the suggestions. A finger that draws circles turns it, clockwise up, wherever it draws them. In the app
 /// one that goes straight away also turns it up by moving up or right. Both go on past its edge. A tap turns it off, and the next one back to where it was.
-/// The app has it too, larger, for its amounts. With stops it clicks from one thing to the next, and a tap goes on by one.
+/// The app has it too, larger, for its amounts. With stops it clicks from one thing to the next, and a tap goes on by one. In a list that scrolls it is
+/// a `ListedKnob`.
 public final class KnobView: UIView {
     /// Where it is, 0 to 1.
     public private(set) var level = 0.45
@@ -55,7 +56,6 @@ public final class KnobView: UIView {
         var scale: Double
     }
     private var held: Hold?
-    private var grip: Grip?
     private struct Hold {
         enum Way { case still, unsure, along, around }
         var touch: UITouch
@@ -73,8 +73,6 @@ public final class KnobView: UIView {
         var middle: CGPoint?
         /// What it went before its circle was clear is counted, once.
         var isMadeUpFor = false
-        /// It scrolls the list, and is no tap.
-        var isTheLists = false
     }
     var isHeld: Bool { held != nil }
     /// A finger is on it.
@@ -124,59 +122,6 @@ public final class KnobView: UIView {
     public func show(on surface: Tint, light: LightSettings, scale: Double) {
         let share = min(bounds.width, bounds.height) / 2 / (Self.ring + 5)
         show(Place(middle: CGPoint(x: bounds.midX, y: bounds.midY), share: share), on: surface, light: light, closes: nil, scale: scale)
-    }
-
-    /// In a list that scrolls, a finger turns the knob only when it rested on it first or sets off sideways. Else it scrolls the list.
-    public func holdsTheList() {
-        let grip = Grip()
-        grip.cancelsTouchesInView = false
-        addGestureRecognizer(grip)
-        self.grip = grip
-    }
-
-    /// Once it has the finger, the list lets go of it.
-    final class Grip: UIGestureRecognizer {
-        /// The finger is the knob's.
-        private(set) var isFirm = false
-        private var began: CGPoint?
-        private var resting: Task<Void, Never>?
-        static let rest = Duration.milliseconds(200)
-
-        /// nil while that isn't clear. The list itself scrolls after about ten points.
-        static func turns(across: Double, down: Double) -> Bool? {
-            guard hypot(across, down) > 6 else { return nil }
-            return abs(across) > 1.5 * abs(down)
-        }
-
-        private func take() {
-            guard state == .possible, began != nil else { return }
-            (isFirm, state) = (true, .began)
-        }
-
-        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-            guard began == nil, let touch = touches.first else { return }
-            began = touch.location(in: view?.window)
-            resting = Task { [weak self] in
-                guard (try? await Task.sleep(for: Self.rest)) != nil else { return }
-                self?.take()
-            }
-        }
-
-        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-            guard state == .possible, let began, let at = touches.first?.location(in: view?.window),
-                let turns = Self.turns(across: at.x - began.x, down: at.y - began.y)
-            else { return }
-            if turns { take() } else { state = .failed }
-        }
-
-        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { state = isFirm ? .ended : .failed }
-        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { state = isFirm ? .cancelled : .failed }
-
-        override func reset() {
-            super.reset()
-            resting?.cancel()
-            (isFirm, began, resting) = (false, nil, nil)
-        }
     }
 
     /// - Parameters surface: what it stands on; closes: a piece of the case that hides the holes around it.
@@ -278,10 +223,6 @@ public final class KnobView: UIView {
     override public func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard var held, touches.contains(held.touch) else { return }
         let at = held.touch.location(in: window)
-        if let grip, !grip.isFirm {
-            if Grip.turns(across: at.x - held.began.x, down: at.y - held.began.y) != nil { self.held?.isTheLists = true }
-            return
-        }
         let (across, down) = (at.x - held.last.x, at.y - held.last.y)
         held.round.add(at)
         switch held.way {
@@ -376,7 +317,7 @@ public final class KnobView: UIView {
         self.held = nil
         // One that was held and not turned stays as it is.
         if held.way == .still, !isLarge {
-            if CACurrentMediaTime() - held.since < 0.35, !held.isTheLists { switchOff() }
+            if CACurrentMediaTime() - held.since < 0.35 { switchOff() }
         } else {
             finish()
         }
