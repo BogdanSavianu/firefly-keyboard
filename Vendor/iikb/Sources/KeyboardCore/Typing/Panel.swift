@@ -7,7 +7,7 @@ public enum Panel: String, Hashable, Sendable, CaseIterable {
     /// What you dictated.
     case transcripts
     /// The chats of the extensions you added. It opens above the bar rather than in its place, and the keys type into a
-    /// message line as they do into any field (`LineDocument`), so the engine never opens it.
+    /// message line as they do into any field, so the engine never opens it.
     case chats
     /// Your snippets: a tap types one, holding one copies or edits it, and Create Snippet keeps what you've written.
     case snippets

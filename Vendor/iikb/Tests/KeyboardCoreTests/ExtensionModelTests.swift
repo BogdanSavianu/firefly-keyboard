@@ -21,14 +21,14 @@ struct ExtensionModelTests {
     }
 
     @Test func typingEngineStripsTranscriptIDInPrivateFields() {
-        let publicDoc = LineDocument()
+        let publicDoc = TestDocument()
         var publicEngine = TypingEngine(traits: InputTraits(isPrivate: false))
         publicEngine.write(.dictated("hello", plain: "hello", id: "t-public"), in: publicDoc)
         #expect(publicDoc.text == "Hello")
         publicEngine.leaveField()
         #expect(publicEngine.takeDictations().map(\.id) == ["t-public"])
 
-        let privateDoc = LineDocument()
+        let privateDoc = TestDocument()
         var privateEngine = TypingEngine(traits: InputTraits(isPrivate: true))
         privateEngine.write(.dictated("secret", plain: "secret", id: "t-private"), in: privateDoc)
         #expect(privateDoc.text == "Secret")
@@ -37,7 +37,7 @@ struct ExtensionModelTests {
     }
 
     @Test func typingEngineWritesPlainText() {
-        let doc = LineDocument()
+        let doc = TestDocument()
         var engine = TypingEngine()
         engine.write(.text("copied clip"), in: doc)
         #expect(doc.text == "copied clip")

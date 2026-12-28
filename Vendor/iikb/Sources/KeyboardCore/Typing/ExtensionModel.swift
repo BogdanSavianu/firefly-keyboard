@@ -51,7 +51,7 @@ public struct InputStatus: Equatable, Sendable {
 }
 
 /// Pure state machine for voice input decisions (tap, arm, disarm, cancel, app-status updates, and start fallback),
-/// mirroring `KeyboardDictation` so all decisions stay unit-testable in `KeyboardCore`.
+/// so all decisions stay unit-testable in `KeyboardCore`.
 public struct VoiceInput: Equatable, Sendable {
     public struct AppStatus: Equatable, Sendable {
         public var listening: Bool

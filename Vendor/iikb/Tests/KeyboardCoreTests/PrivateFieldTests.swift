@@ -10,9 +10,9 @@ struct PrivateFieldTests {
         var engine = TypingEngine(traits: restricted)
         let corrector = Corrector(source: testLexicon)
         engine.corrector = corrector
-        engine.type("secret", in: LineDocument())
+        engine.type("secret", in: TestDocument())
         engine.update(plain)
-        let next = LineDocument()
+        let next = TestDocument()
         engine.documentChanged(next)
         #expect(!engine.canUndo)
         engine.type("public ", in: next)
@@ -25,13 +25,13 @@ struct PrivateFieldTests {
         engine.corrector = corrector
         engine.changeApp("example.chat")
         engine.log = SessionLog()
-        engine.type("first ", in: LineDocument())
+        engine.type("first ", in: TestDocument())
         engine.leaveField()
         let learned = corrector.memory
         #expect(learned.counts["first"] == 1)
         #expect(engine.log?.steps.isEmpty == false)
 
-        let field = LineDocument("borrowed")
+        let field = TestDocument("borrowed")
         engine.update(restricted)
         engine.documentChanged(field)
         for character in " alpha  bravo" {
@@ -60,7 +60,7 @@ struct PrivateFieldTests {
         #expect(engine.log == nil)
 
         engine.update(plain)
-        engine.type("after ", in: LineDocument())
+        engine.type("after ", in: TestDocument())
         #expect(corrector.memory.counts == ["first": 1, "after": 1])
     }
 
@@ -70,7 +70,7 @@ struct PrivateFieldTests {
         engine.corrector = Corrector(source: testLexicon)
         engine.emojiCatalog = EmojiCatalog(text: "pizza\t🍕")
         engine.defersSuggestions = true
-        let field = LineDocument()
+        let field = TestDocument()
         engine.handle(.emoji("👍🏽", base: "👍"), in: field)
         engine.type(" pizza", in: field)
         var job = try #require(engine.suggestionJob())
@@ -86,7 +86,7 @@ struct PrivateFieldTests {
     @Test func aNewCorrectorCanUseSavedWordsWithoutLearningInThisField() {
         var engine = TypingEngine(traits: InputTraits(autocapitalization: .none, isPrivate: true))
         engine.corrector = Corrector(source: testLexicon)
-        let field = LineDocument()
+        let field = TestDocument()
         engine.type("h", in: field)
         let replacement = Corrector(source: testLexicon)
         replacement.replacements = ["hx": "hello"]
@@ -102,7 +102,7 @@ struct PrivateFieldTests {
 
     @Test func becomingPrivateDropsLiveAndResumedDrafts() throws {
         var engine = TypingEngine(traits: plain)
-        let field = LineDocument()
+        let field = TestDocument()
         engine.write(.dictated("hello", plain: "hello", id: "live"), in: field)
         let live = engine.takeDraft()
         let draft = try #require(live)
@@ -118,7 +118,7 @@ struct PrivateFieldTests {
 
     @Test func privacyDoesNotDiscardAnEarlierFieldsOutcome() {
         var engine = TypingEngine(traits: plain)
-        engine.write(.dictated("hello", plain: "hello", id: "previous"), in: LineDocument())
+        engine.write(.dictated("hello", plain: "hello", id: "previous"), in: TestDocument())
         engine.leaveField()
         engine.update(restricted)
         #expect(engine.takeDictations().map(\.id) == ["previous"])

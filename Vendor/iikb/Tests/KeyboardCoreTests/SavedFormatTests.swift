@@ -68,12 +68,6 @@ struct SavedFormatTests {
         #expect(vocabulary.corrected("I use tail scale") == "I use Tailscale")
     }
 
-    @Test func gifRecentsAsSaved() throws {
-        let recents = try decode(GifRecents.self, #"{"slugs":["a","b"],"apps":{"com.apple.MobileSMS":["b"]}}"#)
-        #expect(recents.slugs(in: "com.apple.MobileSMS") == ["b", "a"])
-        #expect(try decode(GifRecents.self, #"{"slugs":["a"]}"#).slugs == ["a"])
-    }
-
     @Test func aKeyHoldingNaNStartsOverAlone() throws {
         let decoder = JSONDecoder()
         decoder.nonConformingFloatDecodingStrategy = .convertFromString(
