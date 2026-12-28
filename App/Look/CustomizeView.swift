@@ -58,7 +58,7 @@ struct CustomizeView: View {
                                     isShared: isShared, canShare: !style.artisans.isEmpty || source != nil || paused != nil, gallery: model.settings.gallery)
                             case .light: LightPart(light: $style.light)
                             }
-                            if !style.isOriginal(part) {
+                            if !style.isOriginal(part), partsToReset.contains(part) {
                                 Button("Reset \(part.title.lowercased())") { withAnimation { style.reset(part) } }
                                     .buttonStyle(SmallKeyStyle())
                                     .frame(maxWidth: .infinity)
@@ -140,7 +140,7 @@ struct CustomizeView: View {
         if !style.parts.contains(part) { part = .colors }
     }
 
-    /// Artisans that are on every look aren't a part of this one.
+    /// Artisans that are on every look aren't a part of this one: they would be gone from the look that lends them, too.
     private var partsToReset: [Style.Part] { Style.Part.allCases.filter { $0 != .artisans || source == nil } }
 
     /// Switched on, what is seen here is on every look. Switched off, each has its own again.
