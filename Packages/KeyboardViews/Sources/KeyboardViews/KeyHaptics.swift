@@ -1,6 +1,7 @@
 import CoreHaptics
 import KeyboardCore
 import KeyboardModel
+import QuartzCore
 
 /// What a key feels like. The patterns are ours, after the three kinds of switches in keyboards, but for the one like iOS.
 ///
@@ -25,6 +26,7 @@ public nonisolated final class KeyHaptics: @unchecked Sendable {
     private var feel = Settings.Feel.off
     private var strength = 0.0
     private var isOn = false
+    private var knocked = 0.0
     /// Who it plays for. A keyboard that is slow to leave must not silence the one that came after it.
     private var owner: ObjectIdentifier?
     /// Why nothing is felt, nil when it works. Called on another thread, and only when that changes.
@@ -94,6 +96,17 @@ public nonisolated final class KeyHaptics: @unchecked Sendable {
         for (place, touch) in [Touch.letter, .release, .letter, .release, .wide, .release].enumerated() {
             let wait = Double(place / 2) * 0.22 + Double(place % 2) * 0.08 + 0.05
             queue.asyncAfter(deadline: .now() + wait) { [self] in playNow(touch) }
+        }
+    }
+
+    /// One key, as hard as these say, for each step of a knob that turns. Quicker ones would only hum.
+    public func knock(_ settings: Settings) {
+        queue.async { [self] in
+            let now = CACurrentMediaTime()
+            guard now - knocked > 0.05 else { return }
+            knocked = now
+            start(settings)
+            play(.letter)
         }
     }
 

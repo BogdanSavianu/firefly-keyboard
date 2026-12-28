@@ -9,10 +9,11 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            if tour.isOver { tabs.transition(.opacity) } else { TourView().transition(.opacity) }
+            if tour.isOver { tabs.tellsWhenFreeDaysEnd().transition(.opacity) } else { TourView().transition(.opacity) }
         }
         .animation(.smooth(duration: 0.4), value: tour.isOver)
         .environment(tour)
+        .keyboardsFly()
     }
 
     private var tabs: some View {

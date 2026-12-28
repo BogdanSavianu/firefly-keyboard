@@ -14,5 +14,8 @@ import SwiftUI
     /// False when the shared folder can't be opened: the keyboard then keeps its own defaults.
     private(set) var isShared = Shared.folder != nil
 
+    /// As the keyboard has them: without what is locked. To show, and `settings` to change.
+    var inForce: Settings { settings.inForce() }
+
     init() { settings = Shared.settings.read() ?? Settings() }
 }

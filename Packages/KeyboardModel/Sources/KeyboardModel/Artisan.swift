@@ -39,7 +39,41 @@ public enum Artisan: String, Codable, CaseIterable, Sendable, Identifiable {
         }
 
         public var artisans: [Artisan] { Artisan.allCases.filter { $0.kind == self } }
+
+        /// What there is to choose for a key of this length. Those that lie on it together are one.
+        public func artisans(on length: Double) -> [Artisan] {
+            artisans.reduce(into: []) { found, artisan in
+                if !found.contains(where: { $0.isSame(as: artisan, on: length) }) { found.append(artisan) }
+            }
+        }
     }
+
+    /// Kinds that lie on a long key together, where nobody could say which of them it is.
+    enum Pack: String {
+        case cats, dogs
+    }
+
+    var pack: Pack? {
+        switch self {
+        case .tabby, .persian, .siamese, .britishShorthair, .maineCoon: .cats
+        case .goldenRetriever, .husky, .corgi, .beagle: .dogs
+        default: nil
+        }
+    }
+
+    /// On a key this many times wider than high, both would look alike.
+    public func isSame(as other: Artisan, on length: Double) -> Bool { file(picture(for: length)) == other.file(other.picture(for: length)) }
+
+    /// Several kinds lie on a key of this length.
+    public func isTogether(on length: Double) -> Bool { pack != nil && picture(for: length) > Self.alone }
+
+    public func title(on length: Double) -> String {
+        guard isTogether(on: length), let pack else { return title }
+        return pack == .cats ? "Cats" : "Dogs"
+    }
+
+    /// The longest picture with only one kind on it.
+    private static let alone = 1.26
 
     public var kind: Kind {
         switch self {
@@ -133,10 +167,7 @@ public enum Artisan: String, Codable, CaseIterable, Sendable, Identifiable {
     }
 
     /// The name of a picture. On a short key lies the cat or dog that was chosen, on a long one all kinds of them together.
-    public func file(_ width: Double) -> String {
-        guard kind == .pets, width > 2 else { return "\(rawValue)-\(width)" }
-        return "\(rawValue.prefix(3))s-\(width)"
-    }
+    public func file(_ width: Double) -> String { "\(width > Self.alone ? pack?.rawValue ?? rawValue : rawValue)-\(width)" }
 
     /// Nobody sees that something is stretched this much.
     public static let little = 1.085

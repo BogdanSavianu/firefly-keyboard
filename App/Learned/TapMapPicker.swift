@@ -5,24 +5,25 @@ import SwiftUI
 struct TapMapPicker: View {
     var places: [TapMap.Place]
     @Binding var shown: TapMap.Place?
+    @Environment(\.folds) private var folds
 
     var body: some View {
         if let first = places.first {
             Plate(columns: places.count == 3 ? 3 : 2) {
-                KeyChoices(values: places, chosen: Binding { shown ?? first } set: { shown = $0 }) { $0.title }
+                KeyChoices(values: places, chosen: Binding { shown ?? first } set: { shown = $0 }) { $0.title(folds: folds) }
             }
         }
     }
 }
 
 extension TapMap.Place {
-    fileprivate var title: String {
+    fileprivate func title(folds: Bool) -> String {
         let phone =
             switch posture {
-            case .folded: "Folded"
-            case .foldedTurned: "Turned"
+            case .folded: folds ? "Closed" : "Portrait"
+            case .foldedTurned: folds ? "Closed, landscape" : "Landscape"
             case .open: "Open"
-            case .openTurned: "Open turned"
+            case .openTurned: "Open, landscape"
             }
         let parts = [isSplit ? isCompact ? "compact halves" : "split" : nil, rows.contains(.tools) ? "action keys" : nil, rows.contains(.numbers) ? "number row" : nil]
         return ([phone] + parts.compactMap(\.self)).joined(separator: ", ")

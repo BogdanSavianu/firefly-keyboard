@@ -6,7 +6,10 @@ import SwiftUI
 /// can be done with them on the right.
 struct LookView: View {
     @Environment(SettingsModel.self) private var model
+    @Environment(\.unlock) private var unlock
     @State private var customized: Customized?
+    /// A locked look that is only looked at. The keyboard goes on wearing the one before.
+    @State private var visited: String?
     @State private var trial = ""
     @State private var isSetUp = Setup.isDone
     @Environment(\.scenePhase) private var phase
@@ -33,8 +36,8 @@ struct LookView: View {
                     if !model.isShared { Label("These settings can't reach the keyboard.", systemImage: "exclamationmark.triangle").font(.footnote) }
                     layout {
                         VStack(spacing: 14) {
-                            LookPager(settings: model.settings) { model.settings.look = $0 }
-                            LookTitle(gallery: model.settings.gallery, shown: worn)
+                            LookPager(settings: seen, wear: wear)
+                            LookTitle(gallery: seen.gallery, shown: shown, isLocked: isLocked)
                         }
                         .frame(maxWidth: isWide ? size.width * 0.56 : .infinity)
                         actions.frame(maxWidth: .infinity)
@@ -52,27 +55,33 @@ struct LookView: View {
                 if isTrying, now > before { withAnimation { scroll.scrollTo(edge: .bottom) } }
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-            .background { Stage(style: worn) }
+            .background { Stage(style: shown) }
             .navigationTitle("Firefly")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button("New look", systemImage: "plus") {
-                        customized = Customized(style: worn.copy(named: model.settings.newName(for: worn)), isNew: true)
+                        if model.settings.pass.includes(.looks) { begin() } else { unlock(.ownLook, then: begin) }
                     }
                 }
             }
         }
         // It is turned on in the Settings app.
         .onChange(of: phase) { isSetUp = Setup.isDone }
-        .fullScreenCover(item: $customized) { CustomizeView(style: $0.style, isNew: $0.isNew) }
+        .fullScreenCover(item: $customized) { CustomizeView(style: $0.style, isNew: $0.isNew).unlocks() }
     }
 
     private var actions: some View {
         @Bindable var model = model
         return VStack(spacing: 14) {
             Plate {
-                KeyButton(title: "Customize", symbol: "paintbrush") { customized = Customized(style: worn) }.wholeRow()
+                if isLocked {
+                    Button { unlock(.look(shown)) { wear(shown.id) } } label: { KeyFace(title: Text("Unlock \(shown.name)"), symbol: "lock.fill", isLow: true) }
+                        .buttonStyle(KeyStyle(isOn: true, share: 0.6, size: .low))
+                        .wholeRow()
+                } else {
+                    KeyButton(title: "Customize", symbol: "paintbrush") { customized = Customized(style: shown) }.wholeRow()
+                }
                 LightModeMenu(settings: $model.settings)
                 KeySwitch(title: "Circus", symbol: "shuffle", isOn: $model.settings.isCircus, share: 0.7)
             }
@@ -88,5 +97,21 @@ struct LookView: View {
         .padding(.horizontal, 16)
     }
 
-    private var worn: Style { model.settings.style(model.settings.look) ?? .night }
+    /// The one in the middle, with all that was made of it.
+    private var shown: Style { model.settings.style(seen.look) ?? .night }
+    private var isLocked: Bool { model.settings.isLocked(shown) }
+
+    private var seen: KeyboardModel.Settings {
+        var settings = model.inForce
+        if let visited, let style = settings.style(visited), settings.isLocked(style) { (settings.look, settings.lightLook) = (visited, nil) }
+        return settings
+    }
+
+    private func wear(_ id: String) {
+        let isLocked = model.settings.style(id).map { model.settings.isLocked($0) } ?? false
+        visited = isLocked ? id : nil
+        model.settings.wear(look: id)
+    }
+
+    private func begin() { customized = Customized(style: shown.copy(named: model.settings.newName(for: shown)), isNew: true) }
 }

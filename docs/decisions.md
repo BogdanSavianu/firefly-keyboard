@@ -125,7 +125,8 @@ do this yet, so keyboard health counts it ("Opened unannounced").
 
 - **An install does it.** An app that is still open when a new build is installed looks for the old copy of the keyboard ("no such plugin", in its own log) and
   shows Apple's. 3 times in 4 installs with Safari left open, never when Safari was started anew. The next time the field is tapped ours is there. No code of
-  ours runs, so nothing is counted and nothing can be done. Whoever installs several builds a day sees it often. Not proven to be the reason on the phone.
+  ours runs, so nothing is counted and nothing can be done. Whoever installs several builds a day sees it often. Seen on the phone too, a minute after an install in
+  an app that was open: ours came back at the next tap.
 - When the keyboard's process ends while it starts, Apple's comes too. The note about a start was written a moment later, so an end in between left nothing. Now
   an empty file is there before any other code of ours, and the health page tells apart a start that iOS ended before our code and one that ended in it.
 - When the keyboard freezes while it opens, for 8 or for 25 seconds, the panel stays empty and then ours comes. The health page notes freezes now.
@@ -520,9 +521,15 @@ With the last step of the training, on the reporting half, simulated typing with
   lights what is near it. Its eyes are beads under a lid, with one window in each. Nothing is quite the same on both sides.
 - **Cats and dogs lie simply.** Everybody knows too well how a pet looks. The first ones were stretched out with their legs crossed, and looked artificial though
   their heads were right. Now a cat is curled up or has its paws under it, a dog has its chin on its paws, and both sides are nearly the same. Each of five cats and
-  four dogs has a head, ears, muzzle and fur of its own, not only other colors. On a key up to twice as wide as high is the one that was chosen, with a small
-  friend; longer ones share one picture of all of them. They lie inside the bed with room around them, smaller on a narrow key: the first ones filled the key and hung
-  over its edge, which was too much on letters.
+  four dogs has a head, ears, muzzle and fur of its own, not only other colors. They lie inside the bed with room around them, smaller on a narrow key: the first ones
+  filled the key and hung over its edge, which was too much on letters.
+- **What can be chosen for a key depends on how long it is.** On a letter, shift or delete lies the kind that was chosen, alone with its toy. On return, the actions and the
+  space bar lie all kinds together, and there the choice is only cats or dogs: the nine kinds all looked the same there. Whatever would show the same picture on a key is
+  offered once (`Artisan.Kind.artisans(on:)`). The length is that of the closed phone, as in the app's preview, so shift on the open, turned phone has them all.
+- **On a long key they lie as they like**, not in a row: each at an angle of its own, some against each other, with a toy where there is room (`strewn` in
+  `Tools/Artisans/pets.py`). They are pushed around until nobody lies on anybody. About one in five lies the other way around, with its
+  head leaned towards whoever types: without that, a dog seen from behind was only a nose. A cat stretches on its back, and a dog lies on its back, flat with its hind
+  legs out, or rolled up. These poses are only on long keys, where there is room to tell what they are.
 - **An artisan key stands on the foot of one key and is about a tenth higher**, as real ones are. The first ones were flat, and looked like a skin on a
   usual key; the next were twice as high, and hid the letters behind them. What makes it 3D is that one sees its front, that its outline is its own, and
   that only small things reach over the edge. It stands in front of the keys around it and hides the light behind it (`figureVertex` in `Light.metal`).
@@ -631,9 +638,16 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
 - **On the open phone the keyboard is on the left and the settings on the right.** It is the keyboard of the closed phone: the open one, wide and low, was
   too small there. On the closed phone it is the first thing in the list and scrolls away.
 - **The settings are keys and knobs of our own**, not the lists and switches of iOS. A switch is a key that stays down and lets the look's light out around
-  it; of a few choices one key is down, as on an old radio; an amount is the knob of the keyboard, larger; what was learned is on dark displays. A key
+  it; of a few choices one key is down, as on an old radio; an amount is a knob; what was learned is on dark displays. A key
   that can do nothing now is pale and keeps its place. Lists stay where rows are deleted or moved: the words, the log and the action keys. `App/Panel`
   has all the parts. The heat map is as it was, on request.
+- **A knob in a list opens a large one**, with the page out of focus behind it, and only that one turns. In the list nobody could tell a finger that turns from one that
+  scrolls: knobs changed while scrolling, and did nothing when they were meant. Now a tap, a short rest or a circle opens it, and a finger that goes up or down only
+  scrolls: 0 of 2000 scrolling fingers opened one, and 11 of 2000 circles didn't (simulated). The finger that opened it can go on turning. The strength of the haptics is
+  felt while it changes, as hard as the knob says.
+- **The compact halves are set on the real keyboard**, on the open phone. The small keyboard beside the settings grows to where iOS shows the real one, which takes its place, and
+  shrinks back afterwards (`KeyboardFlight`). Nothing of the app can lie over a keyboard, so it stays under it until that is drawn, in the same place. With Reduce Motion iOS lets the
+  keyboard slide in as always.
 - **In Typing every key says what it does besides a tap**: the action when held, the letters it holds, the shortcuts that begin with it, two taps on space.
   Tap one and a card below lists all of it, each line to change. The settings are under the keyboard on the same page. What the keys say and what
   they do come from the same place (`KeyUses`, `Key.held`), and a test compares the two.
@@ -762,3 +776,14 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
 - **What was said is fitted to its sentence**: a space where one is missing, a small letter inside a sentence, no period where the sentence goes on. At the end of a line a
   space follows, as after a picked word: typing on gave "găsi.zd". It is written as pasted text is, so nothing is learned from it. In a private field there is no microphone.
   Whoever leaves the field before it is written gets nothing: better than words in another place.
+
+## What costs something
+
+- **All typing is free**: correction, languages, actions, shortcuts, the clipboard, dictation on the phone, the microphones and the app icons. Day & Night and Gelato are too, with
+  all of their own colors and light. One payment is for the other looks, artisan keys and looks of one's own. A subscription is for dictation in the cloud, and has the looks with it.
+- **For the first seven days everything is free.** Then a page says once what happened. The keyboard has changed by then, and nobody would know why.
+- **What is locked is never changed.** `Settings` keeps what was chosen, and `Settings.inForce()` says what the keyboard shows of it now. A look chosen meanwhile is kept apart
+  (`meanwhile`), so the first one is back when it is unlocked, with every artisan where it was.
+- **There is no App Store behind it yet.** `Shop` asks, waits and answers as one would, and nothing is paid; the prices are examples. Settings › Version leads to a page on which the
+  app can be used as somebody new, free, paid or subscribed. Before the App Store: StoreKit in its place, the first days counted from `AppTransaction.originalPurchaseDate`, that
+  page gone, and links to terms and privacy.

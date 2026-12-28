@@ -5,6 +5,7 @@ import SwiftUI
 struct HotkeyEditor: View {
     var key: String
     @Environment(SettingsModel.self) private var model
+    @Environment(\.folds) private var folds
     @Environment(\.dismiss) private var dismiss
     @State private var phrase = ""
 
@@ -17,7 +18,7 @@ struct HotkeyEditor: View {
                         .disabled(phrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 Panel(title: "Or do this") {
-                    ForEach(KeyTool.held, id: \.self) { tool in
+                    ForEach(KeyTool.held.filter { folds || $0 != .split }, id: \.self) { tool in
                         let isChosen = model.settings.hotkeys[key] == .tool(tool)
                         Button { use(.tool(tool)) } label: { KeyFace(title: Text(tool.title), symbol: tool.symbol, corner: .light(isOn: isChosen, share: 0.4)) }
                             .buttonStyle(KeyStyle(isOn: isChosen, share: 0.4))

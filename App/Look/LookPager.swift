@@ -4,7 +4,9 @@ import SwiftUI
 
 /// Swiped from side to side. The keyboards beside the one in the middle look in from the edges.
 struct LookPager: View {
+    /// With the look that is in the middle, worn or not.
     var settings: KeyboardModel.Settings
+    var gallery: [Style]
     /// Whether the one in the middle shows its light by itself.
     var plays = false
     var words: [Suggestion]
@@ -15,8 +17,11 @@ struct LookPager: View {
     @State private var width = 0.0
     @Environment(\.colorScheme) private var scheme
 
-    init(settings: KeyboardModel.Settings, plays: Bool = false, words: [Suggestion] = KeyboardPreview.greetings, wear: @escaping (String) -> Void) {
-        (self.settings, self.plays, self.words, self.wear) = (settings, plays, words, wear)
+    init(
+        settings: KeyboardModel.Settings, gallery: [Style]? = nil, plays: Bool = false, words: [Suggestion] = KeyboardPreview.greetings, wear: @escaping (String) -> Void
+    ) {
+        (self.settings, self.gallery) = (settings, gallery ?? settings.gallery)
+        (self.plays, self.words, self.wear) = (plays, words, wear)
         _shown = State(initialValue: settings.look)
     }
 
@@ -32,7 +37,7 @@ struct LookPager: View {
         ScrollViewReader { reader in
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 8) {
-                    ForEach(settings.gallery) { style in
+                    ForEach(gallery) { style in
                         KeyboardPreview(
                             settings: wearing(style), label: style.name, showsBar: true, words: words, plays: plays && !isMoving && style.id == settings.look)
                             .frame(width: page)
@@ -74,7 +79,7 @@ struct LookPager: View {
 
     /// All pages are as high as the highest keyboard: nothing under them moves.
     private var tallest: Double {
-        settings.gallery.map {
+        gallery.map {
             let real = KeyboardPreview.size(wearing($0), isDark: scheme == .dark, hasBar: true)
             return (real.height * min(page / real.width, 1)).rounded(.up)
         }.max() ?? 260

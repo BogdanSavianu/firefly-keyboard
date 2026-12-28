@@ -12,6 +12,7 @@ struct TypingView: View {
     @State private var showsGlobe = true
     @State private var hasStickers = Setup.keyboards.stickers == .next
     @Environment(\.scenePhase) private var phase
+    @Environment(\.folds) private var folds
 
     var body: some View {
         let uses = model.settings.keyUses
@@ -21,8 +22,9 @@ struct TypingView: View {
             KeyboardPage { isBeside in
                 VStack(spacing: 14) {
                     KeyboardPreview(
-                        settings: model.settings, showsBar: true, words: words, showsGlobe: showsGlobe, picking: .init(chosen: shown, uses: uses)
+                        settings: model.inForce, showsBar: true, words: words, showsGlobe: showsGlobe, picking: .init(chosen: shown, uses: uses)
                     ) { key, _ in choose(key == shown ? nil : key) }
+                    .growsIntoTheRealOne(words: words)
                     // Beside the settings its place stays, so that the keyboard does too.
                     if isBeside || shown == nil {
                         Text("Tap a key to see and change what it does.")
@@ -52,7 +54,7 @@ struct TypingView: View {
                     }
                     RowsSection()
                     TextSection()
-                    KeysSection()
+                    if folds { KeysSection() }
                     FeelSection()
                 }
             }
@@ -79,7 +81,7 @@ struct TypingView: View {
     private var languages: String { model.settings.languages.compactMap { KeyboardLanguage.named($0)?.name }.joined(separator: ", ") }
 
     private var dictation: String {
-        let isShown = model.settings.showsMicrophone && (SpeechModel.isHere || model.settings.speechService != .phone && ServiceKey.read() != nil)
+        let isShown = model.settings.showsMicrophone && (SpeechModel.isHere || model.inForce.speechService != .phone && ServiceKey.read() != nil)
         return isShown ? String(localized: "On") : String(localized: "Off")
     }
 

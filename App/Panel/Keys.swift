@@ -63,6 +63,8 @@ struct KeyButton: View {
 struct KeyChoices<Value: Hashable>: View {
     var values: [Value]
     @Binding var chosen: Value
+    /// These open what they are bought with.
+    var isLocked: (Value) -> Bool = { _ in false }
     var title: (Value) -> String
 
     var body: some View {
@@ -70,7 +72,11 @@ struct KeyChoices<Value: Hashable>: View {
             Button { chosen = value } label: {
                 let title = title(value)
                 // A single word is made smaller, not cut in two.
-                Text(title).font(.footnote.weight(.semibold)).lineLimit(title.contains(" ") ? 2 : 1).minimumScaleFactor(0.7).multilineTextAlignment(.center)
+                HStack(spacing: 5) {
+                    if isLocked(value) { Image(systemName: "lock.fill").foregroundStyle(.secondary).accessibilityLabel("Locked") }
+                    Text(title).lineLimit(title.contains(" ") ? 2 : 1).minimumScaleFactor(0.7).multilineTextAlignment(.center)
+                }
+                .font(.footnote.weight(.semibold))
             }
             .buttonStyle(KeyStyle(isOn: chosen == value, share: values.count < 2 ? 0.5 : Double(place) / Double(values.count - 1), size: .small))
             .accessibilityAddTraits(chosen == value ? .isSelected : [])
