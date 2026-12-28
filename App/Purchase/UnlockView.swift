@@ -90,14 +90,15 @@ struct UnlockView: View {
 
     private var looksToShow: [Style] {
         switch what {
-        case .look(let style), .artisan(let style): [style]
+        case .look(let style): [model.settings.dressed(style)]
+        case .artisan(let style): [style]
         case .cloud: [model.settings.inForce().style(dark: true)]
         case .ended where isMissed(mine): [mine]
-        case .looks, .ownLook, .ended: Style.made.filter(\.isPaid).map { made in model.settings.style(made.id) ?? made }
+        case .looks, .ownLook, .ended: Style.made.filter(\.isPaid).map { made in model.settings.dressed(model.settings.style(made.id) ?? made) }
         }
     }
 
-    private var mine: Style { model.settings.style(model.settings.look) ?? .night }
+    private var mine: Style { model.settings.dressed(model.settings.style(model.settings.look) ?? .night) }
     /// Asked of the look and not of what is locked now: it stays in the picture when it was bought.
     private func isMissed(_ style: Style) -> Bool { style.isPaid || !style.artisans.isEmpty }
 

@@ -8,8 +8,10 @@ struct CustomizeView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var style: Style
     @State private var part: Style.Part
-    /// Whether its artisans are on every look.
-    @State private var isShared: Bool
+    /// The look whose artisans are on every one, this one too.
+    @State private var source: String?
+    /// The same and its artisans, when that was switched off in here.
+    @State private var paused: (source: String, artisans: [String: Artisan])?
     @State private var target = ColorTarget.letters
     /// The key that gets an artisan.
     @State private var place: String?
@@ -17,15 +19,16 @@ struct CustomizeView: View {
     @Environment(\.verticalSizeClass) private var height
     @State private var asks: Question?
     @State private var newName = ""
-    private let before: (style: Style, isShared: Bool)
+    private let before: (style: Style, source: String?)
+    /// Its own artisans, while it has those of another look on.
+    private let own: [String: Artisan]
     private let isNew: Bool
 
     private enum Question { case discard, reset, delete, rename }
 
     init(style: Style, in settings: KeyboardModel.Settings, isNew: Bool = false, part: Style.Part = .colors) {
-        let isShared = settings.sharedArtisans != nil
-        (before, self.isNew) = ((settings.dressed(style), isShared), isNew)
-        (_style, _part, _isShared) = (State(initialValue: before.style), State(initialValue: part), State(initialValue: isShared))
+        (before, own, self.isNew) = ((settings.dressed(style), settings.artisansFrom), style.artisans, isNew)
+        (_style, _part, _source) = (State(initialValue: before.style), State(initialValue: part), State(initialValue: before.source))
     }
 
     var body: some View {
@@ -49,7 +52,10 @@ struct CustomizeView: View {
                             case .housing: HousingPart(style: $style)
                             case .keys: KeysPart(style: $style)
                             case .colors: ColorsPart(style: $style, target: $target)
-                            case .artisans: ArtisansPart(style: $style, place: place, length: place.flatMap { settings.length(of: $0, dark: true) } ?? 1, isLocked: !model.settings.pass.includes(.looks), isShared: $isShared, gallery: model.settings.gallery)
+                            case .artisans:
+                                ArtisansPart(
+                                    style: $style, place: place, length: place.flatMap { settings.length(of: $0, dark: true) } ?? 1, isLocked: !model.settings.pass.includes(.looks),
+                                    isShared: isShared, canShare: !style.artisans.isEmpty || source != nil || paused != nil, gallery: model.settings.gallery)
                             case .light: LightPart(light: $style.light)
                             }
                             if !style.isOriginal(part) {
@@ -91,7 +97,7 @@ struct CustomizeView: View {
                 }
                 ToolbarItem(placement: .secondaryAction) {
                     Button("Reset look", systemImage: "arrow.counterclockwise") { asks = .reset }
-                        .disabled(Style.Part.allCases.allSatisfy(style.isOriginal))
+                        .disabled(partsToReset.allSatisfy(style.isOriginal))
                 }
                 ToolbarItem(placement: .secondaryAction) {
                     if style.isOwn, !isNew {
@@ -107,6 +113,8 @@ struct CustomizeView: View {
                     model.settings.remove(before.style.id)
                     dismiss()
                 }
+            } message: {
+                if before.source == before.style.id { Text("Its artisan keys are on every keyboard, and go too.") }
             }
             .alert("Name", isPresented: asking(.rename)) {
                 TextField("Name", text: $newName)
@@ -119,17 +127,36 @@ struct CustomizeView: View {
         }
     }
 
-    private var isChanged: Bool { isNew || style != before.style || isShared != before.isShared }
+    private var isChanged: Bool { isNew || style != before.style || source != before.source }
 
     private func finish() {
-        model.settings.keep(style, sharing: isShared)
+        model.settings.keep(style, artisansFrom: source)
         if isNew { model.settings.wear(look: style.id) }
         dismiss()
     }
 
     private func reset() {
-        for part in Style.Part.allCases { style.reset(part) }
+        for part in partsToReset { style.reset(part) }
         if !style.parts.contains(part) { part = .colors }
+    }
+
+    /// Artisans that are on every look aren't a part of this one.
+    private var partsToReset: [Style.Part] { Style.Part.allCases.filter { $0 != .artisans || source == nil } }
+
+    /// Switched on, what is seen here is on every look. Switched off, each has its own again.
+    private var isShared: Binding<Bool> {
+        Binding { source != nil } set: { isOn in
+            guard isOn != (source != nil) else { return }
+            if !isOn {
+                if let source, source != style.id { (paused, style.artisans) = ((source, style.artisans), own) }
+                source = nil
+            } else if style.artisans.isEmpty, let paused {
+                // It has none to share: those of before come back.
+                (source, style.artisans) = paused
+            } else {
+                source = style.id
+            }
+        }
     }
 
     private func asking(_ question: Question) -> Binding<Bool> {
@@ -141,7 +168,7 @@ struct CustomizeView: View {
     /// As it will be, whichever look is worn now.
     private var settings: KeyboardModel.Settings {
         var settings = model.settings
-        settings.keep(style, sharing: isShared)
+        settings.keep(style, artisansFrom: source)
         (settings.look, settings.lightLook) = (style.id, nil)
         return settings.inForce()
     }

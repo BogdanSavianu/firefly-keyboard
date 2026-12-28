@@ -559,8 +559,10 @@ With the last step of the training, on the reporting half, simulated typing with
   opened in 4 ms instead of 1.1 (Mac), and was less like the drawing.
 - **Nothing is written on an artisan key**, no letter, no number and no word on the space bar. A small letter in the corner was tried and looked like a
   mistake in the picture. The Typing page still shows there what each key does.
-- **They can be the same on every look** (`Settings.sharedArtisans`). The key for it has a piece of each keyboard on it: pressed, the artisan drops onto all of them, and a look that takes none
-  goes pale. Changed on one look, they change on all. Each look keeps its own for when that is switched off, and the one it is switched off on keeps what is seen there.
+- **They can be the same on every look** (`Settings.artisansFrom`, the look they are taken from). The key for it has a piece of each keyboard on it: pressed, the artisan drops onto all of
+  them, and a look that takes none goes pale. Changed on one look, they change on all. At first the shared ones were a set of their own, and nearly every way out of it lost some: switched off on
+  another look they took the place of that look's own, "Reset look" took them from every keyboard, and a look without any hid everybody else's. Now each look only ever has its own, one of
+  them lends, and switched off, all are as they were. Without any to share, the key waits.
 - **A picture is opened and cut once**, for the key, and the light takes its shape from what was drawn. Taffy opens in 32 ms, with 17 artisans, the space
   bar among them, in 60 (simulator). Before, without the space bar, 16 took 57.
 

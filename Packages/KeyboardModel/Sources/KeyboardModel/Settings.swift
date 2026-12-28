@@ -50,8 +50,8 @@ public struct Settings: Codable, Hashable, Sendable {
     public var lightLook: String?
     /// One's own looks, and those of ours that were changed, in place of the original.
     public var styles: [Style] = []
-    /// The artisan keys of all looks, by key, where they are the same on every one. Each look keeps its own meanwhile.
-    public var sharedArtisans: [String: Artisan]?
+    /// The look whose artisan keys are on every one, by its id. The others keep their own meanwhile.
+    public private(set) var artisansFrom: String?
     /// Another look each time the keyboard opens.
     public var isCircus = false
     /// A word of one's own, small on the space bar.
@@ -133,7 +133,7 @@ public struct Settings: Codable, Hashable, Sendable {
                 keep(style)
             }
         }
-        sharedArtisans = (read(.sharedArtisans, nil) as [String: String]?)?.compactMapValues(Artisan.init)
+        artisansFrom = read(.artisansFrom, nil)
         isCircus = read(.isCircus, standard.isCircus)
         spaceText = String(read(.spaceText, standard.spaceText).prefix(Self.spaceTextLength))
         let known = read(.languages, standard.languages).filter { KeyboardLanguage.named($0) != nil }.prefix(KeyboardLanguage.mostAtOnce)
@@ -167,6 +167,7 @@ public struct Settings: Codable, Hashable, Sendable {
         cleansSpeech = read(.cleansSpeech, standard.cleansSpeech)
         pass = read(.pass, standard.pass)
         meanwhile = read(.meanwhile, nil)
+        forgetEmptySource()
     }
 
     /// Before there were looks, there was one keyboard, dark or light, with these choices. They stay on what were then Night and Day.
@@ -205,6 +206,9 @@ public struct Settings: Codable, Hashable, Sendable {
         Style.made.map { made in styles.first { $0.id == made.id } ?? made } + styles.filter { style in !Style.made.contains { $0.id == style.id } }
     }
 
+    /// The artisans of all looks, by key, while they are the same on every one.
+    public var sharedArtisans: [String: Artisan]? { artisansFrom.flatMap(style)?.artisans }
+
     public func style(_ id: String) -> Style? { styles.first { $0.id == id } ?? Style.made.first { $0.id == id } }
 
     /// - Parameter dark: whether the phone, or the app, is dark.
@@ -235,15 +239,24 @@ public struct Settings: Codable, Hashable, Sendable {
         }
     }
 
-    /// Keeps a look that was changed in the app, where it had the artisans of all looks if they are shared.
-    /// - Parameter sharing: whether its artisans are on every look from now on.
-    public mutating func keep(_ style: Style, sharing: Bool) {
+    /// Keeps a look that was changed in the app, where it had the artisans of all looks on if they are shared (`dressed`).
+    /// - Parameter source: the look whose artisans are on every one from now on. What was changed about them is changed there.
+    public mutating func keep(_ style: Style, artisansFrom source: String?) {
         var style = style
-        // Its own come back when they are no longer shared.
-        let own = sharing && sharedArtisans != nil ? self.style(style.id)?.artisans : nil
-        sharedArtisans = sharing ? style.artisans : nil
-        if let own { style.artisans = own }
+        if let source, source != style.id, var other = self.style(source) {
+            other.artisans = style.artisans
+            keep(other)
+            // Its own wait. A new look has none yet, and keeps those it was seen with.
+            style.artisans = self.style(style.id)?.artisans ?? style.artisans
+        }
         keep(style)
+        artisansFrom = source
+        forgetEmptySource()
+    }
+
+    /// Without any to share, each look has its own again.
+    private mutating func forgetEmptySource() {
+        if sharedArtisans?.isEmpty ?? true { artisansFrom = nil }
     }
 
     /// A look with the artisans it has now, its own or those of all.
@@ -258,6 +271,7 @@ public struct Settings: Codable, Hashable, Sendable {
         styles.removeAll { $0.id == id }
         if style(look) == nil { look = Style.night.id }
         if let lightLook, style(lightLook) == nil { self.lightLook = nil }
+        forgetEmptySource()
     }
 
     /// "My Taffy", and after it "My Taffy 2".

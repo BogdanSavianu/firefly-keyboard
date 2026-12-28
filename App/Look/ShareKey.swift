@@ -15,7 +15,7 @@ struct ShareKey: View {
     }
 
     /// One of those it has, to show what goes along.
-    private var artisan: Artisan { style.artisans.min { $0.key < $1.key }?.value ?? .koi }
+    private var artisan: Artisan? { style.artisans.min { $0.key < $1.key }?.value }
 
     /// As many as there is room for. This look is always among them.
     private var pieces: [(style: Style, isThis: Bool)] {
@@ -26,7 +26,7 @@ struct ShareKey: View {
 
     private struct Look: ToggleStyle {
         var pieces: [(style: Style, isThis: Bool)]
-        var artisan: Artisan
+        var artisan: Artisan?
         var isLocked: Bool
 
         func makeBody(configuration: Configuration) -> some View {
@@ -48,7 +48,7 @@ struct ShareKey: View {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(KeyStyle(isOn: configuration.isOn, share: 0.4))
-            .accessibilityRepresentation { Toggle("On every keyboard", isOn: configuration.$isOn) }
+            .accessibilityRepresentation { Toggle(isLocked ? "On every keyboard, locked" : "On every keyboard", isOn: configuration.$isOn) }
         }
     }
 }
