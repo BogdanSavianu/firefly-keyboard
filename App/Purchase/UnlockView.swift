@@ -138,6 +138,7 @@ struct UnlockView: View {
     @ViewBuilder private var cloud: some View {
         Plate(columns: 1) {
             Display {
+                Label("More accurate than on the phone", systemImage: "checkmark.seal")
                 Label("Leaves out “um” and slips", systemImage: "wand.and.sparkles")
                 Label("Every look and artisan key", systemImage: "paintpalette")
             }
