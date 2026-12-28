@@ -40,6 +40,11 @@ targets:
       # No setting leaves a package's files out. Their folders stay, or the next build can't put a changed file into them.
       - name: Only one copy of words and pictures
         basedOnDependencyAnalysis: false
+        # Without these it may run before they are copied, and there are two after all.
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(WRAPPER_NAME)/KeyboardModel_KeyboardWords.bundle
+          - $(TARGET_BUILD_DIR)/$(WRAPPER_NAME)/KeyboardViews_KeyboardViews.bundle
+          - $(TARGET_BUILD_DIR)/$(WRAPPER_NAME)/PlugIns/KeyboardExtension.appex
         script: |
           cd "$TARGET_BUILD_DIR/$WRAPPER_NAME" || exit 1
           for files in KeyboardModel_KeyboardWords KeyboardViews_KeyboardViews; do
