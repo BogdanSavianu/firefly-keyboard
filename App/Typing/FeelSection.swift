@@ -12,6 +12,8 @@ struct FeelSection: View {
     @State private var felt: KeyboardModel.Settings.Feel?
     /// The keyboard can write into our folder only with Full Access, and does so when it opens.
     @State private var hasFullAccess = true
+    /// How often the pale knob was touched.
+    @State private var touched = 0
 
     var body: some View {
         @Bindable var model = model
@@ -27,11 +29,11 @@ struct FeelSection: View {
                         .frame(maxWidth: .infinity, alignment: size.isAccessibilitySize ? .center : .leading)
                         // The knob says it.
                         .accessibilityHidden(true)
-                    Knob(title: "Strength", value: $model.settings.feelStrength, range: 0.1...1, clicks: false)
+                    Knob(title: "Strength", value: $model.settings.feelStrength, range: 0.1...1, clicks: false, missing: missing) { withAnimation { touched += 1 } }
                         .onChange(of: Int(model.settings.feelStrength * 25)) { haptics.knock(model.settings) }
                         .frame(maxWidth: size.isAccessibilitySize ? .infinity : 110)
-                        .disabled(model.settings.feel == .off)
                 }
+                if let missing, touched > 0 { MissingDisplay(missing: missing, touched: touched) }
                 KeySwitch(title: "Key clicks", symbol: "speaker.wave.2", isOn: $model.settings.sound, share: 0.95, isLow: true)
                 if needsAccess {
                     KeyButton(title: "Allow Full Access", symbol: "lock.open") {
@@ -42,9 +44,11 @@ struct FeelSection: View {
             if needsAccess { Note("Without it, the keyboard can’t play haptics.") }
         }
         .task(id: model.settings.feel, play)
+        .onChange(of: missing) { touched = 0 }
         .onChange(of: phase, initial: true) { hasFullAccess = Kept.health.written != nil }
     }
 
+    private var missing: Missing? { model.settings.feel == .off ? Missing(text: "Turn on haptics to change this.", symbol: .of("iphone.radiowaves.left.and.right")) : nil }
     private var needsAccess: Bool { model.settings.feel != .off && !hasFullAccess }
 
     /// Not when the screen opens, and once a knob rests.

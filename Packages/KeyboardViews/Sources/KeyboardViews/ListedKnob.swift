@@ -1,40 +1,37 @@
 import UIKit
 
-/// A knob in a list that scrolls. There it only shows where it is: a finger that scrolled turned it, and one that meant to turn it scrolled.
-/// A tap, a finger that rests on it, one that slides sideways, and one that draws a circle ask for the large one, which turns however one touches it.
+/// A knob in a list that scrolls. It turns from the first move of a finger that means it, and the list doesn't move meanwhile. One that flicks up or
+/// down over it scrolls the list. A larger one is shown over it while it is held, or after a tap.
 public final class ListedKnob: UIView {
     public let knob: KnobView
-    /// After a tap, or with the finger still down: then it turns the large one until it is lifted.
+    /// After a tap, or when a finger begins to turn it.
     public var opens: () -> Void {
         get { grip.opens }
         set { grip.opens = newValue }
     }
-    /// The finger that opened it was lifted. - Parameter hasTurned: false where it only rested: then the large one is still to be turned.
-    public var letGo: (_ hasTurned: Bool) -> Void {
-        get { grip.letGo }
-        set { grip.letGo = newValue }
-    }
-    /// The large one, once it is there.
-    public var large: () -> KnobView? {
-        get { grip.large }
-        set { grip.large = newValue }
-    }
-    private let grip = KnobGrip()
+    /// It was touched while it is pale, and not to scroll.
+    public var refused: () -> Void = {}
+    private let grip: KnobGrip
 
     public init(stops: Int? = nil) {
         knob = KnobView(stops: stops)
+        grip = KnobGrip(knob)
         super.init(frame: .zero)
-        // Only VoiceOver turns this one.
+        // The grip passes the finger on.
         knob.isUserInteractionEnabled = false
         addSubview(knob)
         addGestureRecognizer(grip)
+        grip.refuses = { [weak self] in
+            self?.knob.shake()
+            self?.refused()
+        }
     }
 
     public required init?(coder: NSCoder) { nil }
 
     public var isPale = false {
         didSet {
-            grip.isEnabled = !isPale
+            grip.isPale = isPale
             guard knob.isPale != isPale else { return }
             knob.isPale = isPale
             knob.isUserInteractionEnabled = false
@@ -50,65 +47,77 @@ public final class ListedKnob: UIView {
 
 final class KnobGrip: UIGestureRecognizer {
     var opens: () -> Void = {}
-    var letGo: (Bool) -> Void = { _ in }
-    var large: () -> KnobView? = { nil }
+    var refuses: () -> Void = {}
     var stopsTheList = false
-    static let rest = Duration.milliseconds(180)
+    var isPale = false
+    static let rest = Duration.milliseconds(150)
 
-    private var way = Way(from: .zero)
+    private unowned let knob: KnobView
+    private var way = Way(from: .zero, at: 0)
     private var finger: UITouch?
     private var resting: Task<Void, Never>?
-    /// The large one has the finger.
-    private var isPassedOn = false
-    /// Where it was when that began.
-    private var taken = CGPoint.zero, hasTurned = false
+    private var step = Step.waits
+    private enum Step { case waits, turns, isOver }
 
-    /// What a finger on a small knob means, from the way it went.
+    init(_ knob: KnobView) {
+        self.knob = knob
+        super.init(target: nil, action: nil)
+    }
+
+    /// What a finger on a small knob means, from the way it goes and how fast.
     struct Way {
         enum Meaning { case unclear, list, knob }
         private(set) var meaning = Meaning.unclear
-        private var began: CGPoint
-        private var round: Round
+        /// All of it: the knob makes up for what it did before that was clear.
+        private(set) var points: [CGPoint]
+        private var times: [TimeInterval]
 
-        init(from point: CGPoint) { (began, round) = (point, Round(from: point)) }
+        /// Slower than this a finger turns, and faster it scrolls, in points a second.
+        static let flick = 320.0
 
-        /// The list scrolls after about ten points. That it is a circle is clear only later, and then the list has to let go again.
-        mutating func add(_ point: CGPoint) {
-            guard meaning != .knob else { return }
-            round.add(point)
-            let (across, down) = (abs(point.x - began.x), abs(point.y - began.y))
-            if hypot(across, down) > 8 { meaning = .list }
-            if across > 16, across > 2.5 * down || round.circle != nil { meaning = .knob }
+        init(from point: CGPoint, at time: TimeInterval) { (points, times) = ([point], [time]) }
+
+        mutating func add(_ point: CGPoint, at time: TimeInterval) {
+            guard meaning == .unclear else { return }
+            points.append(point)
+            times.append(time)
+            let (across, down) = (abs(point.x - points[0].x), abs(point.y - points[0].y))
+            let far = hypot(across, down)
+            guard far > 8 else { return }
+            // The list only goes up and down.
+            guard down > 2 * across else { return meaning = .knob }
+            let first = times.firstIndex { time - $0 < 0.06 } ?? 0
+            let from = min(first, points.count - 2)
+            let speed = hypot(point.x - points[from].x, point.y - points[from].y) / max(time - times[from], 0.001)
+            // One that scrolls may only be getting faster.
+            if speed > Self.flick { meaning = .list } else if far > 14 { meaning = .knob }
         }
     }
 
     var list: UIScrollView? { sequence(first: view?.superview, next: { $0?.superview }).lazy.compactMap { $0 as? UIScrollView }.first }
 
-    /// The list has often begun to scroll before.
+    /// The list waits until it is clear that the finger means it, and so does a sheet that could be pulled down.
+    override func shouldBeRequiredToFail(by other: UIGestureRecognizer) -> Bool {
+        guard other is UIPanGestureRecognizer, let around = other.view, let view else { return false }
+        return view.isDescendant(of: around)
+    }
     override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
 
     private func take() {
-        guard state == .possible, let finger else { return }
+        guard step == .waits, finger != nil else { return }
         resting?.cancel()
-        (state, taken) = (.began, finger.location(in: nil))
-        if let pan = list?.panGestureRecognizer, pan.state != .possible { (pan.isEnabled, pan.isEnabled) = (false, true) }
+        (state, step) = (.began, isPale ? .isOver : .turns)
+        guard !isPale else { return refuses() }
         opens()
-    }
-
-    /// The large one is made a moment after it was asked for.
-    private func passOn(_ event: UIEvent) {
-        guard let finger, let large = large() else { return }
-        let at = finger.location(in: nil)
-        if hypot(at.x - taken.x, at.y - taken.y) > 6 { hasTurned = true }
-        if isPassedOn { large.touchesMoved([finger], with: event) } else { large.touchesBegan([finger], with: event) }
-        isPassedOn = true
+        knob.begin(at: way.points[0])
+        for point in way.points.dropFirst() { knob.go(to: point) }
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         guard finger == nil, let touch = touches.first else { return }
         finger = touch
-        guard !stopsTheList else { return state = .failed }
-        way = Way(from: touch.location(in: nil))
+        guard !stopsTheList else { return fail() }
+        way = Way(from: touch.location(in: nil), at: touch.timestamp)
         resting = Task { [weak self] in
             guard (try? await Task.sleep(for: Self.rest)) != nil, let self, way.meaning == .unclear else { return }
             take()
@@ -117,29 +126,50 @@ final class KnobGrip: UIGestureRecognizer {
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
         guard let finger, touches.contains(finger) else { return }
-        guard state == .possible else { return passOn(event) }
-        way.add(finger.location(in: nil))
-        if way.meaning == .knob { take() }
+        // While the app was busy, iOS puts several moves into one.
+        let moves = event.coalescedTouches(for: finger) ?? []
+        for move in moves.isEmpty ? [finger] : moves { go(to: move.location(in: nil), at: move.timestamp) }
     }
 
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { end(touches, event, isLifted: true) }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { end(touches, event, isLifted: false) }
-
-    private func end(_ touches: Set<UITouch>, _ event: UIEvent, isLifted: Bool) {
-        guard let finger, touches.contains(finger) else { return }
-        guard state == .possible else {
-            if isPassedOn { large()?.touchesEnded([finger], with: event) }
-            state = isLifted ? .ended : .cancelled
-            return letGo(hasTurned)
+    private func go(to point: CGPoint, at time: TimeInterval) {
+        switch step {
+        case .isOver: break
+        case .turns: knob.go(to: point)
+        case .waits:
+            way.add(point, at: time)
+            switch way.meaning {
+            case .unclear: break
+            case .list: fail()
+            case .knob: take()
+            }
         }
-        let isTap = isLifted && way.meaning == .unclear
-        state = isTap ? .ended : .failed
-        if isTap { opens() }
+    }
+
+    private func fail() {
+        resting?.cancel()
+        (state, step) = (.failed, .isOver)
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { end(touches, isLifted: true) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { end(touches, isLifted: false) }
+
+    private func end(_ touches: Set<UITouch>, isLifted: Bool) {
+        guard let finger, touches.contains(finger) else { return }
+        guard step == .waits else {
+            if step == .turns { knob.end(isTap: false) }
+            step = .isOver
+            // One that failed is over already.
+            if state != .failed { state = isLifted ? .ended : .cancelled }
+            return
+        }
+        resting?.cancel()
+        (state, step) = (isLifted ? .ended : .failed, .isOver)
+        if isLifted { isPale ? refuses() : opens() }
     }
 
     override func reset() {
         super.reset()
         resting?.cancel()
-        (finger, resting, isPassedOn, hasTurned, stopsTheList) = (nil, nil, false, false, false)
+        (finger, resting, stopsTheList, step) = (nil, nil, false, .waits)
     }
 }

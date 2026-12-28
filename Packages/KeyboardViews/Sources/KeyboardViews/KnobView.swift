@@ -21,7 +21,9 @@ public final class KnobView: UIView {
     /// It is held, or was let go.
     var grows: (Bool) -> Void = { _ in }
     /// The larger one, which turns with it.
-    weak var twin: KnobView?
+    public weak var twin: KnobView?
+    /// A finger let go of it. - Parameter hasTurned: false where it only rested.
+    public var freed: (_ hasTurned: Bool) -> Void = { _ in }
     private(set) var isLarge = false
     private var growing: Task<Void, Never>?
     /// How much of its lower edge belongs to the keys under it.
@@ -41,8 +43,10 @@ public final class KnobView: UIView {
     static let dots = 13
     /// How far a finger moves for all of it, where it doesn't go around.
     private static let travel = 130.0
-    /// Nearer than this to the middle nobody means to go around it. Farther than the other, a finger that began to turn it moves on in a line.
-    private static let (rim, away) = (8.0, 34.0)
+    /// Nearer than this to the middle nobody means to go around it.
+    private static let rim = 8.0
+    /// Farther than this, a finger that began to turn it moves on in a line: outside of what one sees of it.
+    var reach = 34.0
     /// How far around it goes, in radians.
     private static let whole = 1.5 * Double.pi
 
@@ -58,7 +62,7 @@ public final class KnobView: UIView {
     private var held: Hold?
     private struct Hold {
         enum Way { case still, unsure, along, around }
-        var touch: UITouch
+        var touch: UITouch?
         /// Where it was when that began, and where it is.
         var began: CGPoint, last: CGPoint
         let since = CACurrentMediaTime()
@@ -118,9 +122,11 @@ public final class KnobView: UIView {
     /// Radians from the right, clockwise: from the lower left over the top to the lower right.
     static func angle(_ level: Double) -> Double { (0.75 + 1.5 * level) * .pi }
 
-    /// For the app: as large as its view.
-    public func show(on surface: Tint, light: LightSettings, scale: Double) {
-        let share = min(bounds.width, bounds.height) / 2 / (Self.ring + 5)
+    /// For the app: as large as its view. - Parameters room: what is left around it, where a finger is still for it; grown: how large it is while held.
+    public func show(on surface: Tint, light: LightSettings, scale: Double, room: Double = 0, grown: Double? = nil) {
+        let size = min(bounds.width, bounds.height) - 2 * room
+        let share = size / 2 / (Self.ring + 5)
+        reach = max(34, (grown ?? size) * 0.4)
         show(Place(middle: CGPoint(x: bounds.midX, y: bounds.midY), share: share), on: surface, light: light, closes: nil, scale: scale)
     }
 
@@ -196,9 +202,13 @@ public final class KnobView: UIView {
 
     override public func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard held == nil, let touch = touches.first else { return }
+        begin(at: touch.location(in: window), touch)
+    }
+
+    /// From now on it follows a finger, wherever that goes. All points are in the window.
+    func begin(at point: CGPoint, _ touch: UITouch? = nil) {
         catchUp()
-        let at = touch.location(in: window)
-        held = Hold(touch: touch, began: at, last: at, level: level, round: Round(from: at), begin: level)
+        held = Hold(touch: touch, began: point, last: point, level: level, round: Round(from: point), begin: level)
         guard large != nil else { return }
         // A tap is over before that.
         growing = Task { [weak self] in
@@ -221,8 +231,14 @@ public final class KnobView: UIView {
     }
 
     override public func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard var held, touches.contains(held.touch) else { return }
-        let at = held.touch.location(in: window)
+        guard let touch = held?.touch, touches.contains(touch) else { return }
+        // While the app was busy, iOS puts several moves into one.
+        let moves = event?.coalescedTouches(for: touch) ?? []
+        for move in moves.isEmpty ? [touch] : moves { go(to: move.location(in: window)) }
+    }
+
+    func go(to at: CGPoint) {
+        guard var held else { return }
         let (across, down) = (at.x - held.last.x, at.y - held.last.y)
         held.round.add(at)
         switch held.way {
@@ -255,7 +271,7 @@ public final class KnobView: UIView {
             held.way = bend > 2 ? .around : .along
             if held.way == .around { held.owed = step.around / Self.whole }
             (held.began, held.level) = (at, level)
-        case .along where held.round.circle != nil:
+        case .along where held.round.circle != nil || held.round.bends(around: middle):
             // It was the first piece of a circle, and had turned the knob as if it were a line. It goes on from there without a jump.
             held.way = .around
             let circle = held.round.circle?.middle ?? middle
@@ -294,7 +310,7 @@ public final class KnobView: UIView {
         } else if abs(step.around) > 0.01 {
             held.owed = 0
         }
-        if isLarge || held.middle != nil || step.now < Self.away {
+        if isLarge || held.middle != nil || step.now < reach {
             if abs(step.around) > 0.02 { held.turn = step.around < 0 ? -1 : 1 }
             set(level + angle, isDone: false)
         } else {
@@ -313,26 +329,35 @@ public final class KnobView: UIView {
     }
 
     override public func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let held, touches.contains(held.touch) else { return }
+        guard let touch = held?.touch, touches.contains(touch) else { return }
+        end(isTap: true)
+    }
+
+    /// - Parameter isTap: whether it was one if the finger stayed where it was, and not for long.
+    func end(isTap: Bool) {
+        guard let held else { return }
         self.held = nil
         // One that was held and not turned stays as it is.
         if held.way == .still, !isLarge {
-            if CACurrentMediaTime() - held.since < 0.35 { switchOff() }
+            if isTap, CACurrentMediaTime() - held.since < 0.35 { switchOff() }
         } else {
             finish()
         }
         shrink()
+        freed(held.way != .still)
     }
 
     override public func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let held, touches.contains(held.touch) else { return }
+        guard let touch = held?.touch, touches.contains(touch) else { return }
         letGo()
     }
 
     func letGo() {
-        if let held, held.way != .still { finish() }
+        let hasTurned = held.map { $0.way != .still }
+        if hasTurned == true { finish() }
         held = nil
         shrink()
+        if let hasTurned { freed(hasTurned) }
     }
 
     /// Between two stops it doesn't stay.
@@ -379,6 +404,14 @@ public final class KnobView: UIView {
         turn(to: wanted, animated: true)
         ticks()
         turned(wanted, true)
+    }
+
+    /// It can't be turned now: it gives way a little, and springs back.
+    func shake() {
+        let shake = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+        (shake.values, shake.duration, shake.isAdditive) = ([0, 0.24, -0.17, 0.1, -0.05, 0], 0.42, true)
+        shake.timingFunctions = Array(repeating: CAMediaTimingFunction(name: .easeInEaseOut), count: 5)
+        turning.add(shake, forKey: "shake")
     }
 
     // MARK: VoiceOver

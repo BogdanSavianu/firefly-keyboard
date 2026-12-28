@@ -26,7 +26,7 @@ struct RealKeyboard: View {
             // The small one is where the real one comes, so nothing has to slide.
             let isThere = !reducesMotion ? await flight.leave(with: model.inForce) : false
             // Somebody may have closed it on its way.
-            guard opener.open != nil else { return }
+            guard !opener.isClosing, opener.open != nil else { return }
             if isThere { UIView.performWithoutAnimation { _ = field.becomeFirstResponder() } } else { field.becomeFirstResponder() }
             let isOurs = await Setup.waitForFirefly {
                 guard isUp else { return }

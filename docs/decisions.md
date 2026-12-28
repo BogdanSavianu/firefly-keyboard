@@ -643,10 +643,13 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
   it; of a few choices one key is down, as on an old radio; an amount is a knob; what was learned is on dark displays. A key
   that can do nothing now is pale and keeps its place. Lists stay where rows are deleted or moved: the words, the log and the action keys. `App/Panel`
   has all the parts. The heat map is as it was, on request.
-- **A knob in a list opens a large one**, with the page out of focus behind it, and only that one turns. In the list nobody could tell a finger that turns from one that
-  scrolls: knobs changed while scrolling, and did nothing when they were meant. Now a tap, a short rest or a circle opens it, and a finger that goes up or down only
-  scrolls: 0 of 2000 scrolling fingers opened one, and 11 of 2000 circles didn't (simulated). The finger that opened it can go on turning. The strength of the haptics is
-  felt while it changes, as hard as the knob says.
+- **A knob in a list grows where it is**, while a finger turns it, with the page out of focus around it. It turns from the first move. For a while a tap, a rest or a circle
+  opened a large one in the middle of the page: the finger was then far from what it turned, and the list had scrolled before. What tells a turn from a scroll is how fast it is:
+  only a finger that goes up or down faster than 320 points a second scrolls, and the list waits until that is clear, 8 to 17 points. What the finger did until then is not lost.
+  Of 2,000 simulated fingers that turn, the list moved first under 1,449 before and under none now, and none of 2,000 that scroll fast turns a knob. Who scrolls slowly
+  with the finger on a knob does turn it. A tap opens it too, and then it stays until one taps beside it. The strength of the haptics is felt while it changes, as hard as the knob says.
+- **What can't be changed now says why, and what would help**, on a dark display under it (`MissingDisplay`). Touched all the same, the knob gives way a little and springs back,
+  the phone gives the vibration of a warning, and the display lights up. A gray line under the plate was too easy to miss.
 - **The compact halves are set on the real keyboard**, on the open phone. The small keyboard beside the settings grows to where iOS shows the real one, which takes its place, and
   shrinks back afterwards (`KeyboardFlight`). Nothing of the app can lie over a keyboard, so it stays under it until that is drawn, in the same place. With Reduce Motion iOS lets the
   keyboard slide in as always.
