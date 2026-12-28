@@ -25,6 +25,9 @@ Always say which one was checked. "Works" without that means nothing.
 - One random test that types, deletes, moves the cursor, takes suggestions and folds the phone, and checks after every step that our copy
   of the text and the field agree. Print the seed.
 - The measurements in the `typing-engine` skill are separate from the tests: slower, and they print numbers.
+- A test that repeats one thing with many seeds goes over all cores with `spread` (`Support.swift`, `Helpers.swift`). Three that didn't set the length of the whole
+  run, while the other cores had nothing to do [ours].
+- The Mac's shell is zsh: a pattern that matches nothing stops the whole command. Quote them (`--include='*.swift'`). It was the most frequent failure of all [ours].
 - `swift test --filter Name` that matches nothing passes with 0 tests. Check that a number of tests ran.
 
 ## On GitHub's Macs
@@ -68,6 +71,7 @@ Always say which one was checked. "Works" without that means nothing.
 - 466 × 678 points folded, 951 × 669 open. The keyboard is resized while it is on screen when the phone folds.
 - `agent-device` reads the screen through accessibility, inside our process and on its main thread. With it the emoji opened in 800 ms, without
   it in 180. Take times from `Tools/test-views` or from many quick presses (`press x y --count 60 --interval-ms 80`) [ours].
+- When it says that something "is covered by another visible element", tap the place instead (`press x y`) [ours].
 - `agent-device` does one thing at a time, so to see what shows during a press, film it and look at the frames. Turn the simulator after folding,
   not before: folding turns it by itself, and taps then miss [ours].
 - A UI test can fold it: `XCUIDevice.shared.hinge?.angle = .pi` opens it, `0` closes it, and closing takes a moment.
