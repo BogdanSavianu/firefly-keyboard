@@ -125,7 +125,8 @@ do this yet, so keyboard health counts it ("Opened unannounced").
 
 - **An install does it.** An app that is still open when a new build is installed looks for the old copy of the keyboard ("no such plugin", in its own log) and
   shows Apple's. 3 times in 4 installs with Safari left open, never when Safari was started anew. The next time the field is tapped ours is there. No code of
-  ours runs, so nothing is counted and nothing can be done. Whoever installs several builds a day sees it often. Not proven to be the reason on the phone.
+  ours runs, so nothing is counted and nothing can be done. Whoever installs several builds a day sees it often. Seen on the phone too, a minute after an install in
+  an app that was open: ours came back at the next tap.
 - When the keyboard's process ends while it starts, Apple's comes too. The note about a start was written a moment later, so an end in between left nothing. Now
   an empty file is there before any other code of ours, and the health page tells apart a start that iOS ended before our code and one that ended in it.
 - When the keyboard freezes while it opens, for 8 or for 25 seconds, the panel stays empty and then ours comes. The health page notes freezes now.
