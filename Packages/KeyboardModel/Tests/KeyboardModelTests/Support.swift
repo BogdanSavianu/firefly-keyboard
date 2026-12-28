@@ -42,6 +42,16 @@ struct SplitMix: RandomNumberGenerator {
     }
 }
 
+/// The same work on every core, for a test that repeats one thing often: what each gave, in the order of the numbers.
+func spread<Result: Sendable>(_ count: Int, _ one: @escaping @Sendable (Int) -> Result) async -> [Result] {
+    await withTaskGroup(of: (Int, Result).self) { group in
+        for index in 0..<count { group.addTask { (index, one(index)) } }
+        var results: [Int: Result] = [:]
+        for await (index, result) in group { results[index] = result }
+        return (0..<count).map { results[$0]! }
+    }
+}
+
 /// The Duo's four keyboard widths, as iOS gives them to a keyboard of ours.
 let places = [
     Place(width: 452, isShort: false), Place(width: 528, isShort: true), Place(width: 669, isShort: false),

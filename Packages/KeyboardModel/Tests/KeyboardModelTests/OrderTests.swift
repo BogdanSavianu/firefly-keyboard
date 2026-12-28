@@ -127,10 +127,11 @@ struct OrderTests {
     @Test(arguments: [1, 2, 3] as [UInt64]) func capitalsByHoldingShift(seed: UInt64) {
         var random = SplitMix(seed)
         let capitals = seed % 2 == 0
-        let (field, board) = Self.board(capitals: capitals)
-        var expected = ""
-        var time = 0.0
-        for _ in 0..<1000 {
+        var (field, board) = Self.board(capitals: capitals)
+        var (expected, time) = ("", 0.0)
+        for round in 0..<1000 {
+            // Now and then in a new field: a word without an end takes longer with each letter. Not an empty one, where a short shift asks for a small letter.
+            if round > 0, round % 50 == 0 { (field, board) = Self.board("n", capitals: capitals); (expected, time) = ("n", 0) }
             let letters = (0..<Int.random(in: 1...4, using: &random)).map { _ in String("bfghjklmpqrvwx".randomElement(using: &random)!) }
             time += 0.5
             board.down(1, "shift", at: time)
@@ -150,9 +151,10 @@ struct OrderTests {
             time += 0.5
             board.type("n", at: &time)
             expected += "n"
+            guard round % 50 == 49 else { continue }
+            #expect(field.string == expected)
+            #expect(board.fingers.isIdle)
         }
-        #expect(field.string == expected)
-        #expect(board.fingers.isIdle)
     }
 
     @Test func aRollingThumbCutShortStillTypes() {

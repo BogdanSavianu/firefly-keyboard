@@ -288,11 +288,11 @@ extension ShortcutTests {
     // MARK: Whatever is pressed
 
     /// What we think is in the field is what is there, and one delete brings back exactly what was typed.
-    @Test func ourTextIsTheTextOfTheField() {
+    @Test func ourTextIsTheTextOfTheField() async {
         let shortcuts = Self.private_ + [Shortcut(typed: "adr", text: "Strada\nLungă 5\n"), Shortcut(typed: "fam", text: "👨‍👩‍👧 e\u{301} 🇷🇴"), Shortcut(typed: "a@", text: "x"), Shortcut(typed: ";;", text: "b")]
         let keys = ["@", "@@", "vb", " ", " ", "<", "<", "<", "s", ";", "!", "zz", "fam", "adr", ".", "-", "'", "\n", "x", "ș", ")", "$$", "##"]
-        for seed in 0..<150 as Range<UInt64> {
-            var random = SplitMix(seed)
+        _ = await spread(150) { seed in
+            var random = SplitMix(UInt64(seed))
             let (field, clock) = (Field(["", "abc", "ana are "][Int(seed % 3)]), Hand())
             let board = board(field, clock: clock) {
                 ($0.shortcuts, $0.suggests, $0.smartPunctuation, $0.capitalizes, $0.doubleSpacePeriod) = (shortcuts, true, seed % 2 == 0, seed % 5 == 0, true)

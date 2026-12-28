@@ -20,5 +20,8 @@ let package = Package(
             ]),
         // Types sentences and counts what comes out wrong: Tools/bench
         .executableTarget(name: "TypingBench", dependencies: ["KeyboardModel", "KeyboardWords"]),
-        .testTarget(name: "KeyboardModelTests", dependencies: ["KeyboardModel", "KeyboardWords"]),
+        // Only the tests themselves: what they test is built as it ships.
+        .testTarget(
+            name: "KeyboardModelTests", dependencies: ["KeyboardModel", "KeyboardWords"],
+            swiftSettings: [.unsafeFlags(["-Onone", "-no-whole-module-optimization"])]),
     ])

@@ -18,13 +18,19 @@ struct TextStateStressTests {
         "word", "world", "hello", "help", "about", "out", "man", "men", "come", "home", "job", "teh", "wrld",
     ]
 
-    @Test func lateTruncatedReportsNeverChangeWhatTapsType() {
+    @Test func lateTruncatedReportsNeverChangeWhatTapsType() async {
         let runs = 3000
         var failures: [String] = []
         var stats = Stats()
         let only = ProcessInfo.processInfo.environment["SEED"].flatMap { UInt64($0) }
-        for seed in 0..<UInt64(runs) where only == nil || only == seed {
-            if let failure = Self.run(seed: seed, stats: &stats) { failures.append(failure) }
+        let results = await spread(runs) { seed -> (failure: String?, stats: Stats) in
+            var stats = Stats()
+            guard only == nil || only == UInt64(seed) else { return (nil, stats) }
+            return (Self.run(seed: UInt64(seed), stats: &stats), stats)
+        }
+        for result in results {
+            if let failure = result.failure { failures.append(failure) }
+            stats.add(result.stats)
         }
         print(
             "STRESS runs=\(runs) events=\(stats.events) keys=\(stats.keys) reports=\(stats.reports) behind=\(stats.behind) "
@@ -44,6 +50,16 @@ struct TextStateStressTests {
         var events = 0, keys = 0, reports = 0, behind = 0, phantoms = 0, jobs = 0, suggestionTaps = 0, external = 0
         var examples: [String] = []
         var lostLetters = [0, 0], runsLosingLetters = [0, 0], caseOnly = [0, 0], otherwise = [0, 0]
+
+        mutating func add(_ other: Stats) {
+            for count in [\Stats.events, \.keys, \.reports, \.behind, \.phantoms, \.jobs, \.suggestionTaps, \.external] {
+                self[keyPath: count] += other[keyPath: count]
+            }
+            for counts in [\Stats.lostLetters, \.runsLosingLetters, \.caseOnly, \.otherwise] {
+                for index in 0..<2 { self[keyPath: counts][index] += other[keyPath: counts][index] }
+            }
+            examples += other.examples.prefix(12 - examples.count)
+        }
     }
 
     struct Keyboard {

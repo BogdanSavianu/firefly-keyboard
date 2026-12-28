@@ -5,7 +5,7 @@ From [AVGVSTVS96/iikb](https://github.com/AVGVSTVS96/iikb), commit `36c225dad2ec
 
 Changed here:
 
-- `Package.swift` is ours. `KeyboardEnglish` has only the English words and the emoji lists (their licenses:
+- `Package.swift` is ours, and builds the tests' own code without optimizing it (14 s instead of 88). `KeyboardEnglish` has only the English words and the emoji lists (their licenses:
   `Sources/KeyboardEnglish/Resources/LEXICON-LICENSE`), without the next-word network and the swipe model.
 - Tests left out, because they need those two models or the rest of iikb's repository: `ArchitectureTests`, `BarBenchTests`, `FormatTests`,
   `GateTests`, `PredictionContextTests`, `RealThumbTests`, `SessionLogTests`, `SessionReplay`, `SwipeTests`, `SwipeTypingTests`,
@@ -13,6 +13,7 @@ Changed here:
   from them. All of iikb's tests passed on the untouched copy. The `AGENTS.md` files are left out too.
 - `TypingEngine+Words.swift`, `PendingWord.samples`: a tap teaches a letter only when it landed near that letter's key, and two swapped letters
   teach their own keys. Test: `OurTests.swift`.
+- `TextStateStressTests.swift`: its 3,000 runs go over all cores (`spread` in `Helpers.swift`). The same runs, with the same counts.
 
 For two languages at once (all of it only where a corrector has `WordPairs`; without them it works as iikb's did, and its tests hold that):
 
