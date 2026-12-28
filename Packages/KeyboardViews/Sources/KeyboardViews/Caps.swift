@@ -242,6 +242,12 @@ struct Caps {
         func bright(_ amount: Double) -> Tint { color.mixed(with: .white, amount) }
         // A matte key still has its shape: a third of the light stays on what looks up.
         func lit(_ amount: Double) -> Tint { bright(amount * (0.3 + 0.7 * cap.gloss)) }
+        // But none on the slope behind the top. On photos of matte caps it is as dark as the one in front, and only what is shiny is brighter there than on top.
+        let glossy = cap.gloss * cap.gloss
+        func slope(matte: Double, shiny: Double) -> Tint {
+            let light = shiny * glossy - matte * (1 - glossy)
+            return light < 0 ? shade(-light) : bright(light)
+        }
         if cap.form == .circle {
             // A glass top in a metal ring of the print's color.
             let metal = cap.colors.legend
@@ -276,9 +282,11 @@ struct Caps {
         }
         let (w, h) = (bounds.width, bounds.height)
         let low = cap.form == .low
-        plane([.zero, CGPoint(x: w, y: 0), CGPoint(x: r, y: t), CGPoint(x: l, y: t)], lit(isDark ? 0.1 : 0.16), lit(isDark ? 0.16 : 0.3), .zero, CGPoint(x: 0, y: t))
-        plane([.zero, CGPoint(x: l, y: t), CGPoint(x: l, y: b), CGPoint(x: 0, y: h)], shade(low ? 0.14 : 0.2), shade(low ? 0.3 : 0.36), .zero, CGPoint(x: 0, y: h))
-        plane([CGPoint(x: w, y: 0), CGPoint(x: r, y: t), CGPoint(x: r, y: b), CGPoint(x: w, y: h)], shade(low ? 0.16 : 0.27), shade(low ? 0.34 : 0.46), .zero, CGPoint(x: 0, y: h))
+        // The slope ends in the middle of the top's round corners. Where it shines it ends above them, as a bright edge of its own.
+        let k = shape.radius(in: cap.radius) * (1 - 0.5.squareRoot()) * (1 - glossy)
+        plane([.zero, CGPoint(x: w, y: 0), CGPoint(x: r - k, y: t + k), CGPoint(x: l + k, y: t + k)], slope(matte: low ? 0.18 : 0.26, shiny: isDark ? 0.1 : 0.16), slope(matte: low ? 0.12 : 0.18, shiny: isDark ? 0.16 : 0.3), .zero, CGPoint(x: 0, y: t))
+        plane([.zero, CGPoint(x: l + k, y: t + k), CGPoint(x: l + k, y: b), CGPoint(x: l, y: b), CGPoint(x: 0, y: h)], shade(low ? 0.14 : 0.2), shade(low ? 0.3 : 0.36), .zero, CGPoint(x: 0, y: h))
+        plane([CGPoint(x: w, y: 0), CGPoint(x: r - k, y: t + k), CGPoint(x: r - k, y: b), CGPoint(x: r, y: b), CGPoint(x: w, y: h)], shade(low ? 0.16 : 0.27), shade(low ? 0.34 : 0.46), .zero, CGPoint(x: 0, y: h))
         plane([CGPoint(x: 0, y: h), CGPoint(x: l, y: b), CGPoint(x: r, y: b), CGPoint(x: w, y: h)], shade(low ? 0.24 : 0.3), shade(low ? 0.44 : 0.58), CGPoint(x: 0, y: b), CGPoint(x: 0, y: h))
         // The front catches some light where it bends.
         if !low {
@@ -327,7 +335,7 @@ struct Caps {
         context.setLineWidth(0.7)
         context.replacePathWithStrokedPath()
         context.clip()
-        gradient(context, [(1, (isDark ? 0.3 : 0.75) * (0.12 + 0.88 * cap.gloss)), (1, (isDark ? 0.06 : 0.2) * cap.gloss)], in: UIBezierPath(rect: face))
+        gradient(context, [(1, (isDark ? 0.3 : 0.75) * (0.12 + 0.88 * glossy)), (1, (isDark ? 0.06 : 0.2) * glossy)], in: UIBezierPath(rect: face))
         context.restoreGState()
         // And the end of the skirt, in the dark between the keys.
         context.saveGState()

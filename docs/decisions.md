@@ -480,7 +480,8 @@ With the last step of the training, on the reporting half, simulated typing with
   joined by itself: Night's choice wins where both had one (`joinNightAndDay`). White in the dark together with black in light mode can't be had anymore.
 - **Gelato's case is dark while the phone is.** A white one shines at night. A color somebody chooses for it is the same by day and by night.
 - **How shiny the keys are is a knob, for each look** (`Style.shine`). In the middle they are as they always were. Below that they lose the light on their edges and in the hollow, down to
-  matte plastic, which keeps a third of what falls on it from above, or one would no longer see its shape. Above it a window shines on their tops. Taffy begins at 15 %: on request, it was too shiny.
+  matte plastic, which keeps a third of what falls on its top, or one would no longer see that it is hollow. At first the slope behind the top kept some too, and looked like a bright strip of
+  shine. On a photo of matte caps from above (Drop's MT3) it is darker than the top, about 170 beside 218 of 255, and no brighter than the slope in front, so now it is in the shade until about 30 %. Above it a window shines on their tops. Taffy begins at 15 %: on request, it was too shiny.
 - **Pastel plastic turns deeper in the shade, not darker.** With black in it, the sides of pastel keys looked brown (`Tint.inShade`).
 - **Taffy's case is a stack of boards**, and each looks out from behind the one before it along a wave. They go around the keyboard. Only
   with the narrowest margin on the turned phone there is no room for that at the sides, and they are cut straight there: waves above and below alone
