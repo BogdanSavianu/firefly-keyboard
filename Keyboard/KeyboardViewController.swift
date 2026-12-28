@@ -76,7 +76,6 @@ final class KeyboardViewController: UIInputViewController {
             keyboard.measured = { [weak self, speed] in if speed.note($0), let self { speed.say(keyboard.lightReport) } }
             keyboard.openedEmoji = { [speed] in speed.say("emoji opened in", $0) }
         #endif
-        SettingsWatch.start { [weak self] in self?.readSettings() }
         learning.choose(keyboard.board.settings)
         takeWords()
         // iOS answers on a thread of its own: without `@Sendable` that ends the keyboard, and Apple's takes its place.
@@ -138,6 +137,9 @@ final class KeyboardViewController: UIInputViewController {
         health.appearing()
         isShown = true
         visits += 1
+        // One process holds the keyboards of several apps, and only one can listen: the one that is shown.
+        SettingsWatch.start { [weak self] in self?.readSettings() }
+        Announcement.isAnybodyThere.listen { [weak self] in self?.answerTheApp() }
         readSettings()
         keyboard.chooseLook()
         keyboard.come()
@@ -163,6 +165,11 @@ final class KeyboardViewController: UIInputViewController {
     /// Which field this is. Apple promises one, but there is none once the field has gone, and asking Swift for it then ends the keyboard.
     private var fieldID: UUID? {
         textDocumentProxy.perform(#selector(getter: UITextDocumentProxy.documentIdentifier))?.takeUnretainedValue() as? UUID
+    }
+
+    /// Every app could ask, so the answer is only for the field that is there for it.
+    private func answerTheApp() {
+        if isShown, !keyboard.isAway, textDocumentProxy.textContentType == .practice { Announcement.here.post() }
     }
 
     /// What a key asks for that only the phone can do.

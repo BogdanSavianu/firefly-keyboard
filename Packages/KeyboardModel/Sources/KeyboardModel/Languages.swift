@@ -48,6 +48,22 @@ public struct KeyboardLanguage: Identifiable, Hashable, Sendable {
         .init("cs", "Čeština", "a á,c č,d ď,e ě é,i í,n ň,o ó,r ř,s š,t ť,u ů ú,y ý,z ž", ".cz", LanguagePacks.all["cs"]),
     ]
 
+    /// Those among the languages of a phone and of its keyboards that we have, in their order.
+    /// - Parameter names: as iOS writes them, "ro-RO" or "en_US@sw=QWERTY;hw=Automatic".
+    public static func among(_ names: [String]) -> [KeyboardLanguage] {
+        var seen: Set<String> = []
+        return names.compactMap { name in
+            let code = name.prefix { $0.isLetter }.lowercased()
+            return named(code == "no" || code == "nn" ? "nb" : code)
+        }.filter { seen.insert($0.id).inserted }
+    }
+
+    /// What somebody new writes in, of what needs no download: what the phone says, or English.
+    public static func first(for names: [String]) -> [String] {
+        let known = among(names).map(\.id).filter(builtIn.contains)
+        return known.isEmpty ? ["en"] : known
+    }
+
     /// What a held letter gives in these languages before the letter itself.
     static func first(under letter: String, in languages: [String]) -> [String] {
         var seen: Set<String> = []

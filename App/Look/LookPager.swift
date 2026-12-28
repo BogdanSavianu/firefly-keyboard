@@ -1,9 +1,13 @@
+import KeyboardCore
 import KeyboardModel
 import SwiftUI
 
 /// Swiped from side to side. The keyboards beside the one in the middle look in from the edges.
 struct LookPager: View {
     var settings: KeyboardModel.Settings
+    /// Whether the one in the middle shows its light by itself.
+    var plays = false
+    var words: [Suggestion]
     /// Called with the one that was swiped to.
     var wear: (String) -> Void
     @State private var shown: String?
@@ -11,12 +15,26 @@ struct LookPager: View {
     @State private var width = 0.0
     @Environment(\.colorScheme) private var scheme
 
+    init(settings: KeyboardModel.Settings, plays: Bool = false, words: [Suggestion] = KeyboardPreview.greetings, wear: @escaping (String) -> Void) {
+        (self.settings, self.plays, self.words, self.wear) = (settings, plays, words, wear)
+        _shown = State(initialValue: settings.look)
+    }
+
     var body: some View {
+        Color.clear
+            .frame(height: tallest)
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+            // Only once it is known how wide they are, or it may stay at the first one while another is worn.
+            .overlay { if width > 0 { keyboards } }
+    }
+
+    private var keyboards: some View {
         ScrollViewReader { reader in
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 8) {
                     ForEach(settings.gallery) { style in
-                        KeyboardPreview(settings: wearing(style), label: style.name, showsBar: true)
+                        KeyboardPreview(
+                            settings: wearing(style), label: style.name, showsBar: true, words: words, plays: plays && !isMoving && style.id == settings.look)
                             .frame(width: page)
                             .frame(maxHeight: .infinity)
                             .scrollTransition(.interactive) { content, phase in
@@ -39,8 +57,8 @@ struct LookPager: View {
             // Also when the worn one was deleted.
             .onChange(of: settings.look, initial: true) { _, look in if shown != look { shown = look } }
             .frame(height: tallest)
-            // Wider or narrower, as when the phone unfolds, the same place shows another keyboard.
-            .onChange(of: page) { Task { reader.scrollTo(settings.look, anchor: .center) } }
+            // Wider or narrower, as when the phone unfolds, the same place shows another keyboard. The first one begins a margin too far right.
+            .onChange(of: page, initial: true) { Task { reader.scrollTo(settings.look, anchor: .center) } }
         }
         // The neighbors fade before they are under the bars.
         .mask {
@@ -48,7 +66,6 @@ struct LookPager: View {
                 stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.04), .init(color: .black, location: 0.96), .init(color: .clear, location: 1)],
                 startPoint: .leading, endPoint: .trailing)
         }
-        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
     }
 
     private func settle() { if let shown, shown != settings.look { wear(shown) } }

@@ -1434,6 +1434,17 @@ public final class KeyboardView: UIView {
         return true
     }
 
+    /// Presses a key for show, with its light: nothing is typed, and nothing is heard or felt.
+    public func play(_ name: String) {
+        guard let place = board.grid.rows.joined().enumerated().first(where: { Theme.name(of: $1.key) == name })?.offset, keys.indices.contains(place) else { return }
+        light.press(place)
+        sink(place)
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.11))
+            self?.rise(place)
+        }
+    }
+
     // MARK: Coming and going
 
     /// Those that came up and are still there. iOS keeps one keyboard for each app somebody typed in, all in one process.
@@ -1592,6 +1603,7 @@ public final class KeyboardView: UIView {
         board.grid.rows.joined().map(\.key).firstIndex { Theme.name(of: $0, on: board.engine.layer) == name }.flatMap { keys[$0].cap }
     }
     var lightIsPlaying: Bool { light.isPlaying }
+    var keysDown: Int { keys.count { !CATransform3DIsIdentity($0.layer.transform) } }
     /// What the pictures of the keys, the plate and the case take in memory.
     var pictureBytes: Int {
         let whole = shadows.map(\.picture) + ([housing] + holes).map { $0.contents.map { $0 as! CGImage } } + covers.values.map(Optional.some)
