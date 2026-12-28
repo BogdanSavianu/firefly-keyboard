@@ -155,6 +155,8 @@ teach, and no test of ours would see it.
   phone is folded [ours, simulator]. So nothing is drawn, no thread or Metal starts and nothing connects before `viewWillAppear`; only the height is set. Count all
   that were made: the health page counted those that were shown, said 1, and we looked elsewhere. When the memory before the first picture of a new
   keyboard (`words`) is high, others are still there.
+  They are in a window, in an active scene, so `window != nil` says nothing about being seen. A keyboard that draws itself without `viewWillAppear`
+  must not count as seen until it is touched, or it stays so for good [ours: a safety net for blank keyboards did that].
 - A keyboard can change the phone's volume by moving the slider inside `MPVolumeView`. iOS shows its own sign too [ours, phone, with Full Access; without
   it not tried].
 - What connects to a part of the phone (haptics engine, `MPVolumeView`, Metal's queue and pipelines) is made once for the process and handed on, never by

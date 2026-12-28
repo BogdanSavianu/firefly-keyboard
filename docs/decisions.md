@@ -114,6 +114,9 @@ allowed. The simulator shows it only when the phone is folded: iOS makes a keybo
 out, and wasn't counted before it was shown. Now nothing is drawn and no light is made before it comes, and all are counted. Pictures left while no
 keyboard is on the screen, after folding and unfolding three times: 24 MB before, 1.4 MB now; all of the process 48 and 26 MB, though the old one had been
 in use for longer (simulator). The phone has to show that this was all of it.
+A keyboard that iOS shows without saying so would stay blank now, so one that is in a window for 0.2 s draws itself. But those kept ready are in a window too:
+unfolding while Safari hides the keyboard made one draw, and it counted as seen for good. Now it doesn't count, and gives its pictures back to the next one that
+comes. Folding and unfolding three times: 26 to 30 MB for all of the process, and only one keyboard has pictures (simulator).
 
 **Apple's keyboard instead of ours, with every count at 0.** Found in the simulator:
 

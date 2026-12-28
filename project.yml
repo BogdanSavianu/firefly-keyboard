@@ -68,6 +68,7 @@ targets:
     dependencies:
       - target: KeyboardExtension
       - { package: KeyboardModel, product: KeyboardModel }
+      - { package: KeyboardModel, product: KeyboardWords }
       - { package: KeyboardViews, product: KeyboardViews }
       - { package: iikb, product: KeyboardCore }
   KeyboardExtension:

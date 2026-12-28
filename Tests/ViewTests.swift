@@ -703,17 +703,40 @@ import UIKit
     }
 
     /// iOS always said that a keyboard comes, until now. Without the word, one that is shown would stay blank.
-    @Test func aKeyboardShownWithoutAWordComesByItself() async throws {
-        let view = KeyboardView(document: Field(), settings: Settings(), waits: true)
-        view.frame = CGRect(x: 0, y: 0, width: 452, height: 320)
+    @Test func aKeyboardShownWithoutAWordDrawsItself() async throws {
+        for _ in 0..<40 where KeyboardView.isAnySeen { try await Task.sleep(for: .milliseconds(50)) }
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 452, height: 700))
-        window.addSubview(view)
         window.isHidden = false
         defer { window.isHidden = true }
+        func added() -> KeyboardView {
+            let view = KeyboardView(document: Field(), settings: Settings(), waits: true)
+            view.frame = CGRect(x: 0, y: 0, width: 452, height: 320)
+            window.addSubview(view)
+            return view
+        }
+        let view = added()
         #expect(view.rests)
         try await Task.sleep(for: .milliseconds(600))
         view.layoutIfNeeded()
         #expect(!view.rests && view.pictureBytes > 1_000_000)
+        // But iOS may only have kept it ready, so it doesn't count as seen, and the next one takes its place.
+        #expect(!KeyboardView.isAnySeen)
+        let next = added()
+        next.come()
+        next.layoutIfNeeded()
+        #expect(view.rests && view.pictureBytes == 0 && next.pictureBytes > 1_000_000)
+        // Beside one that is seen, nothing is drawn unasked.
+        let ready = added()
+        try await Task.sleep(for: .milliseconds(600))
+        ready.layoutIfNeeded()
+        #expect(ready.rests && ready.pictureBytes == 0 && !next.rests)
+        // A touch says that it is seen after all.
+        let finger = Finger()
+        finger.at = Self.middle("g", in: view)
+        view.touchesBegan([finger], with: nil)
+        view.layoutIfNeeded()
+        #expect(!view.rests && view.pictureBytes > 1_000_000 && view.keysDown == 1)
+        for view in [view, next] { view.leave() }
     }
 
     /// iOS makes keyboards it never shows, and keeps them. On the phone each had all its pictures and a light, and nobody counted them.

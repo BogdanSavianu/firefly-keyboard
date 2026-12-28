@@ -242,7 +242,7 @@ public final class KeyboardView: UIView {
         keepTop()
         // How high it will be is known before it comes, or it would jump.
         if waits, bounds.width > 0, height.constant != wholeHeight { height.constant = wholeHeight }
-        guard isActive, !rests, let shown = board.shown, bounds.width > 0 else { return }
+        guard isActive || waits, !rests, let shown = board.shown, bounds.width > 0 else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
@@ -1136,9 +1136,9 @@ public final class KeyboardView: UIView {
 
     override public func touchesBegan(_ new: Set<UITouch>, with event: UIEvent?) {
         // Going away takes a moment, and the field must not be touched any more. Between the buttons of the emoji there are no keys.
-        guard isActive else { return }
-        // Whatever iOS said about the app, a keyboard that is touched is seen.
-        if isAway || rests { come() } else { isNewest() }
+        guard isActive || waits else { return }
+        // Whatever iOS said, a keyboard that is touched is seen.
+        if isAway || rests || waits { come() } else { isNewest() }
         guard !board.showsEmoji else { return }
         if picking != nil { return new.first.map { pick(at: $0.location(in: self)) } ?? () }
         let start = CACurrentMediaTime()
@@ -1524,13 +1524,18 @@ public final class KeyboardView: UIView {
         if knob != nil { Task { [weak self] in await self?.readVolume() } }
     }
 
-    /// Should iOS ever show one without saying that it comes, it would stay blank.
+    /// Should iOS ever show one without saying that it comes, it would stay blank. But one that is only kept ready is in a window too: while the phone is
+    /// folded or unfolded, beside the one that is seen or after it went. So this one doesn't count as seen
+    /// until it is touched, and gives its pictures back to the next one that comes.
     public override func didMoveToWindow() {
         super.didMoveToWindow()
         guard waits, window != nil else { return }
         Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(200))
-            if let self, waits, window != nil { come() }
+            guard let self, waits, window != nil, !Self.isAnySeen else { return }
+            rests = false
+            Self.living.add(self)
+            setNeedsLayout()
         }
     }
 
