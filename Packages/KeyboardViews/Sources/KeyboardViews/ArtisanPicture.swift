@@ -8,7 +8,7 @@ nonisolated enum ArtisanPicture {
     /// - Parameter ratio: how many times wider than high the key is, without the room around it. The picture's own is within a few percent.
     static func made(_ artisan: Artisan, ratio: Double) -> CGImage? {
         let width = artisan.picture(for: ratio)
-        guard let path = Bundle.module.path(forResource: "Artisans/\(artisan.rawValue)-\(width)", ofType: "png"),
+        guard let path = Bundle.views.path(forResource: "Artisans/\(artisan.rawValue)-\(width)", ofType: "png"),
             let picture = UIImage(contentsOfFile: path)?.cgImage
         else { return nil }
         let isLittle = abs(log(width / ratio)) <= log(Artisan.little)

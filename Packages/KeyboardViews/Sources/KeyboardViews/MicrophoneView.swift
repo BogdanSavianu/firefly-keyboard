@@ -30,7 +30,7 @@ final class MicrophoneView: UIView {
     required init?(coder: NSCoder) { nil }
 
     static func picture(_ which: Style.Microphone) -> UIImage? {
-        Bundle.module.path(forResource: "Microphones/\(which.rawValue)", ofType: "png").flatMap { UIImage(contentsOfFile: $0) }
+        Bundle.views.path(forResource: "Microphones/\(which.rawValue)", ofType: "png").flatMap { UIImage(contentsOfFile: $0) }
     }
 
     /// - Parameters middle: seen from this view; share: beside the usual size; closes: a piece of the case that hides the holes around it.
