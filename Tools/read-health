@@ -36,13 +36,15 @@ for b in builds:
         if (o := b.get(key)) and o["last"]["megabytes"] - o["first"]["megabytes"] >= 10:
             old, new = o["first"].get("kinds") or {}, o["last"].get("kinds") or {}
             grown = sorted(((new[k] - old.get(k, 0), k) for k in new), reverse=True)[:5]
-            print(f"\n{name}: {o['first']['megabytes']:.0f} to {o['last']['megabytes']:.0f} MB over {o['count']} openings, {o.get('keyboards', 1)} apps")
+            print(f"\n{name}: {o['first']['megabytes']:.0f} to {o['last']['megabytes']:.0f} MB over {o['count']} openings, {o.get('keyboards', 1)} keyboards in memory")
             print("  grew: " + ", ".join(f"{k} +{by:.0f}" for by, k in grown if by >= 1))
     if short:
         print(f"\n{name}, memory short at {local(short['date'])}: {short['first']['megabytes']:.0f} then {short['most']['megabytes']:.0f} MB, {short['left']:.0f} left, "
               f"{short['warnings']} warnings, open: {', '.join(short['open']) or 'only the keys'}, {short['keyboards']} keyboards, light started {short['lights']} times")
         kinds = sorted(((v, k) for k, v in (short["most"].get("kinds") or {}).items()), reverse=True)
         print("  " + ", ".join(f"{k} {v:.0f}" for v, k in kinds))
+    if b.get("unannounced"):
+        print(f"{name}: used {b['unannounced']} times though iOS never said that it shows it")
     for date in (b.get("ended") or []):
         print(f"{name}: ended while open at {local(date)}")
     for stall in (b.get("stalled") or []):

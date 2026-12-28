@@ -43,6 +43,20 @@ struct DigitTests {
     ], [true, false])
     func aDigitInAWordIsALetter(_ pair: (text: String, wanted: String), _ isRow: Bool) { #expect(typed(pair.text, isRow: isRow) == pair.wanted) }
 
+    /// Also as the first or the last letter, where a number is more often meant, and with a second slip beside it.
+    @Test(arguments: [
+        ("8mportant ", "important "), ("5omorrow ", "tomorrow "), ("yesterda6 ", "yesterday "), ("8nteresant ", "interesant "), ("3xemplu ", "exemplu "),
+        ("8mpirtant ", "important "), ("th8nk 8mportant ", "think important "), ("5oday8s ", "5oday8s "), ("2saptamani ", "2 săptămâni "), ("0roblema ", "problema "),
+    ], [true, false])
+    func aDigitAtAnEndIsALetterToo(_ pair: (text: String, wanted: String), _ isRow: Bool) { #expect(typed(pair.text, isRow: isRow) == pair.wanted) }
+
+    @Test(arguments: [
+        "4ever", "2night", "2morrow", "5minute", "5minutes", "3persoane", "7eleven", "8ball", "10minute", "1password", "2factor",
+        "4sezoane", "7zile", "2camere", "3bedroom", "4wheels", "1million", "iphone7", "windows7", "galaxy5", "nokia3", "redmi9", "xperia5", "formula1", "covid9", "playstation5",
+        "etajul2", "grupa3", "scara2", "blocul4", "camera7", "version2", "chapter3", "sectorul6", "sector6", "test123", "user1234", "parola1", "password1",
+    ])
+    func aWordWithANumberStays(_ text: String) { #expect(typed(text + " ") == text + " ") }
+
     @Test(arguments: [
         "2026", "8", "1500", "b2b", "h2o", "mp3", "covid19", "l8ter", "sk8er", "gr8t", "gr8", "web3js", "log4j", "word2vec", "s24", "x86asm", "f1lm", "user4name",
         "room2b", "win7pro", "c3po", "abc4def", "utf8mb", "p2pool", "B2Bs", "SW4RT", "iPad4mini", "qwe3rty", "m4a", "i18n", "k8s", "part2of",

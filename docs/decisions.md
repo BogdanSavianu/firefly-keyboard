@@ -108,6 +108,19 @@ pictures. The light also made something new to draw on after each pause of three
 Near the limit the light goes first, as nothing else gives back as much at once. And the health page now says what the memory was used for, at each
 opening and when it ran short. Pictures only the graphics chip sees are in no list of iOS's: they show as "Not listed".
 
+**Memory that grew without anybody counting it (28 December 2026).** On the phone a keyboard went from 17 to 65 MB over 9 openings, and to between 34 and
+82 MB in other builds, while the health page said that there was one keyboard. iOS never ended it (199 openings), but it took a third of what is
+allowed. The simulator shows it only when the phone is folded: iOS makes a keyboard, never shows it, and keeps it. Ours drew all pictures as soon as it was laid
+out, and wasn't counted before it was shown. Now nothing is drawn and no light is made before it comes, and all are counted. Pictures left while no
+keyboard is on the screen, after folding and unfolding three times: 24 MB before, 1.4 MB now; all of the process 48 and 26 MB, though the old one had been
+in use for longer (simulator). The phone has to show that this was all of it.
+A keyboard that iOS shows without saying so would stay blank now, so one that is in a window for 0.2 s draws itself. But those kept ready are in a window too:
+unfolding while Safari hides the keyboard made one draw, and it counted as seen for good. Now it doesn't count, and gives its pictures back to the next one that
+comes. Folding and unfolding three times: 26 to 30 MB for all of the process, and only one keyboard has pictures (simulator).
+Whoever uses such a keyboard makes it open first, as if iOS had said so. Without that the field was never read, and an email or web field would have counted as an
+ordinary one, with everything typed there learned. A finger on a blank keyboard, or on keys that become others for this field, only wakes it. Nobody has seen iOS
+do this yet, so keyboard health counts it ("Opened unannounced").
+
 **Apple's keyboard instead of ours, with every count at 0.** Found in the simulator:
 
 - **An install does it.** An app that is still open when a new build is installed looks for the old copy of the keyboard ("no such plugin", in its own log) and
@@ -409,6 +422,14 @@ With the last step of the training, on the reporting half, simulated typing with
   digit is read as the letter under it, as far to the side as the tap was, and that is corrected as usual (`Digits.swift`). Only one digit with letters
   on both sides, in four letters or more, and only into a common word: "2026", "mp3", "covid19", "b2b", "web3js" and "l8ter" stay. It teaches no border.
   Or the digit was one tap too many, but not in fewer than five letters: "ap1a" is an apartment, not "apă".
+- **A digit at an end of a longer word is a letter too** ("8mportant"), but there a number is more often meant. So it takes six letters, one digit and no capital,
+  what is left must be no word of its own, with accents or without ("4ever", "iphone7", "2saptamani"), the digit is never taken away, and beside it at
+  most one more letter may be wrong. `Tools/bench digits-at-ends report 400`, on the half not used for tuning, every key hit in its middle: of 652 words
+  with a digit for their first or last letter 366 are put right (none before). Of 3,200 words with a number 1 lost it, among them 1,600 in Czech and
+  Danish, which stand for names it doesn't know.
+- **The numbers of the correction stay as they are.** Tried on 1,500 sentences of each language, tuning half, simulated typing with real people's
+  taps: trusting the sentence model more (`sentence` 3 → 2) or making a missing letter likelier (`missing` −4.5 → −4) gets 0.1 to 0.2 points more words
+  right, and breaks more right ones in five of six cases (English 2.24 → 2.91 in 1,000). A word that was broken costs more than one that was missed.
 - **A low tap on a digit is the letter below.** Of the letters that came out as digits, 79 % were taps in the gap under the digit, where 3 % of the
   digits that were meant land. They lost because the word so far allowed no such letter ("poziti", which is "poziți"), so any digit was more likely. Now
   no letter is less likely than 0.0001 beside a digit. On the half not used for tuning, with real people's taps played again: 58 → 17 of 122,900 letters
@@ -488,7 +509,20 @@ With the last step of the training, on the reporting half, simulated typing with
   interrupted, and on the phone it changed the icon and still named the old one, so the page shows what was chosen.
 - **Artisan keys are pictures, everything else is drawn.** They are modeled from nothing in Blender (`Tools/Artisans`, `Tools/draw-artisans`). The photos
   of real ones say what kind of thing it is, a reef in resin or a river in wood; the shapes are our own, and where a photo showed somebody's
-  character or sculpture there is another one, the firefly and the dragon. Twelve are food.
+  character or sculpture there is another one, the firefly and the dragon. Twelve are food. The 42 are shown by their kind:
+  cats and dogs, creatures, nature, food.
+- **What both need lies in the keyboard alone.** The app and the keyboard each carried the words (39 MB) and all pictures. An app may read what is in the
+  keyboard inside it, so the last step of the app's build empties its copy (`project.yml`) and `Bundle.inTheKeyboard` finds the other. The other way
+  around, the keyboard would depend on reading the app's files, and a key without its picture is worse than a page without one.
+- **An animal is modeled after the animal, not after a mascot.** The first firefly had huge shiny eyes with a yellow lump in each, which was meant as the light
+  of its lamp, a striped belly, round hands and a collar like corn, all the same left and right: a bee that looked like the output of an image
+  generator. Now it is a beetle: a hood over its head, wing cases half open, plates that lie over each other, and a lamp only at its end, which really
+  lights what is near it. Its eyes are beads under a lid, with one window in each. Nothing is quite the same on both sides.
+- **Cats and dogs lie simply.** Everybody knows too well how a pet looks. The first ones were stretched out with their legs crossed, and looked artificial though
+  their heads were right. Now a cat is curled up or has its paws under it, a dog has its chin on its paws, and both sides are nearly the same. Each of five cats and
+  four dogs has a head, ears, muzzle and fur of its own, not only other colors. On a key up to twice as wide as high is the one that was chosen, with a small
+  friend; longer ones share one picture of all of them. They lie inside the bed with room around them, smaller on a narrow key: the first ones filled the key and hung
+  over its edge, which was too much on letters.
 - **An artisan key stands on the foot of one key and is about a tenth higher**, as real ones are. The first ones were flat, and looked like a skin on a
   usual key; the next were twice as high, and hid the letters behind them. What makes it 3D is that one sees its front, that its outline is its own, and
   that only small things reach over the edge. It stands in front of the keys around it and hides the light behind it (`figureVertex` in `Light.metal`).
@@ -505,7 +539,7 @@ With the last step of the training, on the reporting half, simulated typing with
   are more pictures of those, twenty, and only the dragon's body is pulled by the rest, by a fifth at most. Out of some river keys the river itself was
   cut, so there are more of those too. On an action key alone in its row, longer than any picture, part of the scene comes twice. No picture as a whole
   is stretched by more than 8.5 %, at any width from 0.57 to 24 times the height (`anArtisanIsStretchedLittle`).
-- PNG with 256 colors, 19 MB in all, which the app and the keyboard each carry (1 MB when there were three widths). HEIC took half as much, but one
+- PNG with 256 colors, 43 MB in all (1 MB when there were three widths, 19 with 21 artisans). HEIC took half as much, but one
   opened in 4 ms instead of 1.1 (Mac), and was less like the drawing.
 - **Nothing is written on an artisan key**, no letter, no number and no word on the space bar. A small letter in the corner was tried and looked like a
   mistake in the picture. The Typing page still shows there what each key does.

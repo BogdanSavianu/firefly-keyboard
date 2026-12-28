@@ -28,7 +28,8 @@ For two languages at once (all of it only where a corrector has `WordPairs`; wit
 - `Words.swift`, `TypingEngine.swift`: a hyphen ends a word, as in "într-o" and "s-a".
 - `Correction/Hyphens.swift` (new): Romanian words whose hyphen was left out get it back ("nam" is "n-am", "intrun" is "într-un"), from the pairs
   seen with one. Where the word may stand as it is ("sa", "sau"), `SecondLook` decides with the next word. The whole is not learned as a word.
-- `Correction/Digits.swift` (new): one digit inside a word is read as the letter under it and then corrected ("cont8nue" is "continue").
+- `Correction/Digits.swift` (new): one digit in a word is read as the letter under it and then corrected ("cont8nue" is "continue"),
+  as its first or last letter only from six letters on.
   `Words.isCorrectable` lets such a word through; iikb leaves alone every word with a digit that doesn't begin with a number.
 - `Correction/SentenceModel.swift` (new): a small transformer that reads the sentence so far, run with Accelerate on its weights read in place
   from the file. When the next word is typed, `reconsider` lets it choose again among the readings of the word before (`sentenceReadings`,

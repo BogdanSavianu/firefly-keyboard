@@ -41,7 +41,8 @@ Most bad fixes come from changing one stage to repair another. Say which stage f
   digits` counts both ways to be wrong, with codes and numbers beside them.
 - A character outside the lexicon makes every word impossible, not unlikely. A digit in a word has to become a letter before anything looks for words
   (`Digits.swift`), and `Words.isCorrectable` decides which words are looked at at all. In fewer than five
-  letters a digit is never one tap too many ("ap1a" is an apartment).
+  letters a digit is never one tap too many ("ap1a" is an apartment). At an end of a word a number is mostly meant: `Tools/bench digits-at-ends` counts what
+  comes back and which words lose their number.
 - The limit that keeps every key usable: **a tap in the middle of a key always types that key** (`KeyMap.key`). Hex also lets no center move more than about a
   third of a key; ours has that only for the shifts (`Shift.most`). The corrector reads the centers without passing through `KeyMap`, so whatever moves
   keys that nobody has tapped needs a limit of its own.

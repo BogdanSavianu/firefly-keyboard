@@ -9,12 +9,46 @@ public enum Artisan: String, Codable, CaseIterable, Sendable, Identifiable {
     case river
     case violetRiver = "river-violet"
     case blueRiver = "river-blue"
-    case dusk, firefly, dragon
+    case dusk, geode, volcano, succulents, alps
+    case firefly, dragon, turtle, koi, octopus, crocodile, bees, frog, hedgehog, ladybird
+    case tabby = "cat-tabby"
+    case persian = "cat-persian"
+    case siamese = "cat-siamese"
+    case britishShorthair = "cat-british"
+    case maineCoon = "cat-coon"
+    case goldenRetriever = "dog-golden"
+    case husky = "dog-husky"
+    case corgi = "dog-corgi"
+    case beagle = "dog-beagle"
     case burger, pizza, hotdog, sushi, avocado, waffle, pie, cake, donut
     case iceCream = "icecream"
     case watermelon, citrus
 
     public var id: String { rawValue }
+
+    public enum Kind: CaseIterable, Sendable {
+        case pets, creatures, nature, food
+
+        public var title: String {
+            switch self {
+            case .pets: "Cats and dogs"
+            case .creatures: "Creatures"
+            case .nature: "Nature"
+            case .food: "Food"
+            }
+        }
+
+        public var artisans: [Artisan] { Artisan.allCases.filter { $0.kind == self } }
+    }
+
+    public var kind: Kind {
+        switch self {
+        case .coral, .fireCoral, .sunsetCoral, .river, .violetRiver, .blueRiver, .dusk, .geode, .volcano, .succulents, .alps: .nature
+        case .tabby, .persian, .siamese, .britishShorthair, .maineCoon, .goldenRetriever, .husky, .corgi, .beagle: .pets
+        case .firefly, .dragon, .turtle, .koi, .octopus, .crocodile, .bees, .frog, .hedgehog, .ladybird: .creatures
+        case .burger, .pizza, .hotdog, .sushi, .avocado, .waffle, .pie, .cake, .donut, .iceCream, .watermelon, .citrus: .food
+        }
+    }
 
     public var title: String {
         switch self {
@@ -25,8 +59,29 @@ public enum Artisan: String, Codable, CaseIterable, Sendable, Identifiable {
         case .violetRiver: "Violet river"
         case .blueRiver: "Blue river"
         case .dusk: "Dusk"
+        case .geode: "Geode"
+        case .volcano: "Volcano"
+        case .succulents: "Succulents"
+        case .alps: "Mountains"
         case .firefly: "Firefly"
         case .dragon: "Dragon"
+        case .turtle: "Turtles"
+        case .koi: "Koi"
+        case .octopus: "Octopus"
+        case .crocodile: "Crocodile"
+        case .bees: "Bees"
+        case .frog: "Frogs"
+        case .hedgehog: "Hedgehogs"
+        case .ladybird: "Ladybugs"
+        case .tabby: "Tabby"
+        case .persian: "Persian"
+        case .siamese: "Siamese"
+        case .britishShorthair: "British Shorthair"
+        case .maineCoon: "Maine Coon"
+        case .goldenRetriever: "Golden Retriever"
+        case .husky: "Husky"
+        case .corgi: "Corgi"
+        case .beagle: "Beagle"
         case .burger: "Burger"
         case .pizza: "Pizza"
         case .hotdog: "Hot dog"
@@ -54,7 +109,8 @@ public enum Artisan: String, Codable, CaseIterable, Sendable, Identifiable {
     public var staysWhole: Bool {
         switch self {
         case .dragon, .sushi, .avocado, .waffle, .pie, .cake, .donut, .iceCream, .citrus: true
-        default: false
+        case .turtle, .koi, .octopus, .crocodile, .bees, .frog, .hedgehog, .ladybird, .volcano, .succulents, .alps: true
+        default: kind == .pets
         }
     }
 
@@ -74,6 +130,12 @@ public enum Artisan: String, Codable, CaseIterable, Sendable, Identifiable {
         case _ where staysWhole: [0.6, 0.7, 0.8, 0.92, 1.08, 1.26, 1.47, 1.72, 2, 2.34, 2.74, 3.2, 3.75, 4.4, 5.15, 6.05, 7.1, 8.3, 9.6, 11]
         default: [0.6, 0.7, 0.8, 0.9, 1, 1.2, 1.9, 3.2, 5.5, 11]
         }
+    }
+
+    /// The name of a picture. On a short key lies the cat or dog that was chosen, on a long one all kinds of them together.
+    public func file(_ width: Double) -> String {
+        guard kind == .pets, width > 2 else { return "\(rawValue)-\(width)" }
+        return "\(rawValue.prefix(3))s-\(width)"
     }
 
     /// Nobody sees that something is stretched this much.
@@ -105,7 +167,7 @@ public enum Artisan: String, Codable, CaseIterable, Sendable, Identifiable {
     public var head: Double {
         switch self {
         case .dragon: 0.95
-        case .firefly: 0.86
+        case .firefly: 0.9
         default: 0.3
         }
     }

@@ -14,6 +14,7 @@ struct HealthView: View {
                 Readings {
                     if let build = health.build { LabeledContent("Build", value: build) }
                     LabeledContent("Opened", value: health.opened, format: .number)
+                    if let count = health.unannounced { LabeledContent("Opened unannounced", value: count, format: .number) }
                     if let usual = health.usualStart { LabeledContent("Usual start", value: seconds(usual)) }
                     if let slowest = health.slowestStart { LabeledContent("Slowest start", value: seconds(slowest)) }
                 }
@@ -37,7 +38,7 @@ struct HealthView: View {
                         }
                         if let now = health.openings {
                             LabeledContent("Opened \(now.count) times", value: growth(now))
-                            LabeledContent("Apps it is open in", value: now.keyboards, format: .number)
+                            LabeledContent("Keyboards in memory", value: now.keyboards, format: .number)
                         }
                         if let before = health.openingsBefore { LabeledContent("Before that, \(before.count) times", value: growth(before)) }
                     }

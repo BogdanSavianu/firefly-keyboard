@@ -137,7 +137,7 @@ nonisolated final class LightDrawing {
 
     init?() {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
-            let library = try? device.makeDefaultLibrary(bundle: .module)
+            let library = try? device.makeDefaultLibrary(bundle: .views)
         else { return nil }
         func pipeline(_ vertex: String, _ fragment: String, from source: MTLBlendFactor, to destination: MTLBlendFactor) -> (any MTLRenderPipelineState)? {
             let descriptor = MTLRenderPipelineDescriptor()

@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import KeyboardCore
 import KeyboardModel
+import KeyboardWords
 
 /// Downloads languages, removes them, and makes the file of words the keyboard reads.
 @MainActor @Observable final class LanguageStore {
@@ -180,10 +181,7 @@ import KeyboardModel
     }
 
     /// The words that come with the keyboard lie inside it.
-    private nonisolated static let builtIn: URL? = {
-        guard let folder = Bundle.main.builtInPlugInsURL, let all = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return nil }
-        return all.map { $0.appending(path: "KeyboardModel_KeyboardWords.bundle") }.first { FileManager.default.fileExists(atPath: $0.path) }
-    }()
+    private nonisolated static let builtIn = Bundle.inTheKeyboard("KeyboardModel_KeyboardWords")?.bundleURL
 
     private nonisolated static let builtInStamp: String = {
         guard let data = builtIn.flatMap({ try? Data(contentsOf: $0.appending(path: "words.lexicon"), options: .alwaysMapped) }) else { return "" }

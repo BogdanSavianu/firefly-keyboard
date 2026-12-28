@@ -9,10 +9,12 @@ import UIKit
 /// kept. It keeps the emoji picked last, the words it learns and where taps land, and the correction log and the clipboard's history when those are on.
 final class KeyboardViewController: UIInputViewController {
     private lazy var document = ProxyDocument { [weak self] in self?.textDocumentProxy }
-    private lazy var keyboard = KeyboardView(document: document, settings: Shared.settings.read() ?? Settings())
+    private lazy var keyboard = KeyboardView(document: document, settings: Shared.settings.read() ?? Settings(), waits: true)
     private var memory = Own.memory.read() ?? Own.Memory()
     /// Between appearing and disappearing. The field must not be read outside of it.
     private var isShown = false
+    /// This opening is in keyboard health.
+    private var isCounted = false
     /// How often it appeared.
     private var visits = 0
     private let learning = Learning.shared
@@ -68,6 +70,15 @@ final class KeyboardViewController: UIInputViewController {
             if self?.keyboard.board.settings.sound == true { UIDevice.current.playInputClick() }
         }
         keyboard.board.asks = { [weak self] in self?.answer($0) }
+        keyboard.unannounced = { [weak self] in
+            guard let self, !isShown else { return }
+            health.unannounced()
+            appear()
+            opened()
+            // The globe key too.
+            view.setNeedsLayout()
+            view.layoutIfNeeded()
+        }
         keyboard.refused = { [weak self] in self?.learning.save(last: true) }
         clipboard.changed = { [weak self] in self?.keyboard.clips = $0 }
         keyboard.pinClip = { [weak self] in self?.clipboard.setPinned(!$0.pinned, $0) }
@@ -134,6 +145,11 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        appear()
+    }
+
+    /// iOS says that it comes, or somebody uses one that iOS said nothing about.
+    private func appear() {
         health.appearing()
         isShown = true
         visits += 1
@@ -150,6 +166,7 @@ final class KeyboardViewController: UIInputViewController {
         watchClipboard()
         if keyboard.board.engine.corrector != nil { takeWords() }
         // iOS can end a keyboard at any time without a word: not much may be lost.
+        saving?.invalidate()
         saving = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.save(last: false) }
         }
@@ -158,8 +175,13 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        opened()
+    }
+
+    private func opened() {
         health.note(.shown)
-        health.opened(showsGlobe: keyboard.showsGlobe)
+        health.opened(again: isCounted, showsGlobe: keyboard.showsGlobe)
+        isCounted = true
     }
 
     /// Which field this is. Apple promises one, but there is none once the field has gone, and asking Swift for it then ends the keyboard.
@@ -255,7 +277,7 @@ final class KeyboardViewController: UIInputViewController {
             light.pictures, late: light.late, quick: light.quick, quickTime: light.quickTime, passed: light.passed)
         keyboard.leave()
         clipboard.end()
-        isShown = false
+        (isShown, isCounted) = (false, false)
         saving?.invalidate()
         saving = nil
         save(last: true)

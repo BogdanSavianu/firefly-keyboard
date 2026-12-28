@@ -618,6 +618,14 @@ import Testing
         #expect(Style.made.filter { !$0.takesArtisans }.map(\.id) == ["typewriter"])
     }
 
+    /// A letter shows the one that was chosen, the space bar all cats or all dogs.
+    @Test func longKeysOfPetsShareTheirPictures() {
+        #expect(Artisan.husky.file(0.7) == "dog-husky-0.7" && Artisan.husky.file(2) == "dog-husky-2.0" && Artisan.husky.file(4.4) == "dogs-4.4")
+        #expect(Artisan.persian.file(11) == "cats-11.0" && Artisan.koi.file(4.4) == "koi-4.4")
+        #expect(Artisan.Kind.pets.artisans.count == 9 && Artisan.Kind.pets.artisans.allSatisfy(\.staysWhole))
+        #expect(Artisan.Kind.allCases.flatMap(\.artisans).count == Artisan.allCases.count)
+    }
+
     /// From the narrowest key there is to the space bar of the open phone, turned.
     @Test func anArtisanIsStretchedLittle() {
         for artisan in Artisan.allCases {

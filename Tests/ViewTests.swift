@@ -702,6 +702,147 @@ import UIKit
         for view in views { #expect(view.rests || view === views[2] || view.isAway) }
     }
 
+    /// iOS always said that a keyboard comes, until now. Without the word, one that is shown would stay blank.
+    @Test func aKeyboardShownWithoutAWordDrawsItself() async throws {
+        for _ in 0..<40 where KeyboardView.isAnySeen { try await Task.sleep(for: .milliseconds(50)) }
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 452, height: 700))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        func added() -> KeyboardView {
+            let view = KeyboardView(document: Field(), settings: Settings(), waits: true)
+            view.frame = CGRect(x: 0, y: 0, width: 452, height: 320)
+            window.addSubview(view)
+            return view
+        }
+        let view = added()
+        #expect(view.rests)
+        try await Task.sleep(for: .milliseconds(600))
+        view.layoutIfNeeded()
+        #expect(!view.rests && view.pictureBytes > 1_000_000)
+        // But iOS may only have kept it ready, so it doesn't count as seen, and the next one takes its place.
+        #expect(!KeyboardView.isAnySeen)
+        let next = added()
+        next.come()
+        next.layoutIfNeeded()
+        #expect(view.rests && view.pictureBytes == 0 && next.pictureBytes > 1_000_000)
+        // Beside one that is seen, nothing is drawn unasked.
+        let ready = added()
+        try await Task.sleep(for: .milliseconds(600))
+        ready.layoutIfNeeded()
+        #expect(ready.rests && ready.pictureBytes == 0 && !next.rests)
+        // A touch says that it is seen after all. Nobody could aim at a key that wasn't there, so it types nothing, and the next one does.
+        for (view, isIn) in [(view, window), (ready, window)] {
+            #expect(view.rests && view.backgroundColor?.cgColor.alpha ?? 0 > 0 && isIn.hitTest(Self.middle("g", in: view), with: nil) != nil)
+            for down in [0, 1] {
+                let finger = Finger()
+                finger.at = Self.middle("g", in: view)
+                view.touchesBegan([finger], with: nil)
+                view.layoutIfNeeded()
+                #expect(!view.rests && view.pictureBytes > 1_000_000 && view.keysDown == down)
+            }
+        }
+        for view in [view, next, ready] { view.leave() }
+    }
+
+    /// Several that are only kept ready: one of them has pictures, whichever is the newest.
+    @Test func onlyOneThatWaitsHasPictures() async throws {
+        for _ in 0..<40 where KeyboardView.isAnySeen { try await Task.sleep(for: .milliseconds(50)) }
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 452, height: 700))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        var views: [KeyboardView] = []
+        for _ in 0..<3 {
+            let view = KeyboardView(document: Field(), settings: Settings(), waits: true)
+            view.frame = CGRect(x: 0, y: 0, width: 452, height: 320)
+            window.addSubview(view)
+            views.append(view)
+            try await Task.sleep(for: .milliseconds(400))
+            view.layoutIfNeeded()
+            #expect(views.map(\.rests) == views.map { $0 !== view } && view.pictureBytes > 1_000_000)
+        }
+    }
+
+    /// Nobody read the field of a keyboard that iOS said nothing about. It may be private, so whatever is used first asks for it before a letter is typed.
+    @Test func aKeyboardThatIsUsedUnannouncedReadsTheFieldFirst() async throws {
+        for _ in 0..<40 where KeyboardView.isAnySeen { try await Task.sleep(for: .milliseconds(50)) }
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 452, height: 700))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        for way in ["finger", "VoiceOver", "other keys", "suggestion"] {
+            let field = Field()
+            var settings = Settings()
+            settings.capitalizes = false
+            let view = KeyboardView(document: field, settings: settings, waits: true)
+            view.frame = CGRect(x: 0, y: 0, width: 452, height: 320)
+            window.addSubview(view)
+            try await Task.sleep(for: .milliseconds(400))
+            view.layoutIfNeeded()
+            var asked: [String] = []
+            view.unannounced = { [weak view] in
+                asked.append(field.text)
+                view?.board.sync(InputTraits(kind: way == "other keys" ? .email : .text, isPrivate: true))
+                view?.come()
+            }
+            #expect(!view.isActive && !view.board.engine.traits.isPrivate)
+            let at = Self.middle("g", in: view)
+            switch way {
+            case "VoiceOver":
+                let key = try #require(view.accessibilityElements?.compactMap { $0 as? KeyElement }.first { $0.name == "g" })
+                #expect(view.press(key))
+            case "suggestion": view.bar.pick(.word(Suggestion("word", .candidate)), 0)
+            default:
+                let finger = Finger()
+                finger.at = at
+                view.touchesBegan([finger], with: nil)
+                view.touchesEnded([finger], with: nil)
+            }
+            // Asked once, before anything was written. With other keys than those that were shown, or a word for another text, nothing is.
+            #expect(asked == [""] && view.isActive && view.board.engine.traits.isPrivate, "\(way)")
+            #expect(field.text == (["finger", "VoiceOver"].contains(way) ? "g" : ""), "\(way)")
+            view.leave()
+            guard way == "finger" else {
+                view.removeFromSuperview()
+                continue
+            }
+            // On its way out it writes nothing. Shown again later, and again without a word, it does.
+            for (written, asks) in [("g", 1), ("gg", 2)] {
+                let finger = Finger()
+                finger.at = at
+                view.touchesBegan([finger], with: nil)
+                view.touchesEnded([finger], with: nil)
+                #expect(field.text == written && asked.count == asks)
+                if asks == 1 { try await Task.sleep(for: .milliseconds(1100)) }
+            }
+            view.leave()
+            view.removeFromSuperview()
+        }
+    }
+
+    /// iOS makes keyboards it never shows, and keeps them. On the phone each had all its pictures and a light, and nobody counted them.
+    @Test func aKeyboardThatIsNeverShownDrawsNothing() throws {
+        var settings = Settings()
+        settings.style.artisans = ["space": .coral]
+        let before = KeyboardView.alive
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 452, height: 700))
+        let (usual, waiting) = (KeyboardView(document: Field(), settings: settings), KeyboardView(document: Field(), settings: settings, waits: true))
+        for view in [usual, waiting] {
+            view.frame = CGRect(x: 0, y: 0, width: 452, height: 320)
+            window.addSubview(view)
+        }
+        window.isHidden = false
+        defer { window.isHidden = true }
+        for view in [usual, waiting] { view.layoutIfNeeded() }
+        #expect(KeyboardView.alive == before + 2 && waiting.rests)
+        #expect(usual.pictureBytes > 1_000_000 && waiting.pictureBytes == 0 && !waiting.lightHasCanvas)
+        // It is as high as it will be, or it would jump as it comes.
+        let height = waiting.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height
+        #expect(height == waiting.wholeHeight && height == usual.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height)
+        waiting.come()
+        waiting.layoutIfNeeded()
+        #expect(!waiting.rests && waiting.pictureBytes == usual.pictureBytes)
+        #expect(waiting.picture()?.pngData() == usual.picture()?.pngData())
+    }
+
     /// The next app's keyboard can come before the last one goes, and iOS can say that an app is gone while its keyboard is used.
     @Test func aKeyboardThatGoesLateRestsAndATouchWakesIt() async throws {
         let shown = (0..<2).map { _ in Self.show(Field(), width: 452) { $0.style.artisans = ["space": .coral] } }

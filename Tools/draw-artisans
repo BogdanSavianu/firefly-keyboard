@@ -1,11 +1,13 @@
 #!/bin/zsh
 # Draws the artisan keys with Blender: Tools/draw-artisans [name …] [--wide 0.8,1.2] [--high 210] [--samples 96] [--out folder]
-# One at a time, as Blender takes 6 GB for any of them. All take about ten minutes.
+# One at a time, as Blender takes 6 GB for any of them. All take about half an hour.
 # Without a folder the pictures go where the keyboard takes them from, with 256 colors, which open fast. With one they keep all colors, to look at.
 # The colors are chosen by libimagequant, through Pillow (python3 -m pip install Pillow).
 set -eu
 cd "$(dirname "$0")/.."
-all=(coral coral-fire coral-sunset river river-violet river-blue dusk firefly dragon burger watermelon waffle pie hotdog sushi donut avocado cake icecream pizza citrus)
+all=(coral coral-fire coral-sunset river river-violet river-blue dusk geode volcano succulents alps
+    cat-tabby cat-persian cat-siamese cat-british cat-coon cats dog-golden dog-husky dog-corgi dog-beagle dogs
+    firefly dragon turtle koi octopus crocodile bees frog hedgehog ladybird burger watermelon waffle pie hotdog sushi donut avocado cake icecream pizza citrus)
 names=() choices=() out=""
 # Tools/draw-artisans microphones [name …]: the small microphones beside the suggestions instead, two at a time, as they are light.
 if [[ ${1:-} == microphones ]]; then

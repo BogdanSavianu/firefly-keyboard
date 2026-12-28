@@ -205,7 +205,8 @@ extension ViewTests {
             for style in Style.made where style.takesArtisans && wanted?.contains(style.id) ?? true {
                 for (name, width, artisans) in [
                     ("folded", 452.0, Self.everywhere), ("open", 669, Self.everywhere), ("turned", 801, Self.everywhere),
-                    ("food", 452, Self.foods), ("food-turned", 801, Self.foods),
+                    ("food", 452, Self.foods), ("food-turned", 801, Self.foods), ("creatures", 452, Self.creatures), ("creatures-turned", 801, Self.creatures),
+                    ("pets", 452, Self.pets), ("pets-turned", 801, Self.pets),
                 ] {
                     var settings = Settings()
                     settings.capitalizes = false
@@ -236,6 +237,18 @@ extension ViewTests {
         private static let foods: [String: Artisan] = [
             "q": .burger, "e": .citrus, "t": .donut, "u": .watermelon, "o": .pizza, "p": .avocado, "a": .sushi, "d": .waffle, "g": .pie, "j": .cake, "l": .hotdog,
             "x": .iceCream, "v": .citrus, "n": .burger, "shift": .donut, "delete": .watermelon, "return": .cake, "layer": .pizza, "space": .sushi, "emoji": .avocado,
+        ]
+
+        /// The animals and the pieces of land.
+        private static let creatures: [String: Artisan] = [
+            "q": .octopus, "e": .geode, "t": .firefly, "u": .volcano, "o": .hedgehog, "a": .turtle, "d": .alps, "g": .koi, "j": .succulents, "l": .bees,
+            "x": .frog, "v": .ladybird, "n": .koi, "shift": .hedgehog, "delete": .crocodile, "return": .octopus, "layer": .frog, "space": .koi, "emoji": .succulents,
+        ]
+
+        /// Cats at the left, dogs at the right.
+        private static let pets: [String: Artisan] = [
+            "q": .tabby, "e": .persian, "s": .siamese, "x": .britishShorthair, "f": .maineCoon, "u": .husky, "p": .goldenRetriever, "j": .corgi, "m": .beagle,
+            "shift": .maineCoon, "delete": .corgi, "return": .husky, "layer": .siamese, "space": .tabby, "emoji": .beagle,
         ]
 
         @Test func everyArtisanHasItsPictures() throws {
