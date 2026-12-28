@@ -19,7 +19,7 @@ struct LanguagesView: View {
                 }
                 if let problem = store.problem { Note(problem.message, isWrong: true) }
                 else if store.isPreparing { Note("Getting the words ready…") }
-                else { Note(chosen.count < KeyboardLanguage.mostAtOnce ? "Up to two at a time. You can mix them in one sentence." : "Two at a time. Turn one off to use another.") }
+                else { Note(chosen.count < KeyboardLanguage.mostAtOnce ? "Up to two at a time." : "Two at a time. Turn one off to use another.") }
             }
             let removable = here.filter { $0.pack != nil && store.isHere($0) }
             if !removable.isEmpty {
