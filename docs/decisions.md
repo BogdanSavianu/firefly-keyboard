@@ -386,7 +386,9 @@ With the last step of the training, on the reporting half, simulated typing with
   by a thumb that lands 0.45 of a key short, 16 write a letter instead of 34, and 0.6 short 115 instead of 193, twice in a row 4 instead of 29.
   The price is a real "m" near that border, right after another one or after a delete. At first delete weighed 4 % in both cases: of 10,000 letters "m" in rare words ("Grimm", "hmmm") by a
   thumb that lands 0.15 of a key to the right, 421 were taken for delete, and 160 with no such rule, which lie on delete itself. As it is now they are 174, and right after a delete
-  28 instead of 154 where the thumb lands well. Held on there, it takes letters and never whole words. `DeleteTests` counts all of it.
+  28 instead of 154 where the thumb lands well. (`DeleteTests` draws taps of its own and gets 146 and 20 for these two.) Held on there, it takes letters and never whole words.
+  The rule that puts back what an accidental delete took (`StrayDelete`) keeps its 4 %: with less it was quicker to put back what was deleted on purpose. The sentences in which
+  words are deleted on purpose don't show it, both halves came out the same to within three words.
 - **After a comma or another sign comes a space**, so a tap on the lower quarter of the signs over the space bar is one ("heart,!Kimberly"). Never the same
   sign again, and not after delete.
 - **The app shows where the taps land and where the borders went**, on a white empty keyboard, with how many taps hit the right key as drawn and with
@@ -749,6 +751,8 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
   | Both in one phrase, 32 | 53 % | 75 % |
 
   Half the answers came within 0.74 s on this Mac's Wi-Fi, 95 % within 1.5 s. Real people's short phrases, and the phone, were not measured.
+  The app says that the cloud is more accurate than the phone. In these phrases it was, 168 of 199 beside 141, but all of that comes from Romanian and from both languages in one phrase.
+  In English alone there is no difference.
 - **A language model can clean up what the cloud heard**: "um", false starts, "at seven, no, at eight", slips. It is off, and asked for apart, since the words then go to one more
   company, OpenAI, as text. Only what was just dictated is sent, nothing around it. It needs a key from OpenRouter, and each request allows only OpenAI and only if nothing is kept. Rules of our
   own that strike out "um" were built and thrown away the same day: they would hit real words too. GPT-6 Luna did best of three models on 14 sentences, and a thousand cost about 3 cents.

@@ -11,6 +11,10 @@ struct StrayDelete: Hashable {
 }
 
 extension Corrector {
+    /// How often a tap there was meant to delete. Not `KeyMap.edgeOdds.delete`, which is for the border alone: smaller, this puts more back that was
+    /// deleted on purpose.
+    private static let deleteOdds = 0.04
+
     /// The tap that a delete was, if a letter is near enough to have been meant.
     func strayDelete(x: Double, y: Double) -> Tap? {
         guard let lexicon, pairs != nil else { return nil }
@@ -60,7 +64,7 @@ extension Corrector {
         guard let one = ranked(typed).lazy.filter({ !$0.isCompletion }).prefix(3).map({ score([$0.word], $0.logLikelihood) }).max() else { return nil }
         let cell = grid.cell(of: frame)
         let (u, v) = TouchModel.offset(x: stray.tap.x, y: stray.tap.y, in: cell)
-        let delete = memory.touches.layout(grid).posterior("", at: frame).logPredictive(u, v) - Math.log(cell.width * cell.height) + Math.log(KeyMap.edgeOdds.delete)
+        let delete = memory.touches.layout(grid).posterior("", at: frame).logPredictive(u, v) - Math.log(cell.width * cell.height) + Math.log(Self.deleteOdds)
         let margin = Self.tuning[isKnown(typed) ? "strayDeleteKnown" : "strayDelete"]
         return best.score > one + delete + margin ? best.words.joined(separator: " ") : nil
     }
