@@ -12,5 +12,8 @@ let package = Package(
             resources: [
                 .copy("Resources/en.lexicon"), .copy("Resources/emoji.txt"), .copy("Resources/emoji-search.txt"),
             ]),
-        .testTarget(name: "KeyboardCoreTests", dependencies: ["KeyboardCore"], exclude: ["Languages"]),
+        // Only the tests themselves: what they test is built as it ships.
+        .testTarget(
+            name: "KeyboardCoreTests", dependencies: ["KeyboardCore"], exclude: ["Languages"],
+            swiftSettings: [.unsafeFlags(["-Onone", "-no-whole-module-optimization"])]),
     ])

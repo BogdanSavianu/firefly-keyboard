@@ -78,17 +78,16 @@ struct StrayDeleteTests {
     }
 
     /// Whoever deletes a space on purpose, anywhere on delete, and goes on without a capital, hardly ever gets an "m".
-    @Test func joinedWordsHardlyEverGetTheLetter() {
+    @Test func joinedWordsHardlyEverGetTheLetter() async {
         let words = "casa verde home page my name data base mare soare web site foto club auto parc super star".split(separator: " ").map(String.init)
-        var (count, changed) = (0, [String]())
-        for (place, first) in words.enumerated() {
-            for second in words where second != first {
-                let share = Double((place * 7 + count) % 20) / 20 + 0.025
-                let end = typed("\(first) <\(second) ", share: share).field.string
-                count += 1
-                if end.contains("m" + second) || end.contains(" m") && !second.hasPrefix("m") { changed.append(end) }
-            }
-        }
+        let pairs = words.enumerated().flatMap { place, first in words.filter { $0 != first }.map { (place: place, first: first, second: $0) } }
+        let count = pairs.count
+        let changed = await spread(count) { index -> String? in
+            let (place, first, second) = pairs[index]
+            let share = Double((place * 7 + index) % 20) / 20 + 0.025
+            let end = typed("\(first) <\(second) ", share: share).field.string
+            return end.contains("m" + second) || end.contains(" m") && !second.hasPrefix("m") ? end : nil
+        }.compactMap(\.self)
         print("MEASURED \(changed.count) of \(count) joined words got a letter that wasn't typed: \(changed)")
         #expect(changed.count * 100 <= count)
     }
