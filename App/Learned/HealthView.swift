@@ -14,6 +14,7 @@ struct HealthView: View {
                 Readings {
                     if let build = health.build { LabeledContent("Build", value: build) }
                     LabeledContent("Opened", value: health.opened, format: .number)
+                    if let count = health.unannounced { LabeledContent("Opened unannounced", value: count, format: .number) }
                     if let usual = health.usualStart { LabeledContent("Usual start", value: seconds(usual)) }
                     if let slowest = health.slowestStart { LabeledContent("Slowest start", value: seconds(slowest)) }
                 }

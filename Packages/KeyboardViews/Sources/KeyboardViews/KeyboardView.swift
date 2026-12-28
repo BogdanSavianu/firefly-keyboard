@@ -21,6 +21,8 @@ public final class KeyboardView: UIView {
     public var refused: () -> Void = {}
     public var haptics: KeyHaptics? { didSet { if haptics !== oldValue { oldValue?.stop(for: self) } } }
     public var isActive = true
+    /// It is used, though nobody said that it came. Whoever joined it to an app has to read the field first: it may be a private one.
+    public var unannounced: () -> Void = {}
     /// A key was touched; how long until everything was handed to the system.
     public var measured: ((Double) -> Void)?
     public var openedEmoji: ((Double) -> Void)?
@@ -142,6 +144,8 @@ public final class KeyboardView: UIView {
         (self.waits, isActive, rests) = (waits, !waits, waits)
         Self.all.add(self)
         isMultipleTouchEnabled = true
+        // Blank but not clear, or iOS would give it no touches, and nothing could wake it.
+        if waits { backgroundColor = Self.barely(white: 1) }
         height = heightAnchor.constraint(equalToConstant: 270)
         height.priority = .required - 1
         height.isActive = true
@@ -236,6 +240,8 @@ public final class KeyboardView: UIView {
         board.fingers.typeHeld()
     }
 
+    private static func barely(white: Double) -> UIColor { UIColor(white: white, alpha: 0.004) }
+
     private func render() {
         // Another look, which may have more or less space around its keys. The board lays them out anew, and calls this again.
         guard board.spacing == style.room || board.shown == nil else { return board.spacing = style.room }
@@ -252,7 +258,7 @@ public final class KeyboardView: UIView {
         theme = Theme(style, panelIsDark: drawsBoard ? nil : panelIsDark)
         caps.scale = max(traitCollection.displayScale, 1)
         // The keys lie on what iOS draws behind a keyboard, so no edge of ours shows. A clear view would get no touches.
-        backgroundColor = drawsBoard && theme.style.housing == nil ? theme.board.ui : UIColor(white: theme.isDark ? 0 : 1, alpha: 0.004)
+        backgroundColor = drawsBoard && theme.style.housing == nil ? theme.board.ui : Self.barely(white: theme.isDark ? 0 : 1)
         cornerConfiguration = .corners(radius: .fixed(drawsBoard ? metrics.cornerRadius + 6 : 0))
         keysLayer.frame = CGRect(x: 0, y: top, width: bounds.width, height: metrics.keysHeight)
         let items = grid.rows.flatMap { $0 }
@@ -555,7 +561,7 @@ public final class KeyboardView: UIView {
     }
 
     private func turn(to level: Double, isDone: Bool) {
-        guard isActive else { return }
+        guard isActive || wake() else { return }
         volume?.set(level, isDone: isDone)
         if isDone { SystemVolume.last = level }
         guard litHoles != nil, let knob else { return }
@@ -583,7 +589,7 @@ public final class KeyboardView: UIView {
                 self?.clicks()
                 self?.haptics?.press(.character(""))
             }
-            microphone.tapped = { [weak self] in if self?.isActive == true { self?.board.perform(.dictation) } }
+            microphone.tapped = { [weak self] in if let self, isActive || wake() { board.perform(.dictation) } }
             insertSubview(microphone, aboveSubview: bar)
             self.microphone = microphone
         }
@@ -792,7 +798,8 @@ public final class KeyboardView: UIView {
     }
 
     private func pick(_ choice: SuggestionBar.Choice, at time: Double) {
-        guard isActive else { return }
+        // Words offered before the field was read are for another text.
+        guard isActive else { return _ = wake() }
         let start = CACurrentMediaTime()
         switch choice {
         case .word(let suggestion): board.accept(suggestion, at: time)
@@ -1136,9 +1143,9 @@ public final class KeyboardView: UIView {
 
     override public func touchesBegan(_ new: Set<UITouch>, with event: UIEvent?) {
         // Going away takes a moment, and the field must not be touched any more. Between the buttons of the emoji there are no keys.
-        guard isActive || waits else { return }
+        guard isActive || wake() else { return }
         // Whatever iOS said, a keyboard that is touched is seen.
-        if isAway || rests || waits { come() } else { isNewest() }
+        if isAway || rests { come() } else { isNewest() }
         guard !board.showsEmoji else { return }
         if picking != nil { return new.first.map { pick(at: $0.location(in: self)) } ?? () }
         let start = CACurrentMediaTime()
@@ -1424,7 +1431,7 @@ public final class KeyboardView: UIView {
     /// Types a key without a finger on it. False when another key took its place meanwhile.
     func press(_ element: KeyElement) -> Bool {
         let place = element.place
-        guard isActive, let (key, frame) = Array(board.grid.rows.joined()).dropFirst(place).first, key == element.key else { return false }
+        guard isActive || wake(), let (key, frame) = Array(board.grid.rows.joined()).dropFirst(place).first, key == element.key else { return false }
         if let picking {
             guard picking.offers(element.name) else { return false }
             choose(place)
@@ -1473,6 +1480,7 @@ public final class KeyboardView: UIView {
     private(set) var rests = false
     /// It never came yet.
     private var waits = false
+    private var wentAt = Double.infinity
 
     /// The keyboard goes away: nothing may move or run until it is back.
     public func leave() {
@@ -1499,6 +1507,7 @@ public final class KeyboardView: UIView {
             light.layer.opacity = 1
         }
         isActive = false
+        wentAt = CACurrentMediaTime()
         wakeTheOneBefore()
         restSoon()
     }
@@ -1524,6 +1533,19 @@ public final class KeyboardView: UIView {
         if knob != nil { Task { [weak self] in await self?.readVolume() } }
     }
 
+    /// One that never came, or that went a while ago, is used after all, so it is seen. False when it isn't one of those, or when its keys weren't there to aim at: still blank, or
+    /// others for this field. Then nothing is typed.
+    private func wake() -> Bool {
+        guard waits || CACurrentMediaTime() - wentAt > 1 else { return false }
+        let keys = { [self] in (rows: board.grid.rows.joined().map { ($0.key, $0.frame) }, top: keysTop) }
+        let (before, wasBlank) = (keys(), rests)
+        unannounced()
+        if !isActive { come() }
+        layoutIfNeeded()
+        let now = keys()
+        return !wasBlank && before.top == now.top && before.rows.elementsEqual(now.rows, by: ==)
+    }
+
     /// Should iOS ever show one without saying that it comes, it would stay blank. But one that is only kept ready is in a window too: while the phone is
     /// folded or unfolded, beside the one that is seen or after it went. So this one doesn't count as seen
     /// until it is touched, and gives its pictures back to the next one that comes.
@@ -1533,6 +1555,8 @@ public final class KeyboardView: UIView {
         Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(200))
             guard let self, waits, window != nil, !Self.isAnySeen else { return }
+            // Folding makes several, and one may have pictures.
+            for other in Self.living.allObjects where other !== self && !other.isSeen { other.rest() }
             rests = false
             Self.living.add(self)
             setNeedsLayout()
@@ -1583,7 +1607,8 @@ public final class KeyboardView: UIView {
     }
 
     private var isSeen: Bool { isActive && !isAway }
-    public static var isAnySeen: Bool { living.allObjects.contains(where: \.isSeen) }
+    /// What is in no window isn't seen, whatever iOS did not say.
+    public static var isAnySeen: Bool { living.allObjects.contains { $0.isSeen && $0.window != nil } }
 
     private func rest() {
         guard !rests else { return }

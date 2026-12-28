@@ -43,6 +43,8 @@ for b in builds:
               f"{short['warnings']} warnings, open: {', '.join(short['open']) or 'only the keys'}, {short['keyboards']} keyboards, light started {short['lights']} times")
         kinds = sorted(((v, k) for k, v in (short["most"].get("kinds") or {}).items()), reverse=True)
         print("  " + ", ".join(f"{k} {v:.0f}" for v, k in kinds))
+    if b.get("unannounced"):
+        print(f"{name}: used {b['unannounced']} times though iOS never said that it shows it")
     for date in (b.get("ended") or []):
         print(f"{name}: ended while open at {local(date)}")
     for stall in (b.get("stalled") or []):

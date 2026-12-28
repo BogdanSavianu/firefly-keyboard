@@ -302,6 +302,8 @@ public struct Health: Codable, Hashable, Sendable {
     }
 
     public private(set) var opened = 0
+    /// Keyboards that were used though iOS never said that it shows them. Came later.
+    public private(set) var unannounced: Int?
     public private(set) var starts: [Start] = []
     /// It was starting, or open, and came to an end.
     public private(set) var failedToStart: [Date] = []
@@ -320,6 +322,8 @@ public struct Health: Codable, Hashable, Sendable {
     public init() {}
 
     public mutating func open() { opened += 1 }
+
+    public mutating func unannounce() { unannounced = (unannounced ?? 0) + 1 }
 
     public mutating func started(_ start: Start) { starts = (starts + [start]).suffix(Self.capacity) }
 

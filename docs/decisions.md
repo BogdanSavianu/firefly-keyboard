@@ -117,6 +117,9 @@ in use for longer (simulator). The phone has to show that this was all of it.
 A keyboard that iOS shows without saying so would stay blank now, so one that is in a window for 0.2 s draws itself. But those kept ready are in a window too:
 unfolding while Safari hides the keyboard made one draw, and it counted as seen for good. Now it doesn't count, and gives its pictures back to the next one that
 comes. Folding and unfolding three times: 26 to 30 MB for all of the process, and only one keyboard has pictures (simulator).
+Whoever uses such a keyboard makes it open first, as if iOS had said so. Without that the field was never read, and an email or web field would have counted as an
+ordinary one, with everything typed there learned. A finger on a blank keyboard, or on keys that become others for this field, only wakes it. Nobody has seen iOS
+do this yet, so keyboard health counts it ("Opened unannounced").
 
 **Apple's keyboard instead of ours, with every count at 0.** Found in the simulator:
 
