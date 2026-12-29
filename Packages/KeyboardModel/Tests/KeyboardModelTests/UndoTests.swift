@@ -59,10 +59,10 @@ struct UndoTests {
         #expect(board.undoable == "teh")
         for _ in 0..<5 { board.tap("delete", at: &time) }
         #expect(board.undoable == nil)
-        // Taken back with delete.
+        // Taken back above the keys.
         board.type(" adn ", at: &time)
         #expect(board.undoable == "adn")
-        board.tap("delete", at: &time)
+        board.takeBack(at: &time)
         #expect(field.string.hasSuffix(" adn "))
         #expect(board.undoable == nil)
         // The cursor went elsewhere.

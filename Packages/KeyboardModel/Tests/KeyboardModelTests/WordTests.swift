@@ -97,42 +97,68 @@ struct WordTests {
         #expect(field.string == "s-a dus într-o zi să-l vadă ")
     }
 
-    @Test func oneTapOnDeleteBringsBackWhatWasTyped() {
-        for (text, wanted) in [("nu stie ", "nu stie "), ("teh ", "teh ")] {
-            let field = Field()
-            let board = board(field)
-            var time = 0.0
-            board.type(text, at: &time)
-            #expect(field.string != wanted)
-            board.tap("delete", at: &time)
-            #expect(field.string == wanted)
-            // It was meant: not changed again.
-            board.type(text, at: &time)
-            #expect(field.string == wanted + text)
-        }
-    }
-
-    /// "as" became "aș" only when "vrea" followed: delete takes back that word, and not the next.
-    @Test func deleteTakesBackASecondLook() {
+    /// Delete right after a correction takes the space, as anywhere, and what was typed is the first word above the keys.
+    @Test(arguments: [("nu stie ", "nu știe", "stie"), ("teh ", "the", "teh")])
+    func deleteAfterACorrectionOffersWhatWasTyped(_ text: String, _ corrected: String, _ typed: String) throws {
         let field = Field()
         let board = board(field)
         var time = 0.0
+        board.type(text, at: &time)
+        #expect(field.string == corrected + " " && board.undoable == typed)
+        board.tap("delete", at: &time)
+        #expect(field.string == corrected)
+        // One way back above the keys is enough.
+        #expect(board.undoable == nil)
+        var job = try #require(board.suggestionJob())
+        job.run()
+        board.finish(job)
+        #expect(board.suggestions.first == Suggestion(typed, .revert))
+        // Whoever goes on deleting, or writing, meant only that.
+        board.tap("delete", at: &time)
+        #expect(field.string == String(corrected.dropLast()))
+        job = try #require(board.suggestionJob())
+        job.run()
+        board.finish(job)
+        #expect(!board.suggestions.isEmpty && !board.suggestions.contains { $0.kind == .revert })
+        #expect(board.engine.corrector!.memory.fixes == nil && !board.engine.corrector!.memory.isKept(typed))
+    }
+
+    @Test(arguments: [true, false]) func whatWasTypedComesBack(_ suggests: Bool) {
+        for text in ["nu stie ", "teh "] {
+            let field = Field()
+            let board = board(field) { $0.suggests = suggests }
+            var time = 0.0
+            board.type(text, at: &time)
+            #expect(field.string != text)
+            board.takeBack(at: &time)
+            #expect(field.string == text)
+            // It was meant: not changed again.
+            board.type(text, at: &time)
+            #expect(field.string == text + text)
+        }
+    }
+
+    /// "as" became "aș" only when "vrea" followed: that word is taken back, and not the next.
+    @Test(arguments: [true, false]) func aSecondLookIsTakenBack(_ suggests: Bool) {
+        let field = Field()
+        let board = board(field) { $0.suggests = suggests }
+        var time = 0.0
         board.type("as vrea ", at: &time)
         #expect(field.string == "aș vrea ")
-        board.tap("delete", at: &time)
+        board.takeBack(at: &time)
         #expect(field.string == "as vrea ")
         board.tap("delete", at: &time)
         #expect(field.string == "as vrea")
     }
 
     /// Taking back "că" once must not stop it everywhere: both are words.
-    @Test func anAccentTakenBackOnceStillComesElsewhere() {
+    @Test(arguments: [true, false]) func anAccentTakenBackOnceStillComesElsewhere(_ suggests: Bool) {
         let field = Field()
-        let board = board(field)
+        let board = board(field) { $0.suggests = suggests }
         var time = 0.0
         board.type("cred ca ", at: &time)
         #expect(field.string == "cred că ")
-        board.tap("delete", at: &time)
+        board.takeBack(at: &time)
         #expect(field.string == "cred ca ")
         board.type("mine stiu ca ", at: &time)
         #expect(field.string == "cred ca mine știu că ")
@@ -187,7 +213,7 @@ struct KeptTests {
     @Test func theLogHasWhatWasChangedAndOnlyThat() throws {
         var time = 0.0
         board.type("as vrea ", at: &time)
-        board.tap("delete", at: &time)
+        board.takeBack(at: &time)
         board.type("nu stiu ce ", at: &time)
         var log = CorrectionLog()
         let taken = board.takeLog()
@@ -686,8 +712,8 @@ struct RewritingTests {
         }
         board.type("\(words.wrong) ", at: &time)
         #expect(field.string.hasSuffix(" \(words.written) "), "\(field.string)")
-        // One tap on delete, and it is no habit any more.
-        board.tap("delete", at: &time)
+        // Taken back once, and it is no habit any more.
+        board.takeBack(at: &time)
         #expect(field.string.hasSuffix(" \(words.wrong) "), "\(field.string)")
         board.type("si ", at: &time)
         #expect(board.engine.corrector!.memory.habitualFix(of: words.wrong) == nil)

@@ -31,8 +31,12 @@ extension TypingEngine {
         return step.removed
     }
 
-    /// What the button would bring back, nil when there is nothing to take back.
-    public var undoable: String? { heard ?? lastChange?.original }
+    /// What the button would bring back, nil when there is nothing to take back, or when the first of the words does the same.
+    public var undoable: String? {
+        if let heard { return heard }
+        if predicts, revert?.isOffered(before: text.before) == true { return nil }
+        return lastChange?.original
+    }
 
     /// A correction was written, and nothing after it yet.
     mutating func changed(_ original: String, to replacement: String, trailing: Int = 0, typed: String? = nil, isRevised: Bool = false) {

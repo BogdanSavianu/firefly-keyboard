@@ -26,7 +26,7 @@ public struct TypingEngine {
     public internal(set) var emojiSuggestions: [String] = []
     /// Leaves `suggestions` stale after each change, for a `SuggestionJob` to rank off the keystroke's path.
     public var defersSuggestions = false
-    /// Ours: delete right after a correction brings back what was typed, instead of offering it.
+    /// Ours: delete right after a correction brings back what was typed where no bar offers it, and always after a shortcut.
     public var undoesWithDelete = false
     /// Ours: what comes before a number's fraction, whatever the languages are.
     public var ownDecimalMark: Character?
@@ -305,7 +305,7 @@ public struct TypingEngine {
             }
             let offersRevert = revert?.isCommitted(before: text.before) == true
             // Not after a return: in a chat it sent the message, and the next one is empty.
-            if undoesWithDelete, offersRevert, let revert, revert.trailing != "\n" {
+            if undoesWithDelete, offersRevert, let revert, revert.trailing != "\n", revert.isShortcut || !predicts {
                 takeBack(revert, in: document)
                 break
             }
@@ -314,6 +314,9 @@ public struct TypingEngine {
             if offersRevert {
                 self.revert = revert
                 self.revert?.offered = true
+                if let lost, lost.taken == " ", typing.letters.isEmpty, let pending, text.before.hasSuffix(pending.word) {
+                    typing.strayDelete = StrayDelete(tap: lost.tap, taken: lost.taken, place: Words.current(in: text.before).count, corrected: pending)
+                }
             } else {
                 eraseTap()
                 if let lost, typing.letters.count == Words.current(in: text.before).count {
@@ -796,12 +799,7 @@ public struct TypingEngine {
         } else if !replaying {
             history.record(replacing: count, of: text, with: string, in: learner)
         }
-        if text.selected.isEmpty {
-            forgetChanges(inLast: count, for: string)
-            forgetTakenBack(inLast: count, for: string)
-        } else {
-            changes = []
-        }
+        if text.selected.isEmpty { forgetChanges(inLast: count, for: string) } else { changes = [] }
         sessionEnded = false
         crossing = nil
         lineGoal = nil
@@ -1006,7 +1004,6 @@ public struct TypingEngine {
         stray = nil
         revert = nil
         changes = []
-        retyping.tookBack?.start = nil
         movedSpace = false
     }
 }

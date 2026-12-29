@@ -90,13 +90,13 @@ struct DigitTests {
         }
     }
 
-    @Test func deleteBringsTheDigitBack() {
+    @Test func theDigitComesBack() {
         let field = Field()
         var time = 0.0
         let board = board(field, isRow: true)
         board.type("cont8nue ", at: &time)
         #expect(field.string == "continue ")
-        board.tap("delete", at: &time)
+        board.takeBack(at: &time)
         #expect(field.string == "cont8nue ")
         board.type("it ", at: &time)
         #expect(field.string == "cont8nue it ")

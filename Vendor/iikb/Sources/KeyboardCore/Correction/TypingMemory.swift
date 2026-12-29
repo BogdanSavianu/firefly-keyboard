@@ -83,14 +83,15 @@ public struct TypingMemory: Codable, Hashable, Sendable {
     /// Ours: none in what was saved while a word that delete brought back stayed learned, though it was deleted too.
     private var isTidy: Bool? = true
 
-    /// Lets go of such words, once. Whatever was left standing was counted, so what was refused for a word that was never counted stood nowhere.
+    /// Lets go of such words, once. A word that is kept was counted where it stood, so one that never was stood nowhere. Those that are not kept
+    /// may be refused for a good reason: they were always corrected. So may those that were fixed by hand.
     public mutating func tidyRefusals() {
         guard isTidy != true else { return }
         isTidy = true
-        for (typed, words) in fixes ?? [:] where words.values.contains(where: { $0 < 0 }) && counts.keys.allSatisfy({ $0.lowercased() != typed }) {
+        let written = Set(counts.keys.map { $0.lowercased() })
+        for (typed, words) in fixes ?? [:] where kept.contains(typed) && !written.contains(typed) && words.values.allSatisfy({ $0 < 0 }) {
             kept.remove(typed)
-            let left = words.filter { $0.value > 0 }
-            fixes?[typed] = left.isEmpty ? nil : left
+            fixes?[typed] = nil
         }
         if fixes?.isEmpty == true { fixes = nil }
     }

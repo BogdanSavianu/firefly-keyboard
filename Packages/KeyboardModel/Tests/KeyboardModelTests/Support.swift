@@ -1,4 +1,5 @@
 import KeyboardCore
+import Testing
 
 @testable import KeyboardModel
 
@@ -90,6 +91,22 @@ extension Board {
         fingers.land(1, x: frame.midX, y: frame.midY, at: time)
         fingers.lift(1, x: frame.midX, y: frame.midY, at: time + 0.05)
         time += 0.4
+    }
+
+    /// Right after a correction: delete takes the space, and what was typed is the first word above the keys then. It is picked.
+    /// Where no words are shown, delete brings it back itself.
+    func takeBack(at time: inout Double) {
+        let before = document.textBeforeInput
+        tap("delete", at: &time)
+        guard settings.suggests else { return }
+        #expect(document.textBeforeInput == before.map { String($0.dropLast()) })
+        if var job = suggestionJob() {
+            job.run()
+            finish(job)
+        }
+        guard let typed = suggestions.first, typed.kind == .revert else { Issue.record("\(suggestions.map(\.text))"); return }
+        #expect(undoable == nil)
+        accept(typed)
     }
 
     /// Down and held, with the clock going on as the view does it.

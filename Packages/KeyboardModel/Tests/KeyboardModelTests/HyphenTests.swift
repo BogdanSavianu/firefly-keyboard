@@ -73,14 +73,14 @@ struct HyphenTests {
         #expect(field.string == wanted)
     }
 
-    /// One tap on delete takes it back, and the next word doesn't bring it again. It is not learned as a word.
+    /// It is taken back, and the next word doesn't bring it again. It is not learned as a word.
     @Test func itIsTakenBackAsAnyCorrection() {
         let field = Field()
         let board = board(field)
         var time = 0.0
         board.type("eu nam ", at: &time)
         #expect(field.string == "eu n-am ")
-        board.tap("delete", at: &time)
+        board.takeBack(at: &time)
         #expect(field.string == "eu nam ")
         board.type("vazut ", at: &time)
         #expect(field.string == "eu nam văzut ")

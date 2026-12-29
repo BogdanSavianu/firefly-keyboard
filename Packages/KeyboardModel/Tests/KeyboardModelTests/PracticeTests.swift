@@ -16,9 +16,9 @@ struct PracticeTests {
         var practice: Practice
         var time = 0.0
 
-        init(_ languages: [String]) {
+        init(_ languages: [String], _ suggests: Bool) {
             var settings = plain
-            settings.languages = languages
+            (settings.languages, settings.suggests) = (languages, suggests)
             settings.showsNumbersOnLetters = true
             board = Board(document: field, settings: settings, corrector: PracticeTests.lists.corrector())
             board.layOut(places[0])
@@ -36,9 +36,9 @@ struct PracticeTests {
         }
     }
 
-    @Test(arguments: [["ro", "en"], ["en"], ["en", "ro"], ["de", "en"], ["ro"]])
-    func whatItAsksForWorks(languages: [String]) throws {
-        let trial = Trial(languages)
+    @Test(arguments: [["ro", "en"], ["en"], ["en", "ro"], ["de", "en"], ["ro"]], [true, false])
+    func whatItAsksForWorks(languages: [String], _ suggests: Bool) throws {
+        let trial = Trial(languages, suggests)
         let example = try #require(trial.practice.example)
         #expect(trial.practice.next == .correction)
         #expect(example.corrected == (languages.contains("en") ? "don't" : "să"))
@@ -47,7 +47,8 @@ struct PracticeTests {
         trial.type(" ")
         #expect(trial.practice.done == [.correction], "\(trial.field.string)")
         #expect(trial.field.string.lowercased() == example.text.lowercased().dropLast(example.typed.count) + example.corrected + " ")
-        trial.board.tap("delete", at: &trial.time)
+        // The arrow above the keys, or delete where nothing is above them.
+        if suggests { trial.board.undoCorrection(to: try #require(trial.board.undoable)) } else { trial.board.tap("delete", at: &trial.time) }
         trial.note()
         #expect(trial.practice.done == [.correction, .takingBack], "\(trial.field.string)")
         // The space bar, held, and the finger goes to the left.

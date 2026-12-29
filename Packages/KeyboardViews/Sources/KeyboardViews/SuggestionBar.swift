@@ -248,7 +248,7 @@ final class SuggestionBar: UIView {
 
         private var text: String? {
             switch choice {
-            case .word(let suggestion): suggestion.kind == .literal ? "“\(suggestion.text)”" : suggestion.text.replacing("\n", with: " ")
+            case .word(let suggestion): [.literal, .revert].contains(suggestion.kind) ? "“\(suggestion.text)”" : suggestion.text.replacing("\n", with: " ")
             case .refuse(let suggestion): String(localized: "Never suggest “\(suggestion.text)”")
             case .cancel: String(localized: "Cancel")
             case .note(let text): text
@@ -330,7 +330,13 @@ final class SuggestionBar: UIView {
         var closedWidth: Double { closed.isHidden || closed.opacity == 0 ? 0 : closed.bounds.width }
 
         override var accessibilityLabel: String? {
-            get { if case .undo(let original) = choice { "Undo, back to \(original)" } else { suggestion?.text ?? text } }
+            get {
+                switch choice {
+                case .undo(let original): "Undo, back to \(original)"
+                case .word(let suggestion) where suggestion.kind == .revert: "Undo, back to \(suggestion.text)"
+                default: suggestion?.text ?? text
+                }
+            }
             set {}
         }
 

@@ -7,7 +7,8 @@ where the thumbs land. The task is in [PROMPT.md](PROMPT.md), what others do in 
 
 ## Rules
 
-- **Text is sacred.** No letter lost, doubled or out of order. No correct word replaced. One tap on delete undoes a correction.
+- **Text is sacred.** No letter lost, doubled or out of order. No correct word replaced. One tap undoes a correction:
+  the arrow above the keys, or the typed word there after a delete.
 - **Private.** What is typed never leaves the phone. The extension's only networking code is `ElevenLabs.swift`: dictation in the cloud, off until
   somebody chooses it, allows it and adds a key of their own, and cleaning up what was just dictated, allowed apart. Never log or store what is typed,
   beyond the words and tap offsets it learns and the correction log and the clipboard history (both off until switched on), which can be seen and

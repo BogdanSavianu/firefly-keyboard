@@ -1,4 +1,4 @@
-import KeyboardCore
+@testable import KeyboardCore
 import KeyboardWords
 import Testing
 
@@ -48,6 +48,9 @@ struct StrayDeleteTests {
         // It took a letter.
         ("my fa<ily ", "my family ", "fily"), ("a new co<puter ", "a new computer ", "cputer"), ("i re<ember ", "i remember ", "rember"),
         ("din ro<ania ", "din românia ", "rania"),
+        // The word before it was corrected: delete took its space, and that is nobody's wish to have "teh" back.
+        ("she made teh <istake ", "she made the mistake ", "theistake"), ("vreau sa <erg ", "vreau să merg ", "săerg"),
+        ("nu stiu <ai ", "nu știu mai ", "știuai"), ("i dont <iss ", "i don't miss ", "don'tiss"), ("becuase <y ", "because my ", "becausey"),
     ])
     func theLetterAndWhatWasTakenComeBack(text: String, wanted: String, left: String) {
         let (field, board, _) = typed(text)
@@ -59,6 +62,8 @@ struct StrayDeleteTests {
     @Test(arguments: [
         ("some <thing ", "something "), ("some [thing ", "something "), ("she went in <to ", "she went into "), ("an <other ", "another "),
         ("tj<he ", "the "), ("tj[he ", "the "), ("can <not ", "cannot "), ("ca <re ", "care "), ("goof<d ", "good "), ("goof[d ", "good "),
+        // After a correction too.
+        ("teh <n ", "then "), ("teh <y ", "they "), ("wiht <out ", "without "), ("sme <thing ", "something "),
         // In delete's middle.
         ("she made a [istake ", "she made aistake "),
     ])
@@ -107,6 +112,17 @@ struct StrayDeleteTests {
         #expect(typed("she made a <istake ").board.takeLog().tally.words == 4)
     }
 
+    /// The word before it stays corrected, and is no word of theirs as it was typed.
+    @Test func nothingIsLearnedOfTheWordBeforeIt() {
+        let board = typed("she made teh <istake today ").board
+        let memory = board.engine.corrector!.memory
+        #expect(!memory.isKept("teh") && memory.fixes == nil && memory.count(of: "theistake") == 0 && memory.count(of: "teh") == 0)
+        // As when nothing had to be corrected before it.
+        let other = typed("she made the <istake today ").board.engine.corrector!.memory
+        for word in ["she", "made", "the", "mistake", "today"] { #expect(memory.count(of: word) == other.count(of: word), "\(word)") }
+        #expect(board.takeLog().tally.undone == 0)
+    }
+
     /// Two deletes in a row, or one that is held, were no letter. Nor is anything changed for somebody who corrects nothing.
     @Test func onlyOneTapMayBeALetter() {
         #expect(!typed("she made a s<<istake ").field.string.contains("a mistake"))
@@ -114,10 +130,10 @@ struct StrayDeleteTests {
         #expect(typed("she made a <istake ", corrects: false).field.string == "she made aistake ")
     }
 
-    /// One tap on delete, or the button, brings back what was there.
+    /// The word above the keys, or the button, brings back what was there.
     @Test func itIsTakenBack() {
         var (field, board, time) = typed("she made a <istake ")
-        board.tap("delete", at: &time)
+        board.takeBack(at: &time)
         #expect(field.string == "she made aistake ")
         (field, board, time) = typed("she made a <istake today")
         #expect(field.string == "she made a mistake today" && board.undoable == "aistake")

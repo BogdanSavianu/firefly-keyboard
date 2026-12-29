@@ -246,6 +246,29 @@ import UIKit
         window.isHidden = true
     }
 
+    /// Delete right after a correction takes the space, and the first word is what was typed, in quotes. The button isn't needed then.
+    @Test func afterDeleteTheTypedWordComesFirst() async throws {
+        let field = Field()
+        let (window, view) = Self.show(field, width: 452, words: true)
+        defer { window.isHidden = true }
+        for letter in ["t", "e", "h", "space"] { Self.tap(letter, in: view) }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(field.text.lowercased() == "the " && view.bar.undo.choice != nil)
+        Self.tap("delete", in: view)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(field.text.lowercased() == "the" && view.bar.undo.choice == nil)
+        #expect(view.bar.slots[0].suggestion?.kind == .revert && view.bar.slots[0].accessibilityLabel?.lowercased() == "undo, back to teh")
+        if let folder = ProcessInfo.processInfo.environment["LOOK_DIR"] {
+            let picture = UIGraphicsImageRenderer(bounds: view.bounds).image { _ in view.drawHierarchy(in: view.bounds, afterScreenUpdates: true) }
+            try picture.pngData()?.write(to: URL(filePath: "\(folder)/after-delete.png"))
+        }
+        let finger = Finger()
+        finger.at = CGPoint(x: view.bar.slots[0].frame.midX, y: view.bar.slots[0].frame.midY)
+        view.bar.touchesBegan([finger], with: nil)
+        view.bar.touchesEnded([finger], with: nil)
+        #expect(field.text.lowercased() == "teh ")
+    }
+
     /// After a correction a button in front of the words takes it back, and only the first word makes room for it.
     @Test func theUndoButtonTakesACorrectionBack() async throws {
         let field = Field()

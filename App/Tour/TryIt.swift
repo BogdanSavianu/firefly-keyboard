@@ -75,6 +75,9 @@ struct TryIt: View {
 
     // MARK: What to do
 
+    /// It is beside the words above the keys.
+    private var hasArrow: Bool { model.settings.suggests }
+
     private func tasks(_ part: Practice.Part?) -> some View {
         Plate(columns: practice.parts.count) {
             ForEach(Array(practice.parts.enumerated()), id: \.element) { place, one in
@@ -94,7 +97,7 @@ struct TryIt: View {
             Group {
                 switch part {
                 case .correction: Text(verbatim: practice.example?.corrected ?? "")
-                case .takingBack: Image(systemName: "delete.left")
+                case .takingBack: Image(systemName: hasArrow ? "arrow.uturn.backward" : "delete.left")
                 case .cursor: Image(systemName: "space")
                 case .number: Text(verbatim: "123")
                 }
@@ -106,7 +109,7 @@ struct TryIt: View {
     private func says(_ part: Practice.Part) -> LocalizedStringKey {
         switch part {
         case .correction: "Write “\(practice.example?.text ?? "")” and a space. Firefly corrects it."
-        case .takingBack: "Not what you meant? Tap delete once, right after it."
+        case .takingBack: hasArrow ? "Not what you meant? Tap the arrow above the keys." : "Not what you meant? Tap delete once, right after it."
         case .cursor: "Hold the space bar, then slide to move the cursor."
         case .number: "Pull a letter of the top row down for its number."
         }

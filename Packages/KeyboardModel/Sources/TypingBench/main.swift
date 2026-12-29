@@ -453,6 +453,11 @@ if arguments.first == "splits" {
     exit(0)
 }
 
+if arguments.first == "strays" {
+    Strays.run(arguments.dropFirst().filter { !["list", "report"].contains($0) }, lists: arguments.contains("list"))
+    exit(0)
+}
+
 if arguments.first == "habits" {
     Habits.run(Array(arguments.dropFirst()))
     exit(0)
