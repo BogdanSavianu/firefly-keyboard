@@ -113,3 +113,5 @@ For everybody:
 - `sentenceChoice`: a reading that differs only in accents has a margin of its own (`tuning["sentenceAccent"]`), smaller than the others'.
 - `Typing/StrayDelete.swift` (new), `TypingEngine.deleteTap`: a single delete on the edge beside a letter may have been that letter. When the word is
   finished and reads better with the letter there and what was deleted back, it is written so ("aistake" is "a mistake"). Also after a word that was corrected.
+- `LaidKeys`, `TypingEngine.corrector`: a `Corrector` that several engines share reads each one's taps on that one's keys. Before, `use(_:)` of one engine
+  changed the keys for all.

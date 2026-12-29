@@ -165,9 +165,7 @@ public final class Board {
     /// The words arrive after the keys: reading them must not keep the keyboard from showing.
     public func use(_ corrector: Corrector) {
         // Other words, the same keys: the taps of the word in progress still mean what they meant.
-        if let old = engine.corrector { corrector.grid = old.grid }
         engine.corrector = corrector
-        if !grid.rows.isEmpty { engine.use(grid) }
         engine.suggestionsChanged()
         changed()
     }
@@ -355,6 +353,7 @@ public final class Board {
     public func layOut(_ place: Place) {
         guard place.width > 0, place != self.place else { return }
         if place.width != self.place?.width { fingers.typeHeld() }
+        if let old = self.place, Posture(width: old.width, isShort: old.isShort) != Posture(width: place.width, isShort: place.isShort) { tellMissedDeletes() }
         self.place = place
         layOut()
     }
@@ -385,7 +384,30 @@ public final class Board {
     /// The last press on shift turned caps lock off.
     private var endsCapsLock = false
 
+    /// Somebody tapped the key beside delete several times, and folded or opened the phone next. Only where the taps were, for keyboard health.
+    public var missedDelete: (Health.MissedDelete) -> Void = { _ in }
+    private var besideDelete: (taps: [Double], last: Double) = ([], 0)
+
+    private func watchDelete(_ event: KeyboardEvent) {
+        guard case .type(let key, let tap) = event, panel == nil, !engine.traits.isPrivate, let time = engine.clock?(),
+            let row = grid.rows.first(where: { $0.contains { $0.key.action == .delete } }), let place = row.firstIndex(where: { $0.key.action == .delete }),
+            place > 0, row[place - 1].key == key
+        else {
+            if case .up = event { return }
+            return besideDelete.taps = []
+        }
+        let far = (tap.x - row[place].frame.midX) / (row[place - 1].frame.width + metrics.keyGap)
+        besideDelete = (besideDelete.taps.suffix(9) + [(far * 100).rounded() / 100], time)
+    }
+
+    private func tellMissedDeletes() {
+        defer { besideDelete.taps = [] }
+        guard besideDelete.taps.count > 1, let time = engine.clock?(), time - besideDelete.last < 20 else { return }
+        missedDelete(Health.MissedDelete(date: .now, taps: besideDelete.taps, width: grid.width))
+    }
+
     private func send(_ event: KeyboardEvent) {
+        watchDelete(event)
         if case .trigger(let key) = event, let tool = KeyTool(key) { return perform(tool) }
         if panel != nil { return calculate(event) }
         if case .trigger(let key) = event {

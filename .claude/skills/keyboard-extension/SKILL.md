@@ -162,6 +162,11 @@ teach, and no test of ours would see it.
   They are in a window, in an active scene, so `window != nil` says nothing about being seen. A keyboard that draws itself without `viewWillAppear`
   must not count as seen until it is touched, or it stays so for good [ours: a safety net for blank keyboards did that]. And whatever wakes a keyboard has to
   go through all of `viewWillAppear` before a letter is typed: until the field is read, a private one looks ordinary [ours, found in review].
+- **What all keyboards of the process share must not know anything of one of them.** The words were read once for all, and held the places of the keys: a hidden
+  keyboard, laid out at 466 points when the phone was folded [ours, simulator's log], moved the keys under the one in use, and most words came out wrong until that one laid out its
+  keys again [ours, simulated typing]. No test had two keyboards. Test whatever is shared with two that are laid out differently, and with one laid out in the middle of a word.
+- iOS gives our window only the width of our keys and adds the margin at the side itself: 7 points closed, 75 open [ours, simulator]. A wrong margin can't be seen
+  from inside.
 - A keyboard can change the phone's volume by moving the slider inside `MPVolumeView`. iOS shows its own sign too [ours, phone, with Full Access; without
   it not tried].
 - What connects to a part of the phone (haptics engine, `MPVolumeView`, Metal's queue and pipelines) is made once for the process and handed on, never by

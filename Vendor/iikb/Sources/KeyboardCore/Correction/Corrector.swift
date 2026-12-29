@@ -20,11 +20,24 @@ public final class Corrector {
     }
     public var grid = KeyGrid.standard {
         didSet {
+            keys = nil
             if !grid.isSame(as: oldValue) {
                 letterKeys = nil
                 forgetRankings()
             }
         }
+    }
+
+    /// Ours: whose keys `grid` has.
+    private var keys: LaidKeys?
+    /// Ours: reads the taps on these keys from now on. Nothing is done when they are those it has.
+    func use(_ keys: LaidKeys) {
+        guard keys !== self.keys else { return }
+        let generation = generation
+        grid = keys.grid
+        self.keys = keys
+        // What another keyboard's thread is ranking stays right: it was for that one's keys. Thrown away, two would rank for each other without end.
+        self.generation = generation
     }
 
     let lexicon: Lexicon?
@@ -78,6 +91,7 @@ public final class Corrector {
         copy.memory = memory
         copy.app = app
         copy.grid = grid
+        copy.keys = keys
         copy.novel = novel
         copy.ownWords = ownWords
         copy.rankings = rankings

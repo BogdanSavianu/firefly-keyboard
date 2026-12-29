@@ -23,6 +23,7 @@ struct HealthView: View {
                     LabeledContent("Ended before it began", value: health.neverBegan.count, format: .number)
                     LabeledContent("Ended while open", value: health.ended.count, format: .number)
                     LabeledContent("Low memory warnings", value: health.memoryWarnings, format: .number)
+                    if let missed = health.missedDeletes { LabeledContent("Taps short of delete, then a fold", value: missed.count, format: .number) }
                     if let last = health.starts.last {
                         LabeledContent("Memory at start", value: "\(Int(last.megabytes)) MB")
                         LabeledContent("Memory left", value: "\(Int(last.megabytesLeft)) MB")

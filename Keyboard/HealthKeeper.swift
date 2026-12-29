@@ -107,6 +107,8 @@ final class HealthKeeper {
 
     func unannounced() { change { $0.unannounce() } }
 
+    func missed(_ delete: Health.MissedDelete) { change { $0.missed(delete) } }
+
     func spoke(_ speech: Health.Speech) { change { $0.spoke(speech) } }
 
     func typed(_ tally: TypingTally, last: Bool) {
