@@ -36,7 +36,7 @@ For two languages at once (all of it only where a corrector has `WordPairs`; wit
   `Words.isCorrectable` lets such a word through; iikb leaves alone every word with a digit that doesn't begin with a number.
 - `Correction/SentenceModel.swift` (new): a small transformer that reads the sentence so far, run with Accelerate on its weights read in place
   from the file. When the next word is typed, `reconsider` lets it choose again among the readings of the word before (`sentenceReadings`,
-  `sentenceChoice`); when it isn't sure, the pairs look as before. One delete takes it back, as any correction.
+  `sentenceChoice`); when it isn't sure, the pairs look as before. It is taken back as any correction.
   It leaves words alone that got an apostrophe or a hyphen. `Rereading` asks it ahead on another thread, with a space typed into a copy of the
   engine, in a private field too, as the space asks the same there; it keeps its last four answers, until the field is emptied or left. What
   was packed before that is not read any more after it, or its answer is dropped.
@@ -49,7 +49,8 @@ For two languages at once (all of it only where a corrector has `WordPairs`; wit
 
 For everybody:
 
-- **Delete right after a correction brings back what was typed** (`undoesWithDelete`, `takeBack`), and the space stays. Not after a return.
+- **Delete right after a correction brings back what was typed** where no words are shown, and after a shortcut (`undoesWithDelete`, `takeBack`), and the
+  space stays. Not after a return. With words shown, delete takes the space, and what was typed is the first of them, as in iikb.
 - `TypingEngine.makeSure`, `TextState.missing`: nothing is replaced while the app shows another text than we think, and after 0.5 s that text
   counts. `checkReplacement`: when the app took the deleting and refused the correction, what was typed is put back. Both need a `clock`.
 - `correctsOnlyWhenAsked`: with autocorrect off, a letter beside the space bar is not read as a space either.
@@ -111,4 +112,4 @@ For everybody:
 - Undo and redo replace nothing when the app shows something else than what was written, however far back (`stands`).
 - `sentenceChoice`: a reading that differs only in accents has a margin of its own (`tuning["sentenceAccent"]`), smaller than the others'.
 - `Typing/StrayDelete.swift` (new), `TypingEngine.deleteTap`: a single delete on the edge beside a letter may have been that letter. When the word is
-  finished and reads better with the letter there and what was deleted back, it is written so ("aistake" is "a mistake"). One tap on delete undoes it.
+  finished and reads better with the letter there and what was deleted back, it is written so ("aistake" is "a mistake"). Also after a word that was corrected.

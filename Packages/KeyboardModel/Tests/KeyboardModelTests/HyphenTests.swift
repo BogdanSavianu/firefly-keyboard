@@ -73,14 +73,14 @@ struct HyphenTests {
         #expect(field.string == wanted)
     }
 
-    /// One tap on delete takes it back, and the next word doesn't bring it again. It is not learned as a word.
+    /// It is taken back, and the next word doesn't bring it again. It is not learned as a word.
     @Test func itIsTakenBackAsAnyCorrection() {
         let field = Field()
         let board = board(field)
         var time = 0.0
         board.type("eu nam ", at: &time)
         #expect(field.string == "eu n-am ")
-        board.tap("delete", at: &time)
+        board.takeBack(at: &time)
         #expect(field.string == "eu nam ")
         board.type("vazut ", at: &time)
         #expect(field.string == "eu nam văzut ")
@@ -110,5 +110,32 @@ struct HyphenTests {
         var time = 0.0
         board.type("azi nam vazut nimic pe drum ", at: &time)
         #expect(field.string == "azi n-am văzut nimic pe drum ")
+    }
+
+    // MARK: A space that is missing, or is not
+
+    /// Beside a small word, or in what is often said.
+    @Test(arguments: [
+        ("we saw whowant ", "we saw who want "), ("nustiu ce ", "nu știu ce "), ("bunaziua tuturor ", "bună ziua tuturor "), ("a goodmorning ", "a good morning "),
+        ("we are inthe house ", "we are in the house "), ("i am atwork ", "i am at work "),
+    ])
+    func aMissedSpaceIsPutIn(text: String, wanted: String) { #expect(typed(text) == wanted) }
+
+    /// Names, and words that no list has yet. They are not another word either.
+    @Test(arguments: ["bodyclock", "placecards", "roadmaking", "systemtap", "couponcraving"])
+    func aWordMadeOfTwoStays(word: String) {
+        for before in ["", "the ", "a ", "un ", "we use "] { #expect(typed(before + word + " ") == before + word + " ") }
+    }
+
+    /// It can still be picked.
+    @Test func itsTwoWordsAreOffered() {
+        let field = Field(), board = board(field)
+        var time = 0.0
+        board.type("the placecards", at: &time)
+        if var job = board.suggestionJob() {
+            job.run()
+            board.finish(job)
+        }
+        #expect(board.suggestions.contains { $0.text == "place cards" }, "\(board.suggestions.map(\.text))")
     }
 }

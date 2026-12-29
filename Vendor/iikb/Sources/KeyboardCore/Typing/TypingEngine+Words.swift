@@ -87,7 +87,7 @@ struct WordTaps: Hashable {
 }
 
 /// A committed word whose taps become labels once you move on without changing it.
-struct PendingWord {
+struct PendingWord: Hashable {
     var word: String
     var typed: String
     var taps: [Tap]
@@ -134,7 +134,7 @@ extension TypingEngine {
     /// after the prefix in any field.
     public var showsSuggestions: Bool { suggestions.first?.kind == .snippet || predicts }
 
-    private var predicts: Bool {
+    var predicts: Bool {
         switch traits.kind {
         case .email, .url, .number, .decimal: false
         default: settings.predictiveText
@@ -221,24 +221,10 @@ extension TypingEngine {
             guard let undo, undo.isOffered(before: text),
                 self.text.owned >= undo.replacement.count + undo.suffix.count
             else { return false }
-            write(undo.offeredText, replacing: undo.replacement.count + undo.suffix.count, in: document)
-            if let following = undo.following {
-                chosen = undo.typedFollowing ?? following
-                let head = String(self.text.before.dropLast(chosen.count + 1))
-                count(
-                    undo.original, after: self.text.context(before: Words.current(in: head), in: head),
-                    trailing: chosen.count + 1)
-                context = self.text.context(before: Words.current(in: self.text.before), in: self.text.before)
-                if let typed = undo.typedFollowing {
-                    history.choose(typed, keeping: true, in: learner)
-                }
-            } else {
-                chosen = undo.original
-            }
-            history.choose(undo.original, over: undo.replacement, keeping: true, in: learner)
+            chosen = bringBack(undo, in: document)
+            context = self.text.context(before: Words.current(in: self.text.before), in: self.text.before)
+            learnRefusal(undo, before: self.context(ofFirst: undo, in: self.text.before[...]).previous, taps: taps(ofFirst: undo))
             pending?.word = chosen
-            tally.undone += 1
-            if undo.isRevised { tally.revisedUndone += 1 }
         case .literal, .answer, .correction, .candidate, .snippet, .shortcut:
             if !whole.isEmpty, history.word(endingAt: self.text.owned)?.text == whole {
                 pending = nil
@@ -259,8 +245,11 @@ extension TypingEngine {
                     if wentBack, let old = retyping.typed(for: replaced, after: context.previous) {
                         learner?.forget(replaced, after: old.previous, earlier: old.earlier)
                     }
-                    retyping.replaced = replaced
-                    learnReplaced(by: chosen, after: context, isPicked: true)
+                    // After a delete endings and other forms are offered: "frumosul" goes on with "frumos", which was right.
+                    let offersForms = undo?.isOffered(before: text) == true
+                    let goesOn = offersForms && Words.plain(chosen).lowercased().hasPrefix(Words.plain(replaced).lowercased())
+                    retyping.replaced = goesOn ? nil : replaced
+                    learnReplaced(by: chosen, after: context, isPicked: true, isInstead: !offersForms)
                     retyping.revise(replaced, after: context.previous, to: chosen)
                     retyping.visited = nil
                 } else {
@@ -284,34 +273,52 @@ extension TypingEngine {
         return true
     }
 
+    /// Ours: what was typed stands in place of the correction again.
+    /// - Returns: the last word of it, which is still to be counted.
+    private mutating func bringBack(_ undo: Revert, trailing: Int = 0, in document: some TextDocument) -> String {
+        write(undo.offeredText, replacing: undo.replacement.count + undo.suffix.count + trailing, in: document)
+        retyping.revise(undo.replacement, to: undo.original)
+        guard let following = undo.following else { return undo.original }
+        let last = undo.typedFollowing ?? following
+        retyping.revise(following, to: last)
+        count(undo.original, after: context(ofFirst: undo, in: text.before[...]), trailing: last.count + undo.between.count)
+        return last
+    }
+
+    /// Ours: what stands before the first word of what was brought back, which `text` ends with.
+    func context(ofFirst undo: Revert, in text: Substring) -> (previous: String?, earlier: String?) {
+        let head = String(text.dropLast(undo.offeredText.count - undo.original.count))
+        return self.text.context(before: Words.current(in: head), in: head)
+    }
+
+    /// Ours: the taps of the first word of what was just brought back. The pending ones are those of the last.
+    private func taps(ofFirst undo: Revert) -> [Tap] {
+        undo.following == nil ? pending?.taps ?? [] : retyping.typed(for: undo.original)?.taps ?? []
+    }
+
+    /// Ours: the correction was not wanted.
+    mutating func learnRefusal(_ undo: Revert, before previous: String?, taps: [Tap]) {
+        if let following = undo.following, let typed = undo.typedFollowing {
+            keep(typed, over: following)
+            learner?.recordRefusal(of: following, for: typed)
+        }
+        keep(undo.original, over: undo.replacement)
+        learner?.recordRefusal(of: undo.replacement, for: undo.original)
+        note(.takenBack, typed: undo.original, became: undo.replacement, before: previous, taps: taps)
+        tally.undone += 1
+        if undo.isRevised { tally.revisedUndone += 1 }
+    }
+
     /// Ours: a correction goes back to what was typed, and what ended the word stays.
     mutating func takeBack(_ undo: Revert, in document: some TextDocument) {
         if undo.isShortcut { return takeBackShortcut(undo, in: document) }
-        guard let trailing = undo.trailing, case let length = undo.replacement.count + undo.suffix.count + trailing.count,
-            text.owned >= length
+        guard let trailing = undo.trailing, text.owned >= undo.replacement.count + undo.suffix.count + trailing.count
         else { return write("", replacing: 1, in: document) }
-        write(undo.offeredText, replacing: length, in: document)
-        var last = undo.original
-        if let following = undo.following {
-            last = undo.typedFollowing ?? following
-            let head = String(text.before.dropLast(last.count + undo.between.count))
-            count(
-                undo.original, after: text.context(before: Words.current(in: head), in: head),
-                trailing: last.count + undo.between.count)
-            if undo.typedFollowing != nil { keep(last, over: following) }
-        }
-        let context = text.context(before: Words.current(in: text.before), in: text.before)
-        let wasKept = learner?.memory.isKept(undo.original) != false
-        keep(undo.original, over: undo.replacement)
-        learner?.recordRefusal(of: undo.replacement, for: undo.original)
-        retyping.tookBack = Retyping.TakenBack(typed: undo.original, refused: undo.replacement, wasKept: wasKept)
-        retyping.revise(undo.replacement, to: undo.original)
-        count(last, after: context)
-        note(.takenBack, typed: undo.original, became: undo.replacement, before: context.previous, taps: pending?.taps ?? [])
+        let last = bringBack(undo, trailing: trailing.count, in: document)
+        count(last, after: text.context(before: Words.current(in: text.before), in: text.before))
+        retyping.tookBack = Retyping.TakenBack(undo: undo, taps: taps(ofFirst: undo))
         pending?.word = last
         write(trailing, in: document)
-        tally.undone += 1
-        if undo.isRevised { tally.revisedUndone += 1 }
         history.close()
     }
 
@@ -393,7 +400,7 @@ extension TypingEngine {
         if layer != .letters, !isDeleting, traits.allowsCorrection, let sign = text.before.last, ",;:.!?".contains(sign), text.before.dropLast().last?.isLetter == true {
             map?.sign = String(sign)
         }
-        // Whoever deletes goes on deleting, and after a correction delete takes it back.
+        // Whoever deletes goes on deleting, and after a correction many do.
         if layer == .letters, !isDeleting, revert?.isCommitted(before: text.before) != true {
             map?.shift = wordForKeys?.isEmpty == false ? KeyMap.edgeOdds.shift : KeyMap.edgeOdds.shiftFirst
         }
@@ -725,6 +732,7 @@ extension TypingEngine {
         }
         tally.words += word.split(separator: " ").count
         learnReplaced(by: word, after: context)
+        learnTakenBack(before: word)
         if learner != nil {
             retyping.finish(
                 Retyping.Finished(
@@ -871,7 +879,9 @@ extension TypingEngine {
             return
         }
         if tail.isEmpty, let shortcut = waitingShortcut {
-            suggestions = [Suggestion(shortcut.typed, .literal), Suggestion(shortcut.text, .shortcut)]
+            // Or what became it by a correction.
+            let typed = revert.flatMap { $0.isOffered(before: text) ? Suggestion($0.offeredText, .revert) : nil }
+            suggestions = [typed ?? Suggestion(shortcut.typed, .literal), Suggestion(shortcut.text, .shortcut)]
             return
         }
         // Ours: "compania" for the "com" of an address would only spoil it.

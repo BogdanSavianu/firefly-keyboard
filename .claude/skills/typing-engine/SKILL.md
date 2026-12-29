@@ -64,6 +64,10 @@ Words are taught by keeping them, by picking them, by undoing a correction, and 
 all four are the same lesson (`Retyping.swift`, `TypingMemory.fixes`). What was refused once at a place is not put in there again.
 But not every rewriting is a lesson: our correction was wrong only when what was typed is nearer to the new word than what we wrote. A word far
 from both is a change of mind, and delete may only have been meant to delete. A refusal is made up for when the same correction stays later.
+**Delete right after a correction is mostly meant to delete**: in real use our word was right three times as often as what was typed. So it teaches nothing by
+itself, and only the last of several deleted words is compared with what comes there. Where no words are shown delete brings the typed word back, and that
+is learned when the next word is finished after it (`learnTakenBack`). **Learn late, not early**: learning at once and taking it back when it turned out
+wrong left a second word, a fix, a log entry or a count behind each time.
 What is left of a word while it is being changed was never typed as a word: compare with the word as it was before (`original(of:)`). And taps
 mean something only on the keys they were made on: forget them when the phone is opened, folded or turned, and move them along when the same keys
 only move, as from one look to another. Taps left behind turned correct words into others.
@@ -79,7 +83,8 @@ can rebuild what was typed. Everything stays on the phone and can be deleted in 
 - A word that exists in either language, typed with well-placed taps, is never replaced. A real word is replaced only when the taps
   themselves fit another word clearly better, and by a larger margin than a non-word.
 - What was typed is always the first suggestion, in quotes. Tapping it keeps the word, forever if it happens twice.
-- Delete right after a correction brings back what was typed. That word is then left alone.
+- Delete right after a correction takes the space, and what was typed is the first suggestion then. Picked, it is left alone from there on. Only without
+  suggestions, and after a shortcut, delete itself brings it back.
 - Also cover: a missed space ("bunaziua"), space hit instead of a letter beside it, doubled and swapped letters, missing apostrophes.
 - Search: a beam over a memory-mapped word list, following the taps. Distances in keys, not in letters: "a" for "s" is cheap, "a" for
   "p" is not. SymSpell's delete trick is good for misspellings that are not slips.
@@ -139,8 +144,9 @@ number of broken ones. Typing is complete without it.
 
 ## Taking back
 
-- Delete, right after a correction. The button in front of the words, also after more was typed (`Changes.swift`): it writes what follows
-  again, at most 40 characters. Several corrections come back one by one, the last first.
+- The first word above the keys, after a delete right behind a correction. Endings and other forms are beside it: picking one says nothing
+  against our word, unless it is nearer to what was typed. The button in front of the words, also after more was typed
+  (`Changes.swift`): it writes what follows again, at most 40 characters. Several corrections come back one by one, the last first.
 - Going back into a word of ours by tapping it: the bar has what was typed and the next best reading, never the endings of what stands before
   the caret. Picking one is a refusal of ours and a fix, whatever kind of word ours was: it nearly always is a real one, and the rule "a real
   word replaced was a change of mind" had swallowed the clearest lesson there is.
@@ -187,5 +193,9 @@ Nothing got better until this says so. Two halves, never mixed: one to tune with
   ones, since web pages in full sentences hardly have them. So comments and forums are counted too (`Tools/words/count.py … casual`), and casual
   sentences are a suite of their own. A word that is seen far more often than slips of its neighbors explain is meant.
 - `Tools/read-log file.json` reads a correction log that the user sent: which kinds of corrections were taken back, and what was typed anew. Turn
-  them into a kind, then as above. The log itself never goes into the repository.
+  them into a kind, then as above. The log itself never goes into the repository. `Tools/bench replay file.json` types its words again with their own
+  taps: what is wrong only there was fixed since. "Taken back" is no proof that a correction was wrong: read what it was.
+- `Tools/bench splits` counts words split in two and missed spaces found. A run of whole words is a missed space only beside a word that is very
+  common in one of the languages, whichever somebody writes more.
+- `Tools/bench strays`: an "m" that lands on delete right after a corrected word, the new way and with suggestions off.
 - Goals are in `PROMPT.md`. When a test sentence was read while fixing something, it moves to the tuning half.

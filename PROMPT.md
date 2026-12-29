@@ -24,7 +24,8 @@ video and a picture, look at them frame by frame before building the lighting. T
    where it is clear, and leave English words alone.
 3. **Autocorrect and suggestions** as good as Apple's in English, and better than Apple's in Romanian. Three suggestions, what I typed first,
    in quotes. One tap on delete brings back what I typed. Rather too few corrections than wrong ones. Asked for later: a word from a few
-   words ago is corrected too, once the sentence makes clear what it was, and a button above the keys undoes the last correction.
+   words ago is corrected too, once the sentence makes clear what it was, and a button above the keys undoes the last correction. Changed later:
+   delete after a correction only deletes, and what I typed is then the first suggestion.
 4. **It learns my words:** names, slang, word pairs, and what I took back. I can see and delete them in the app.
 5. **It learns my taps.** The keys stay where they are; their invisible borders move to where I really tap, separately for the phone folded,
    open and turned. The app shows a heat map of my taps and the keys I miss most.

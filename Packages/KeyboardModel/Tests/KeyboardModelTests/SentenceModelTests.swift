@@ -142,14 +142,14 @@ struct SentenceModelTests {
         }
     }
 
-    /// "as" became "aș" once "vrea" followed: one delete takes back that word, and not the next.
-    @Test func deleteTakesBackWhatItChose() {
+    /// "as" became "aș" once "vrea" followed: that word is taken back, and not the next.
+    @Test func whatItChoseIsTakenBack() {
         let field = Field()
         let board = board(field)
         var time = 0.0
         board.type("as vrea ", at: &time)
         #expect(field.string == "aș vrea ")
-        board.tap("delete", at: &time)
+        board.takeBack(at: &time)
         #expect(field.string == "as vrea ")
         board.tap("delete", at: &time)
         #expect(field.string == "as vrea")
@@ -201,7 +201,7 @@ struct SentenceModelTests {
         let board = board(Field("da. "))
         var time = 0.0
         board.type(Self.choices[changed], at: &time)
-        board.tap("delete", at: &time)
+        board.takeBack(at: &time)
         let done = board.takeLog().tally
         #expect(done.reread == 1 && done.revised == 1 && done.revisedUndone == 1)
         #expect(done.rereadTime > 0)

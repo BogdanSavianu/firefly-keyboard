@@ -86,7 +86,8 @@ struct KeyCard: View {
     private var fixed: (LocalizedStringKey, String)? {
         switch key {
         case "shift": ("Two taps", String(localized: "Caps lock"))
-        case "delete": ("Tap", String(localized: "Also takes back a correction"))
+        case "delete":
+            ("Tap", model.settings.suggests ? String(localized: "After a correction, offers what you typed") : String(localized: "Also takes back a correction"))
         case "return": ("Tap", String(localized: "A new line, or what the app asks for"))
         case "emoji": ("Tap", String(localized: "Emoji, and a search for them"))
         case "layer": ("Slide", String(localized: "One sign, then the letters"))

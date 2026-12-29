@@ -248,6 +248,14 @@ struct Typist {
     /// One tap on delete.
     mutating func delete() { _ = press { $0 == .delete } }
 
+    mutating func shift() { _ = press { $0 == .shift } }
+
+    /// On delete, on the side of m.
+    mutating func strayDelete(share: Double) {
+        guard let frame = board.grid.rows.joined().first(where: { $0.key.action == .delete })?.frame else { return }
+        tap(x: frame.x + frame.width * share, y: frame.midY)
+    }
+
     /// The next sentence, in a field with nothing in it, or with a sentence before.
     mutating func clear(after before: String = "") {
         // A stray tap opened the clipboard, and one person typed the next 97 sentences into it. Anybody would have closed it.

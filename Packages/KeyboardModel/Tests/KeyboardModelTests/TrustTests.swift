@@ -304,7 +304,7 @@ struct TrustTests {
         let board = board(field)
         var time = 0.0
         board.type("teh ", at: &time)
-        board.tap("delete", at: &time)
+        board.takeBack(at: &time)
         #expect(field.string == "teh ")
         board.type("dog teh ", at: &time)
         #expect(field.string == "teh dog teh ")
@@ -327,23 +327,185 @@ struct TrustTests {
         #expect(board.engine.corrector!.memory.fixes == nil)
     }
 
-    /// Delete was only meant to take the space away: "wrod" came back, and was deleted too.
-    @Test func aWordThatCameBackAndWasDeletedIsNotKept() {
+    // Delete right after a correction is mostly meant to delete. Where words are shown it does nothing else. Where none are, it brings
+    // back what was typed, and that teaches only once somebody goes on writing after it.
+
+    @Test(arguments: [true, false]) func aCorrectionThatIsDeletedTeachesNothing(_ suggests: Bool) {
+        for text in ["teh ", "dont ", "wrod "] {
+            let field = Field()
+            let board = board(field) { ($0.suggests, $0.keepsLog) = (suggests, true) }
+            var time = 0.0
+            board.type(text, at: &time)
+            let corrected = field.string
+            #expect(corrected != text)
+            board.tap("delete", at: &time)
+            #expect(field.string == (suggests ? String(corrected.dropLast()) : text))
+            #expect(board.engine.corrector!.memory.fixes == nil)
+            while !field.string.isEmpty { board.tap("delete", at: &time) }
+            board.type("casa mea ", at: &time)
+            let memory = board.engine.corrector!.memory
+            #expect(!memory.isKept(text.trimmingCharacters(in: .whitespaces)))
+            #expect(memory.fixes == nil, "\(memory.fixes ?? [:])")
+            let log = board.takeLog()
+            #expect(!log.outcomes.contains { $0.kind == .takenBack } && log.tally.undone == 0)
+            board.type(text, at: &time)
+            // As in a field where nothing was deleted.
+            let other = Field()
+            time = 0
+            self.board(other).type("casa mea " + text, at: &time)
+            #expect(field.string == other.string)
+        }
+    }
+
+    /// Going back a few words. Only the last one that was deleted is compared with what is written then.
+    @Test(arguments: ["", "we "], [true, false]) func nothingIsLearnedFromWordsDeletedOnTheWay(after: String, _ suggests: Bool) {
         let field = Field()
-        let board = board(field)
+        let board = board(field) { ($0.suggests, $0.keepsLog) = (suggests, true) }
         var time = 0.0
-        board.type("teh ", at: &time)
-        #expect(field.string == "the ")
-        board.tap("delete", at: &time)
-        #expect(field.string == "teh ")
-        for _ in 0..<4 { board.tap("delete", at: &time) }
-        board.type("then ", at: &time)
-        #expect(field.string == "then ")
+        board.type("go and see teh ", at: &time)
+        #expect(field.string == "go and see the ")
+        while field.string != "go " { board.tap("delete", at: &time) }
+        board.type(after, at: &time)
         let memory = board.engine.corrector!.memory
         #expect(!memory.isKept("teh"))
         #expect(memory.fixes == nil, "\(memory.fixes ?? [:])")
+        let log = board.takeLog()
+        #expect(!log.outcomes.contains { $0.kind == .takenBack })
+        #expect(log.tally.undone == 0)
         board.type("teh ", at: &time)
-        #expect(field.string == "then the ")
+        #expect(field.string == "go \(after)the ")
+    }
+
+    /// Somebody went on writing after it, so it was meant. That it is deleted later says nothing against it.
+    @Test(arguments: [true, false]) func aWordThatCameBackAndStayedIsKept(_ suggests: Bool) {
+        let field = Field()
+        let board = board(field) { ($0.suggests, $0.keepsLog) = (suggests, true) }
+        var time = 0.0
+        board.type("see teh ", at: &time)
+        board.takeBack(at: &time)
+        #expect(field.string == "see teh ")
+        #expect(board.engine.corrector!.memory.isKept("teh") == suggests)
+        board.type("dog here ", at: &time)
+        #expect(field.string == "see teh dog here ")
+        let log = board.takeLog()
+        #expect(log.outcomes.filter { $0.kind == .takenBack }.map(\.before) == ["see"] && log.tally.undone == 1)
+        while !field.string.isEmpty { board.tap("delete", at: &time) }
+        #expect(board.engine.corrector!.memory.isKept("teh"))
+        #expect(board.engine.corrector!.memory.fix("teh", "the") == -1)
+    }
+
+    /// The next word changed the one before it, and was corrected itself: both come back, and both are kept or neither.
+    @Test(arguments: [true, false], [true, false]) func twoWordsThatCameBack(_ suggests: Bool, _ goesOn: Bool) {
+        let field = Field()
+        let board = board(field) { ($0.suggests, $0.keepsLog) = (suggests, true) }
+        var time = 0.0
+        board.type("as vrae ", at: &time)
+        #expect(field.string == "aș vrea ")
+        if goesOn { board.takeBack(at: &time) } else { board.tap("delete", at: &time) }
+        #expect(field.string == (goesOn || !suggests ? "as vrae " : "aș vrea"))
+        if !goesOn { while !field.string.isEmpty { board.tap("delete", at: &time) } }
+        board.type("nu ", at: &time)
+        #expect(field.string == (goesOn ? "as vrae nu " : "nu "))
+        let log = board.takeLog()
+        let memory = board.engine.corrector!.memory
+        #expect(memory.isKept("vrae") == goesOn && !memory.isKept("as"))
+        // Each with its own taps.
+        #expect(log.outcomes.filter { $0.kind == .takenBack }.allSatisfy { $0.taps.map(\.key) == ["a", "s"] })
+        #expect(memory.fixes == (goesOn ? ["vrae": ["vrea": -1], "as": ["aș": -1]] : nil), "\(memory.fixes ?? [:])")
+        #expect(log.outcomes.filter { $0.kind == .takenBack }.map(\.typed) == (goesOn ? ["as"] : []))
+    }
+
+    /// Delete, and an ending or another form from the bar: "frumos" was right, and "frumso" is still a slip of it.
+    @Test(arguments: [("frumso ", "frumos"), ("teh ", "the"), ("stiu ", "știu"), ("recieve ", "receive")])
+    func aFormPickedAfterDeleteTeachesNothing(_ text: String, _ word: String) throws {
+        let field = Field()
+        let board = board(field) { $0.keepsLog = true }
+        var time = 0.0
+        for place in [1, 2, 1, 2] {
+            let before = field.string
+            board.type(text, at: &time)
+            #expect(field.string == before + word + " ")
+            _ = board.takeLog()
+            board.tap("delete", at: &time)
+            #expect(board.suggestions.first?.kind == .revert)
+            let form = try #require(board.suggestions.dropFirst(place).first, "\(board.suggestions.map(\.text))")
+            board.accept(form)
+            #expect(field.string == before + form.text + " ")
+            #expect(board.takeLog().outcomes.isEmpty || !form.text.hasPrefix(word), "\(form.text)")
+        }
+        #expect(board.engine.corrector!.memory.fixes == nil, "\(board.engine.corrector!.memory.fixes ?? [:])")
+    }
+
+    /// A slip that was corrected to a shortcut. Both ways on are above the keys after a delete.
+    @Test func aCorrectionThatIsAShortcutToo() throws {
+        let field = Field()
+        let board = board(field) { $0.shortcuts = [Shortcut(typed: "the", text: "The whole of it")] }
+        var time = 0.0
+        board.type("see teh ", at: &time)
+        #expect(field.string == "see the ")
+        board.tap("delete", at: &time)
+        #expect(board.suggestions.map(\.kind) == [.revert, .shortcut])
+        board.accept(try #require(board.suggestions.first))
+        #expect(field.string == "see teh ")
+    }
+
+    /// Deleted by mistake, or to look at it again, and typed the same way: it is meant.
+    @Test(arguments: [true, false]) func aWordTypedAgainAfterDeleteIsMeant(_ suggests: Bool) {
+        let field = Field()
+        let board = board(field) { ($0.suggests, $0.keepsLog) = (suggests, true) }
+        var time = 0.0
+        board.type("see teh ", at: &time)
+        while field.string != "see " { board.tap("delete", at: &time) }
+        board.type("teh ", at: &time)
+        #expect(field.string == "see teh ")
+        board.type("dog ", at: &time)
+        #expect(field.string == "see teh dog ")
+        #expect(board.engine.corrector!.memory.isKept("teh"))
+        #expect(board.engine.corrector!.memory.fix("teh", "the") == -1)
+        #expect(board.takeLog().outcomes.filter { $0.kind == .takenBack }.count == 1)
+    }
+
+    /// The caret went elsewhere before anything was written after it.
+    @Test func aWordThatCameBackAndWasLeftIsNotLearned() {
+        let field = Field()
+        let board = board(field) { $0.suggests = false }
+        var time = 0.0
+        board.type("see cats and teh ", at: &time)
+        board.tap("delete", at: &time)
+        #expect(field.string == "see cats and teh ")
+        field.moveCursor(by: 4 - field.cursor)
+        board.sync(InputTraits(autocapitalization: .none, smartPunctuation: false))
+        board.type("two ", at: &time)
+        #expect(field.string == "see two cats and teh ")
+        #expect(!board.engine.corrector!.memory.isKept("teh"))
+        #expect(board.engine.corrector!.memory.fixes == nil)
+    }
+
+    /// What was saved before that was known is put right once.
+    @Test func oldMistakesOfDeleteAreForgottenOnce() throws {
+        var memory = TypingMemory()
+        for word in ["teh", "Wrod", "zorbu"] { memory.keep(word) }
+        for (typed, word) in [("teh", "the"), ("wrod", "word"), ("sa", "să")] { memory.recordFix(typed, word, by: -1) }
+        memory.recordFix("adn", "and", by: 1)
+        // This one stayed in a text.
+        memory.record("Wrod", after: "a")
+        // Another word was picked instead of ours: that was no delete.
+        memory.keep("thn")
+        memory.recordFix("thn", "the", by: -1)
+        memory.recordFix("thn", "then", by: 1)
+        var saved = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(memory)) as? [String: Any])
+        saved["isTidy"] = nil
+        var old = try JSONDecoder().decode(TypingMemory.self, from: JSONSerialization.data(withJSONObject: saved))
+        old.tidyRefusals()
+        #expect(old.kept == ["wrod", "zorbu", "thn"])
+        // "sa" was never kept, so nobody can tell how it was refused.
+        #expect(old.fixes == ["wrod": ["word": -1], "adn": ["and": 1], "sa": ["să": -1], "thn": ["the": -1, "then": 1]])
+
+        old.keep("teh")
+        old.recordFix("teh", "the", by: -1)
+        var later = try JSONDecoder().decode(TypingMemory.self, from: JSONEncoder().encode(old))
+        later.tidyRefusals()
+        #expect(later == old && later.isKept("teh"))
     }
 
     /// A refusal is made up for when the same correction is left alone.
