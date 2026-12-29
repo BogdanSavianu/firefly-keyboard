@@ -38,7 +38,7 @@ extension Corrector {
         else { return nil }
         let (before, after) = (String(letters[..<stray.place]), String(letters[stray.place...]))
         // As the keys had it.
-        let first = (typed: stray.corrected?.typed ?? before, word: stray.corrected?.word ?? before)
+        let first = (typed: stray.corrected?.typed ?? before, word: stray.corrected.map { Words.plain($0.word) } ?? before)
         guard first.typed.count == taps.before.count, first.word.hasSuffix(before) else { return nil }
         func score(_ words: [String], _ likelihood: Double) -> Double {
             inContext(Run(words: words, likelihood: likelihood, score: 0), typed, context) { _ in 0 }

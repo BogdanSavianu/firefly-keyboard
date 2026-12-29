@@ -319,12 +319,13 @@ With the last step of the training, on the reporting half, simulated typing with
   somebody went back three or four words, so the slip was never corrected again. Now delete takes the space, and what was typed is the first word above
   the keys: picking it is a refusal, deleting is none. "Taken back" in the log and in the keyboard's health is lower from here on without anything being
   better.
-- **Without suggestions delete still brings it back**, as there is no other way then, and it is learned when somebody goes on writing after it. A first
+- **Without suggestions delete still brings it back**, as there is no other way then, and it is learned when somebody goes on writing after it. (Not as the
+  last word of a message: that one is only counted, and known after two.) A first
   version learned at once and took it back when all of it was deleted. That left something behind in five cases, so nothing is learned before it is clear.
 - **An "m" that lands on delete right after a correction** used to be saved by that: the space stayed. Now it takes the space, so the check for such an "m"
   works there too, with the taps of the word as it was typed. "vreau sa", delete, "erg" is "vreau să merg", and "teh", delete, "n" is still "then".
   `Tools/bench strays report`, simulated, 1,204 words on the half not used for tuning: 57 % of them right, and 14 % where delete brings the typed word
-  back. It is rare: with real people's taps 17,377 words came out as before, but for four in Romanian (90.18 to 90.13 % right).
+  back. None of 221 pairs that were joined on purpose got a letter. It is rare: with real people's taps 17,377 words came out as before, but for four in Romanian (90.18 to 90.13 % right).
 - **What was learned by mistake before goes once**, when the saved words are read: kept, never counted in any text, and with nothing but refusals.
 
 ### Emoji

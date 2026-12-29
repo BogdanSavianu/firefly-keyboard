@@ -109,7 +109,9 @@ struct TryIt: View {
     private func says(_ part: Practice.Part) -> LocalizedStringKey {
         switch part {
         case .correction: "Write “\(practice.example?.text ?? "")” and a space. Firefly corrects it."
-        case .takingBack: hasArrow ? "Not what you meant? Tap the arrow above the keys." : "Not what you meant? Tap delete once, right after it."
+        case .takingBack where !hasArrow: "Not what you meant? Tap delete once, right after it."
+        case .takingBack where practice.offersTyped: "Not what you meant? Tap “\(practice.example?.typed ?? "")” above the keys."
+        case .takingBack: "Not what you meant? Tap the arrow above the keys."
         case .cursor: "Hold the space bar, then slide to move the cursor."
         case .number: "Pull a letter of the top row down for its number."
         }

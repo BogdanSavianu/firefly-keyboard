@@ -78,7 +78,9 @@ struct PracticeTests {
         settings.languages = ["ro"]
         var practice = Practice(settings)
         for text in ["Vreau sa", "Vreau s", "Vreau ", "Vreau să", "Vreau să "] { practice.changed(text, caret: nil) }
-        #expect(practice.done == [.correction])
+        #expect(practice.done == [.correction] && !practice.offersTyped)
+        practice.changed("Vreau să", caret: nil)
+        #expect(practice.offersTyped)
         for text in ["Vreau să", "Vreau ", "Vreau s", "Vreau sa", "Vreau sa "] { practice.changed(text, caret: nil) }
         #expect(practice.done == [.correction, .takingBack])
     }

@@ -14,6 +14,8 @@ public struct Practice: Sendable {
     public let example: Example?
     public let parts: [Part]
     public private(set) var done: Set<Part> = []
+    /// The space after the correction was deleted: what was typed is the first word above the keys then.
+    public private(set) var offersTyped = false
     private var before = ""
     /// How many words there were when the last of them was corrected.
     private var corrected: Int?
@@ -54,6 +56,7 @@ public struct Practice: Sendable {
         steps = 0
         if let example {
             let words = Self.words(text)
+            offersTyped = words.last == example.corrected && text.last?.isLetter == true
             if words.last == example.corrected {
                 done.insert(.correction)
                 corrected = words.count

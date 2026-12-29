@@ -223,7 +223,7 @@ extension TypingEngine {
             else { return false }
             chosen = bringBack(undo, in: document)
             context = self.text.context(before: Words.current(in: self.text.before), in: self.text.before)
-            learnRefusal(undo, before: self.context(ofFirst: undo, in: self.text.before[...]).previous, taps: pending?.taps ?? [])
+            learnRefusal(undo, before: self.context(ofFirst: undo, in: self.text.before[...]).previous, taps: taps(ofFirst: undo))
             pending?.word = chosen
         case .literal, .answer, .correction, .candidate, .snippet, .shortcut:
             if !whole.isEmpty, history.word(endingAt: self.text.owned)?.text == whole {
@@ -245,8 +245,11 @@ extension TypingEngine {
                     if wentBack, let old = retyping.typed(for: replaced, after: context.previous) {
                         learner?.forget(replaced, after: old.previous, earlier: old.earlier)
                     }
-                    retyping.replaced = replaced
-                    learnReplaced(by: chosen, after: context, isPicked: true)
+                    // After a delete endings and other forms are offered: "frumosul" goes on with "frumos", which was right.
+                    let offersForms = undo?.isOffered(before: text) == true
+                    let goesOn = offersForms && Words.plain(chosen).lowercased().hasPrefix(Words.plain(replaced).lowercased())
+                    retyping.replaced = goesOn ? nil : replaced
+                    learnReplaced(by: chosen, after: context, isPicked: true, isInstead: !offersForms)
                     retyping.revise(replaced, after: context.previous, to: chosen)
                     retyping.visited = nil
                 } else {
@@ -288,6 +291,11 @@ extension TypingEngine {
         return self.text.context(before: Words.current(in: head), in: head)
     }
 
+    /// Ours: the taps of the first word of what was just brought back. The pending ones are those of the last.
+    private func taps(ofFirst undo: Revert) -> [Tap] {
+        undo.following == nil ? pending?.taps ?? [] : retyping.typed(for: undo.original)?.taps ?? []
+    }
+
     /// Ours: the correction was not wanted.
     mutating func learnRefusal(_ undo: Revert, before previous: String?, taps: [Tap]) {
         if let following = undo.following, let typed = undo.typedFollowing {
@@ -308,7 +316,7 @@ extension TypingEngine {
         else { return write("", replacing: 1, in: document) }
         let last = bringBack(undo, trailing: trailing.count, in: document)
         count(last, after: text.context(before: Words.current(in: text.before), in: text.before))
-        retyping.tookBack = Retyping.TakenBack(undo: undo, taps: pending?.taps ?? [])
+        retyping.tookBack = Retyping.TakenBack(undo: undo, taps: taps(ofFirst: undo))
         pending?.word = last
         write(trailing, in: document)
         history.close()
@@ -392,7 +400,7 @@ extension TypingEngine {
         if layer != .letters, !isDeleting, traits.allowsCorrection, let sign = text.before.last, ",;:.!?".contains(sign), text.before.dropLast().last?.isLetter == true {
             map?.sign = String(sign)
         }
-        // Whoever deletes goes on deleting, and after a correction delete takes it back.
+        // Whoever deletes goes on deleting, and after a correction many do.
         if layer == .letters, !isDeleting, revert?.isCommitted(before: text.before) != true {
             map?.shift = wordForKeys?.isEmpty == false ? KeyMap.edgeOdds.shift : KeyMap.edgeOdds.shiftFirst
         }
@@ -871,7 +879,9 @@ extension TypingEngine {
             return
         }
         if tail.isEmpty, let shortcut = waitingShortcut {
-            suggestions = [Suggestion(shortcut.typed, .literal), Suggestion(shortcut.text, .shortcut)]
+            // Or what became it by a correction.
+            let typed = revert.flatMap { $0.isOffered(before: text) ? Suggestion($0.offeredText, .revert) : nil }
+            suggestions = [typed ?? Suggestion(shortcut.typed, .literal), Suggestion(shortcut.text, .shortcut)]
             return
         }
         // Ours: "compania" for the "com" of an address would only spoil it.

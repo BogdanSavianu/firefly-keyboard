@@ -144,7 +144,8 @@ number of broken ones. Typing is complete without it.
 
 ## Taking back
 
-- The first word above the keys, after a delete right behind a correction. The button in front of the words, also after more was typed
+- The first word above the keys, after a delete right behind a correction. Endings and other forms are beside it: picking one says nothing
+  against our word, unless it is nearer to what was typed. The button in front of the words, also after more was typed
   (`Changes.swift`): it writes what follows again, at most 40 characters. Several corrections come back one by one, the last first.
 - Going back into a word of ours by tapping it: the bar has what was typed and the next best reading, never the endings of what stands before
   the caret. Picking one is a refusal of ours and a fix, whatever kind of word ours was: it nearly always is a real one, and the rule "a real

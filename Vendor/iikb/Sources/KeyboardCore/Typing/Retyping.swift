@@ -179,8 +179,11 @@ extension TypingEngine {
     }
 
     /// A word took the place of another: what we had made of it may have been wrong. It was when what was typed is nearer to it
-    /// than what we wrote. A word that is far from both says nothing. One picked from the bar was picked instead of ours.
-    mutating func learnReplaced(by word: String, after context: (previous: String?, earlier: String?), isPicked: Bool = false) {
+    /// than what we wrote. A word that is far from both says nothing.
+    /// - Parameter isInstead: it was picked where only readings of what was typed are offered, so ours was wrong.
+    mutating func learnReplaced(
+        by word: String, after context: (previous: String?, earlier: String?), isPicked: Bool = false, isInstead: Bool = false
+    ) {
         guard let replaced = retyping.replaced else { return }
         retyping.replaced = nil
         guard let learner, replaced.lowercased() != word.lowercased(), !word.contains(" ") else { return }
@@ -201,7 +204,7 @@ extension TypingEngine {
             taps: typing.letters.isEmpty ? old?.taps ?? [] : typing.letters)
         if isBack, isPicked { tally.undone += 1 }
         if let old, old.word != old.typed {
-            guard isBack || isPicked || Retyping.distance(old.typed, word) < Retyping.distance(old.word, word) else { return }
+            guard isBack || isInstead || Retyping.distance(old.typed, word) < Retyping.distance(old.word, word) else { return }
             learner.recordRefusal(of: old.word, for: old.typed)
         }
         if isBack {

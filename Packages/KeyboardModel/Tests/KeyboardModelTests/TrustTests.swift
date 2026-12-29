@@ -406,10 +406,47 @@ struct TrustTests {
         if !goesOn { while !field.string.isEmpty { board.tap("delete", at: &time) } }
         board.type("nu ", at: &time)
         #expect(field.string == (goesOn ? "as vrae nu " : "nu "))
+        let log = board.takeLog()
         let memory = board.engine.corrector!.memory
         #expect(memory.isKept("vrae") == goesOn && !memory.isKept("as"))
+        // Each with its own taps.
+        #expect(log.outcomes.filter { $0.kind == .takenBack }.allSatisfy { $0.taps.map(\.key) == ["a", "s"] })
         #expect(memory.fixes == (goesOn ? ["vrae": ["vrea": -1], "as": ["aș": -1]] : nil), "\(memory.fixes ?? [:])")
-        #expect(board.takeLog().outcomes.filter { $0.kind == .takenBack }.map(\.typed) == (goesOn ? ["as"] : []))
+        #expect(log.outcomes.filter { $0.kind == .takenBack }.map(\.typed) == (goesOn ? ["as"] : []))
+    }
+
+    /// Delete, and an ending or another form from the bar: "frumos" was right, and "frumso" is still a slip of it.
+    @Test(arguments: [("frumso ", "frumos"), ("teh ", "the"), ("stiu ", "știu"), ("recieve ", "receive")])
+    func aFormPickedAfterDeleteTeachesNothing(_ text: String, _ word: String) throws {
+        let field = Field()
+        let board = board(field) { $0.keepsLog = true }
+        var time = 0.0
+        for place in [1, 2, 1, 2] {
+            let before = field.string
+            board.type(text, at: &time)
+            #expect(field.string == before + word + " ")
+            _ = board.takeLog()
+            board.tap("delete", at: &time)
+            #expect(board.suggestions.first?.kind == .revert)
+            let form = try #require(board.suggestions.dropFirst(place).first, "\(board.suggestions.map(\.text))")
+            board.accept(form)
+            #expect(field.string == before + form.text + " ")
+            #expect(board.takeLog().outcomes.isEmpty || !form.text.hasPrefix(word), "\(form.text)")
+        }
+        #expect(board.engine.corrector!.memory.fixes == nil, "\(board.engine.corrector!.memory.fixes ?? [:])")
+    }
+
+    /// A slip that was corrected to a shortcut. Both ways on are above the keys after a delete.
+    @Test func aCorrectionThatIsAShortcutToo() throws {
+        let field = Field()
+        let board = board(field) { $0.shortcuts = [Shortcut(typed: "the", text: "The whole of it")] }
+        var time = 0.0
+        board.type("see teh ", at: &time)
+        #expect(field.string == "see the ")
+        board.tap("delete", at: &time)
+        #expect(board.suggestions.map(\.kind) == [.revert, .shortcut])
+        board.accept(try #require(board.suggestions.first))
+        #expect(field.string == "see teh ")
     }
 
     /// Deleted by mistake, or to look at it again, and typed the same way: it is meant.
