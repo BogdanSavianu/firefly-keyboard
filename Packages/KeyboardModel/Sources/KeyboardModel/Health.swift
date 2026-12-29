@@ -348,6 +348,20 @@ public struct Health: Codable, Hashable, Sendable {
         }
     }
 
+    /// The key beside delete was tapped again and again, and then the phone was folded or opened: delete may have been meant, and written a letter.
+    public struct MissedDelete: Codable, Hashable, Sendable {
+        public var date: Date
+        /// How far to the right of delete's middle each tap was, in widths of a letter's key: about -1.3 is the middle of the key beside it.
+        public var taps: [Double]
+        /// The keyboard's.
+        public var width: Double
+    }
+
+    /// Came later.
+    public private(set) var missedDeletes: [MissedDelete]?
+
+    public mutating func missed(_ delete: MissedDelete) { missedDeletes = ((missedDeletes ?? []) + [delete]).suffix(Self.capacity) }
+
     /// The main thread didn't answer for this long.
     public struct Stall: Codable, Hashable, Sendable {
         public var began: Date

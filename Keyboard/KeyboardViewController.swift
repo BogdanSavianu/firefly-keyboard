@@ -70,6 +70,7 @@ final class KeyboardViewController: UIInputViewController {
             if self?.keyboard.board.settings.sound == true { UIDevice.current.playInputClick() }
         }
         keyboard.board.asks = { [weak self] in self?.answer($0) }
+        keyboard.board.missedDelete = { [health] in health.missed($0) }
         keyboard.unannounced = { [weak self] in
             guard let self, !isShown else { return }
             health.unannounced()

@@ -128,4 +128,36 @@ struct DeleteTests {
             #expect(board.engine.isDeleting == (step == "nothing"), "\(step)")
         }
     }
+
+    /// The key beside delete, tapped again and again until the phone is folded, is noted in keyboard health: where the taps were, and nothing else.
+    @Test func tapsBesideDeleteBeforeAFoldAreNoted() {
+        var noted: [Health.MissedDelete] = []
+        func board(isPrivate: Bool = false) -> Board {
+            let board = Board(document: Field(), settings: plain, corrector: Self.lists.corrector())
+            board.layOut(places[0])
+            board.sync(InputTraits(autocapitalization: .none, smartPunctuation: false, isPrivate: isPrivate))
+            board.missedDelete = { noted.append($0) }
+            return board
+        }
+        var time = 0.0
+        for (text, isPrivate) in [("hammer", false), ("comma", false), ("hmmm", true)] {
+            let board = board(isPrivate: isPrivate)
+            board.type(text, at: &time)
+            board.layOut(places[3])
+        }
+        let deleting = board()
+        deleting.type("hmm", at: &time)
+        deleting.tap("delete", at: &time)
+        deleting.layOut(places[3])
+        #expect(noted.isEmpty)
+        let stuck = board()
+        stuck.type("hmmm", at: &time)
+        // iOS sets the width twice. The phone wasn't folded.
+        stuck.layOut(Place(width: 466, isShort: false))
+        #expect(noted.isEmpty)
+        stuck.layOut(places[3])
+        stuck.layOut(places[0])
+        #expect(noted.map(\.taps.count) == [3])
+        #expect(noted[0].width == 466 && noted[0].taps.allSatisfy { abs($0 + 1.28) < 0.05 }, "\(noted[0])")
+    }
 }

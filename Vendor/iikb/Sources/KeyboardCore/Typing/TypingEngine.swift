@@ -54,7 +54,18 @@ public struct TypingEngine {
             suggestionsChanged()
         }
     }
-    public var corrector: Corrector?
+    /// Ours: one for all the keyboards of a process, and each has keys of its own. Whoever asks for it gets it with this one's: another keyboard, even one
+    /// that never came up, may have laid out its keys since.
+    public var corrector: Corrector? {
+        get {
+            if let keys, let shared { shared.use(keys) }
+            return shared
+        }
+        set { shared = newValue }
+    }
+    private var shared: Corrector?
+    /// Ours: the letters as this keyboard laid them out last.
+    var keys: LaidKeys?
     var learner: Corrector? { traits.isPrivate ? nil : corrector }
     /// Where the device is set to be, for the currency key and the period's web endings; the platform sets it.
     public var region = Region()

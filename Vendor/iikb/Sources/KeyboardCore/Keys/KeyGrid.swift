@@ -326,3 +326,10 @@ extension Key {
         }
     }
 }
+
+/// Ours: the keys of one keyboard, compared by who laid them out and not key by key.
+final class LaidKeys: Sendable {
+    let grid: KeyGrid
+
+    init(_ grid: KeyGrid) { self.grid = grid }
+}

@@ -45,6 +45,8 @@ for b in builds:
         print("  " + ", ".join(f"{k} {v:.0f}" for v, k in kinds))
     if b.get("unannounced"):
         print(f"{name}: used {b['unannounced']} times though iOS never said that it shows it")
+    for missed in (b.get("missedDeletes") or []):
+        print(f"{name}: the key beside delete tapped {len(missed['taps'])} times before a fold at {local(missed['date'])}, {missed['width']:.0f} wide, from delete: {missed['taps']}")
     for date in (b.get("ended") or []):
         print(f"{name}: ended while open at {local(date)}")
     for stall in (b.get("stalled") or []):

@@ -403,6 +403,21 @@ With the last step of the training, on the reporting half, simulated typing with
   28 instead of 154 where the thumb lands well. (`DeleteTests` draws taps of its own and gets 146 and 20 for these two.) Held on there, it takes letters and never whole words.
   The rule that puts back what an accidental delete took (`StrayDelete`) keeps its 4 %: with less it was quicker to put back what was deleted on purpose. The sentences in which
   words are deleted on purpose don't show it, both halves came out the same to within three words.
+- **Every keyboard has its own keys, though all share the words.** iOS keeps one for each app, and makes hidden ones, as wide as the closed phone, whenever it
+  is folded or opened. The words are read once for all of them, and until 29 December 2026 the places of the keys lay with the words: whichever keyboard was laid out
+  last decided for all, until the one in use laid out its keys again: a fold, or the numbers page and back. Taps were then read against keys that weren't there. Perfect
+  taps, simulated: "hello there my friend" was "feet refere vr detects", and of 416 words of a small English and Romanian text typed on the open, split keyboard after
+  a hidden one came, 160 were right instead of 360 (the rest got their accents). Each engine now hands over its own keys whenever it asks for the words (`LaidKeys`). It was there
+  since the words came, and no test had two keyboards (`SharedWordsTests`). The simulator's log shows the hidden ones being laid out; the wrong words were only seen in simulated
+  typing. One keyboard alone types as before: 93.05 % of English and 90.13 % of Romanian words right (report half, 1,200 sentences each, typed with real people's taps, without the
+  sentence model), the same as without the change.
+- **Taps learned on another keyboard's keys do harm for long.** Simulated, 1,200 words: with nothing learned 1,195 come out right on the open, split keyboard, after 200 words learned
+  wrongly 1,124, after 1,000 of them 908, and 500 more words learned rightly bring it back only to 1,093. Folded it is 1,195, 1,173, 1,073 and 1,170. How much of it a phone really
+  has can't be told from its counts, and beginning anew costs next to nothing, so whoever used a build from before then should forget all taps once ("Where you tap").
+- **Whether that was also the "m" from delete isn't known.** In a random test delete never wrote a letter, whichever keys were known, and after a dozen folds in the simulator
+  every tap was where it should be. But iOS adds the margin beside our view itself, 7 points on the closed phone and 75 on the open one. Were the open one's kept on the
+  closed phone, a tap on delete would be on the "m". So keyboard health notes when the key beside delete was tapped at least twice in a row and the phone was folded, opened or turned within
+  20 seconds: when, how wide the keyboard was, and how far from delete the taps were. Never in private fields.
 - **After a comma or another sign comes a space**, so a tap on the lower quarter of the signs over the space bar is one ("heart,!Kimberly"). Never the same
   sign again, and not after delete.
 - **The app shows where the taps land and where the borders went**, on a white empty keyboard, with how many taps hit the right key as drawn and with

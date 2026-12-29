@@ -150,15 +150,16 @@ extension TypingEngine {
     /// kept and drops the taps of the word in progress. Ours: when the same keys only move, those move with them, since
     /// they are read against where the keys are.
     public mutating func use(_ grid: KeyGrid) {
-        guard let corrector, layer == .letters, !grid.isSame(as: corrector.grid) else { return }
+        guard layer == .letters, keys.map({ !grid.isSame(as: $0.grid) }) ?? true else { return }
+        // Before the words are there, the keys may move too.
+        guard let old = keys?.grid ?? corrector?.grid, !grid.isSame(as: old) else { return keys = LaidKeys(grid) }
         let logged = begins(.grid(grid))
         defer { if logged { ends() } }
-        let old = corrector.grid
-        learnPending()
+        if corrector != nil { learnPending() }
         typing.move { old.moved($0, to: grid) }
         if let tap = stray.flatMap({ old.moved($0.tap, to: grid) }) { stray?.tap = tap } else { stray = nil }
         retyping.forgetTaps()
-        corrector.grid = grid
+        keys = LaidKeys(grid)
         keyMap = mapForNextTap
     }
 
@@ -444,7 +445,7 @@ extension TypingEngine {
     }
 
     public mutating func finish(_ job: SuggestionJob) {
-        guard job.engine.revision === revision, let snapshot = job.engine.corrector,
+        guard job.engine.revision === revision, job.engine.keys === keys, let snapshot = job.engine.corrector,
             corrector?.adopt(snapshot) == true
         else { return }
         let logged = begins(.ranked)
