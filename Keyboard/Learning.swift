@@ -111,7 +111,10 @@ final class Learning {
     private func adopt(_ copy: KeptFile<TypingMemory>.Copy) {
         var copy = copy
         let hasMore = corrector.map { copy.keepRefusals(of: $0.memory, since: last) } ?? false
-        corrector?.changeMemory { $0 = copy.value }
+        corrector?.changeMemory {
+            $0 = copy.value
+            $0.tidyRefusals()
+        }
         last = copy
         last.value = TypingMemory()
         if hasMore { save(last: true) }

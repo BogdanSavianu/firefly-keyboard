@@ -291,6 +291,7 @@ extension TypingEngine {
             text.owned >= length
         else { return write("", replacing: 1, in: document) }
         write(undo.offeredText, replacing: length, in: document)
+        let start = text.owned - undo.offeredText.count
         var last = undo.original
         if let following = undo.following {
             last = undo.typedFollowing ?? following
@@ -304,7 +305,8 @@ extension TypingEngine {
         let wasKept = learner?.memory.isKept(undo.original) != false
         keep(undo.original, over: undo.replacement)
         learner?.recordRefusal(of: undo.replacement, for: undo.original)
-        retyping.tookBack = Retyping.TakenBack(typed: undo.original, refused: undo.replacement, wasKept: wasKept)
+        retyping.tookBack = Retyping.TakenBack(
+            typed: undo.original, refused: undo.replacement, wasKept: wasKept, isRevised: undo.isRevised, start: start)
         retyping.revise(undo.replacement, to: undo.original)
         count(last, after: context)
         note(.takenBack, typed: undo.original, became: undo.replacement, before: context.previous, taps: pending?.taps ?? [])
@@ -487,7 +489,7 @@ extension TypingEngine {
         }
         let typed = TypedWord(final, taps: typing.letters, previous: context.previous)
         // Typed again after we changed it: it is meant.
-        if insists(on: final) { return settle(final, typed: final, after: context, ending: ending) }
+        if insists(on: final) || insistsAfterDelete(on: final) { return settle(final, typed: final, after: context, ending: ending) }
         guard correcting else {
             if traits.allowsCorrection, !correctsOnlyWhenAsked,
                 let words = corrector.spacedOut(typed, context: String(text.dropLast(word.count))).map(written)

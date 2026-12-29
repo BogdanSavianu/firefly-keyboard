@@ -346,6 +346,82 @@ struct TrustTests {
         #expect(field.string == "then the ")
     }
 
+    /// Going back a few words: "teh" came back on the way, and was deleted with all the others. Only the last one that was deleted is compared
+    /// with what is written then.
+    @Test(arguments: ["", "we "]) func nothingIsLearnedFromWordsDeletedOnTheWay(after: String) {
+        let field = Field()
+        let board = board(field) { $0.keepsLog = true }
+        var time = 0.0
+        board.type("go and see teh ", at: &time)
+        #expect(field.string == "go and see the ")
+        board.tap("delete", at: &time)
+        #expect(field.string == "go and see teh ")
+        #expect(board.engine.corrector!.memory.isKept("teh"))
+        for _ in 0..<12 { board.tap("delete", at: &time) }
+        #expect(field.string == "go ")
+        #expect(!board.engine.corrector!.memory.isKept("teh"))
+        board.type(after, at: &time)
+        let memory = board.engine.corrector!.memory
+        #expect(!memory.isKept("teh"))
+        #expect(memory.fixes == nil, "\(memory.fixes ?? [:])")
+        let log = board.takeLog()
+        #expect(!log.outcomes.contains { $0.kind == .takenBack })
+        #expect(log.tally.undone == 0)
+        board.type("teh ", at: &time)
+        #expect(field.string == "go \(after)the ")
+    }
+
+    /// A word before it was changed later: what was deleted on the way still teaches nothing.
+    @Test func goingOnElsewhereForgetsNothingElse() {
+        let field = Field()
+        let board = board(field)
+        var time = 0.0
+        board.type("see teh ", at: &time)
+        board.tap("delete", at: &time)
+        board.type("dog here ", at: &time)
+        #expect(field.string == "see teh dog here ")
+        for _ in 0..<17 { board.tap("delete", at: &time) }
+        #expect(field.string.isEmpty)
+        // It was meant: somebody went on writing after it.
+        #expect(board.engine.corrector!.memory.isKept("teh"))
+    }
+
+    /// Deleted by mistake, or to look at it again, and typed the same way: it is meant.
+    @Test func aWordTypedAgainAfterDeleteIsMeant() {
+        let field = Field()
+        let board = board(field)
+        var time = 0.0
+        board.type("see teh ", at: &time)
+        for _ in 0..<5 { board.tap("delete", at: &time) }
+        #expect(field.string == "see ")
+        board.type("teh ", at: &time)
+        #expect(field.string == "see teh ")
+        #expect(board.engine.corrector!.memory.isKept("teh"))
+        #expect(board.engine.corrector!.memory.fix("teh", "the") == -1)
+    }
+
+    /// What was saved before that was known is put right once.
+    @Test func oldMistakesOfDeleteAreForgottenOnce() throws {
+        var memory = TypingMemory()
+        for word in ["teh", "Wrod", "zorbu"] { memory.keep(word) }
+        for (typed, word) in [("teh", "the"), ("wrod", "word"), ("sa", "să")] { memory.recordFix(typed, word, by: -1) }
+        memory.recordFix("adn", "and", by: 1)
+        // This one stayed in a text.
+        memory.record("Wrod", after: "a")
+        var saved = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(memory)) as? [String: Any])
+        saved["isTidy"] = nil
+        var old = try JSONDecoder().decode(TypingMemory.self, from: JSONSerialization.data(withJSONObject: saved))
+        old.tidyRefusals()
+        #expect(old.kept == ["wrod", "zorbu"])
+        #expect(old.fixes == ["wrod": ["word": -1], "adn": ["and": 1]])
+
+        old.keep("teh")
+        old.recordFix("teh", "the", by: -1)
+        var later = try JSONDecoder().decode(TypingMemory.self, from: JSONEncoder().encode(old))
+        later.tidyRefusals()
+        #expect(later == old && later.isKept("teh"))
+    }
+
     /// A refusal is made up for when the same correction is left alone.
     @Test func aCorrectionThatStaysCountsAgain() {
         let corrector = WordTests.lists.corrector()

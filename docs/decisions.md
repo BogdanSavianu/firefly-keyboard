@@ -314,6 +314,12 @@ With the last step of the training, on the reporting half, simulated typing with
   stay are mostly of two letters, where nearly every other pair is a word too. The sentences are from the tuning half. Of 6,455 other words
   typed without accents, 74 came out wrong before the week and 80 after it, the same 80 without the rule that finds one's own words sooner.
 - A full word never becomes an abbreviation: that would replace a correct word.
+- **A word that delete brought back is learned only when it stays.** The first correction log from real use showed what delete is mostly for: of 67
+  corrections taken back, about 38 were right, 11 were wrong, and in the others neither word was meant. Delete was meant to delete. What came back was
+  forgotten only when one other word took its place, so going back three or four words left the slip learned, and never corrected again. Now it is
+  forgotten as soon as all of it is deleted, and it is no "taken back" in the log and in the keyboard's health either: that number is lower from here
+  on without anything being better. Of several words deleted at once only the last is compared with what is written there. Typed the same way again,
+  it is meant. What was learned by mistake before goes once, when the saved words are read: refused, and never counted in any text.
 
 ### Emoji
 
@@ -637,6 +643,15 @@ accents are left out. Apple's is `NSSpellChecker` on the Mac, which has no Polis
 - **Glued words stay out** (`glued_words`). Pages lose the space so often that "nuștiucum" and "zileiacum" counted as words, and a missed space was no longer
   repaired. What two or three words side by side explain is none: in Romanian also two everyday words that were never seen so. Unless other forms of it
   are words: "criptovalute".
+- **Two rarer words side by side are one word that no list has yet**: "placecards", "bodyclock", a product's name. They were split like a missed
+  space. In 7,685 words of real use that happened 18 times, nearly always to one word, and no space was missed without a tap that was one. So a space with no tap is
+  only put in beside a small word that is everywhere ("whowant") or in what is often said ("bunaziua"). Otherwise the word stays as typed, is no
+  slip of a third word either, and the two are offered. `Tools/bench splits report`, on the half not used for tuning, main beside this: 36 and 23 of
+  133,907 words split (what is left on the tuning half is mostly really glued). The price: of spaces left out on purpose there, 65 and 56 % are found. Typing with real people's
+  taps is the same to the word (90.65, 92.73 and 90.86 % right in Romanian, English and mixed).
+- **"inthe" is "in the"**, not "in-the", which pages have too: with two or more letters before and three or more after, a space is weighed against the
+  hyphen. Shorter endings keep theirs ("cerut-o", "nu-ți"). Without that limit Romanian typed without hyphens lost six words in 360. With it, on the
+  half not used for tuning, it is the same, and English 85.6 to 86.2 %.
 - **What we know adult sites to leave is never put in or offered.** Site names and glued junk were in the old list as well, and "erecție" stood ready for
   "direcție". Rare ones are not added, the others are known but quiet (`quiet.txt`), and so are explicit words, until somebody has used them. Nor does
   "sexual" follow a word that explicit ones follow as often ("masaj"). The list is made by hand, so another site name may still turn up.

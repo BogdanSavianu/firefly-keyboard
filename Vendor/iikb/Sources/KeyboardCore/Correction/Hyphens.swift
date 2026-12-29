@@ -54,22 +54,33 @@ extension Corrector {
     /// Two words that were thought to miss their space, with a hyphen when they are likelier so: "intrun" is "într-un", not "într un".
     func withHyphen(_ split: String, of typed: TypedWord, context: String?) -> String? {
         let words = split.lowercased().split(separator: " ").map(String.init)
-        guard words.count == 2, let context, let pairs, var expected = expected(after: context) as? WordPairs.Next,
+        guard words.count == 2, let context,
             let joined = hyphenated(typed, context: context, likelihood: 0).first,
-            joined.word.prefix(while: { $0 != "-" }).count == words[0].count
+            joined.word.prefix(while: { $0 != "-" }).count == words[0].count,
+            let apart = logProbability(ofApart: words, after: context)
         else { return nil }
-        expected.hyphened = false
-        let second = pairs.next(after: [words[0]], shares: expected.shares).probability(of: words[1]) ?? 0
-        let apart = (expected.probability(of: words[0]) ?? 0) * second
-        return joined.logPosterior > Math.log(max(apart, .leastNormalMagnitude)) ? joined.word : nil
+        return joined.logPosterior > apart ? joined.word : nil
     }
 
-    /// The hyphenated words that take the place of what was typed, when they are clearly likelier than any one word.
+    /// How likely two words follow with a space between them.
+    private func logProbability(ofApart words: [String], after context: String) -> Double? {
+        guard words.count == 2, let pairs, var expected = expected(after: context) as? WordPairs.Next else { return nil }
+        expected.hyphened = false
+        let second = pairs.next(after: [words[0]], shares: expected.shares).probability(of: words[1]) ?? 0
+        return Math.log(max((expected.probability(of: words[0]) ?? 0) * second, .leastNormalMagnitude))
+    }
+
+    /// The hyphenated words that take the place of what was typed, when they are clearly likelier than any one word. With a space where that is
+    /// likelier still.
     func missedHyphen(_ typed: TypedWord, context: String?, among ranked: [Candidate]) -> String? {
         guard let context, let best = ranked.first(where: { !$0.isCompletion }) else { return nil }
         let literal = ranked.first(where: \.isLiteral)?.logLikelihood ?? best.logLikelihood
         guard let first = hyphenated(typed, context: context, likelihood: literal).first else { return nil }
         let margin = Self.tuning[lexicon.map { forms(of: typed.text, in: $0).isEmpty } == true ? "hyphen" : "hyphenKnown"]
-        return first.logPosterior - best.logPosterior >= margin ? first.word : nil
+        guard first.logPosterior - best.logPosterior >= margin else { return nil }
+        // "inthe" is "in the", though pages have an "in-the" too. What Romanian puts behind a hyphen is shorter: "cerut-o", "nu-ți".
+        let words = first.word.lowercased().split(separator: "-").map(String.init)
+        if words.allSatisfy({ $0.count > 1 }), words.last!.count > 2, let apart = logProbability(ofApart: words, after: context), apart > first.logPosterior - literal { return words.joined(separator: " ") }
+        return first.word
     }
 }

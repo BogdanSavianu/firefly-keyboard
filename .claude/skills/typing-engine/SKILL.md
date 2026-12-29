@@ -64,6 +64,8 @@ Words are taught by keeping them, by picking them, by undoing a correction, and 
 all four are the same lesson (`Retyping.swift`, `TypingMemory.fixes`). What was refused once at a place is not put in there again.
 But not every rewriting is a lesson: our correction was wrong only when what was typed is nearer to the new word than what we wrote. A word far
 from both is a change of mind, and delete may only have been meant to delete. A refusal is made up for when the same correction stays later.
+**Delete right after a correction is mostly meant to delete**: in real use our word was right three times as often as the one that came back. So that one is
+forgotten when all of it is deleted too, and only the last of several deleted words is compared with what comes there.
 What is left of a word while it is being changed was never typed as a word: compare with the word as it was before (`original(of:)`). And taps
 mean something only on the keys they were made on: forget them when the phone is opened, folded or turned, and move them along when the same keys
 only move, as from one look to another. Taps left behind turned correct words into others.
@@ -187,5 +189,7 @@ Nothing got better until this says so. Two halves, never mixed: one to tune with
   ones, since web pages in full sentences hardly have them. So comments and forums are counted too (`Tools/words/count.py … casual`), and casual
   sentences are a suite of their own. A word that is seen far more often than slips of its neighbors explain is meant.
 - `Tools/read-log file.json` reads a correction log that the user sent: which kinds of corrections were taken back, and what was typed anew. Turn
-  them into a kind, then as above. The log itself never goes into the repository.
+  them into a kind, then as above. The log itself never goes into the repository. `Tools/bench replay file.json` types its words again with their own
+  taps: what is wrong only there was fixed since. "Taken back" is no proof that a correction was wrong: read what it was.
+- `Tools/bench splits` counts words split in two and missed spaces found. A run of whole words is a missed space only beside a very common word.
 - Goals are in `PROMPT.md`. When a test sentence was read while fixing something, it moves to the tuning half.

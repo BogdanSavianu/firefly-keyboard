@@ -796,7 +796,12 @@ public struct TypingEngine {
         } else if !replaying {
             history.record(replacing: count, of: text, with: string, in: learner)
         }
-        if text.selected.isEmpty { forgetChanges(inLast: count, for: string) } else { changes = [] }
+        if text.selected.isEmpty {
+            forgetChanges(inLast: count, for: string)
+            forgetTakenBack(inLast: count, for: string)
+        } else {
+            changes = []
+        }
         sessionEnded = false
         crossing = nil
         lineGoal = nil
@@ -1001,6 +1006,7 @@ public struct TypingEngine {
         stray = nil
         revert = nil
         changes = []
+        retyping.tookBack?.start = nil
         movedSpace = false
     }
 }

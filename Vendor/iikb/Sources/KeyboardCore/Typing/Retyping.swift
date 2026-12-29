@@ -28,6 +28,12 @@ struct Retyping: Sendable {
         var refused: String
         /// It had been kept before.
         var wasKept: Bool
+        /// The sentence model's correction.
+        var isRevised = false
+        /// Where it begins, counted as `TextState.owned` counts. None once the caret was elsewhere.
+        var start: Int?
+        /// It was deleted too, so nothing is learned from it.
+        var isForgotten = false
     }
 
     private(set) var finished: [Finished] = []
@@ -140,6 +146,38 @@ extension TypingEngine {
         retyping.visited = nil
     }
 
+    /// Text is about to be deleted. When all of the word that delete brought back goes, delete was meant to delete: nobody wanted that word.
+    mutating func forgetTakenBack(inLast count: Int, for string: String) {
+        guard let start = retyping.tookBack?.start else { return }
+        if text.owned < start { retyping.tookBack?.start = nil }
+        if string.isEmpty, text.owned > start, text.owned - count <= start { forgetTakenBack() }
+    }
+
+    /// Nothing was learned from it after all, and it is no refusal in the log.
+    private mutating func forgetTakenBack() {
+        guard let back = retyping.tookBack, !back.isForgotten else { return }
+        retyping.tookBack?.isForgotten = true
+        learner?.changeMemory { memory in
+            if !back.wasKept { memory.stopKeeping(back.typed) }
+            if !back.refused.contains(" "), !back.typed.contains(" ") { memory.recordFix(back.typed, back.refused, by: 1) }
+        }
+        guard let at = outcomes.lastIndex(where: { $0.kind == .takenBack && $0.typed == back.typed && $0.became == back.refused }) else { return }
+        outcomes.remove(at: at)
+        tally.undone -= 1
+        if back.isRevised { tally.revisedUndone -= 1 }
+    }
+
+    /// The word that delete brought back was deleted, and typed the same way again.
+    mutating func insistsAfterDelete(on word: String) -> Bool {
+        guard let back = retyping.tookBack, back.isForgotten, retyping.replaced?.lowercased() == back.typed.lowercased(),
+            word.lowercased() == back.typed.lowercased()
+        else { return false }
+        keep(back.typed, over: back.refused)
+        learner?.recordRefusal(of: back.refused, for: back.typed)
+        retyping.tookBack = nil
+        return true
+    }
+
     /// Whether this is what was typed there the first time, before we changed it.
     func insists(on word: String) -> Bool {
         guard let replaced = retyping.replaced, let first = retyping.typed(for: replaced), first.word != first.typed else { return false }
@@ -173,11 +211,8 @@ extension TypingEngine {
         let isBack = first.lowercased() == word.lowercased()
         if let back = retyping.tookBack, back.typed.lowercased() == first.lowercased(), !isBack {
             // Delete was meant to delete: what it brought back was not wanted.
+            forgetTakenBack()
             retyping.tookBack = nil
-            learner.changeMemory { memory in
-                if !back.wasKept { memory.stopKeeping(back.typed) }
-                memory.recordFix(back.typed, back.refused, by: 1)
-            }
             guard Retyping.distance(back.typed, word) < Retyping.distance(back.refused, word) else { return }
         }
         guard isBack || Retyping.isNear(first, word) else { return }

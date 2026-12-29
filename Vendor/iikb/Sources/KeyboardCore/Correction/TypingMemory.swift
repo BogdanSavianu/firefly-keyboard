@@ -80,6 +80,21 @@ public struct TypingMemory: Codable, Hashable, Sendable {
 
     public mutating func forgetFixes(of typed: String) { fixes?[typed] = nil }
 
+    /// Ours: none in what was saved while a word that delete brought back stayed learned, though it was deleted too.
+    private var isTidy: Bool? = true
+
+    /// Lets go of such words, once. Whatever was left standing was counted, so what was refused for a word that was never counted stood nowhere.
+    public mutating func tidyRefusals() {
+        guard isTidy != true else { return }
+        isTidy = true
+        for (typed, words) in fixes ?? [:] where words.values.contains(where: { $0 < 0 }) && counts.keys.allSatisfy({ $0.lowercased() != typed }) {
+            kept.remove(typed)
+            let left = words.filter { $0.value > 0 }
+            fixes?[typed] = left.isEmpty ? nil : left
+        }
+        if fixes?.isEmpty == true { fixes = nil }
+    }
+
     /// Ours: words that somebody removed from the suggestions. They are never offered nor put in, until the app brings them back
     /// or somebody picks one as they typed it. How often they are typed still counts, so that they are not corrected either.
     public private(set) var unwanted: Set<String>?

@@ -443,6 +443,16 @@ if arguments.first == "digits" {
     exit(0)
 }
 
+if arguments.first == "replay", let path = arguments.dropFirst().first {
+    try Replay.run(path, listsAll: arguments.contains("all"))
+    exit(0)
+}
+
+if arguments.first == "splits" {
+    Splits.run(arguments.dropFirst().filter { !["list", "report"].contains($0) }, lists: arguments.contains("list"))
+    exit(0)
+}
+
 if arguments.first == "habits" {
     Habits.run(Array(arguments.dropFirst()))
     exit(0)

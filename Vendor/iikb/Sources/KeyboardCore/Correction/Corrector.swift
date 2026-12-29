@@ -272,9 +272,10 @@ public final class Corrector {
         if let restored = elision(missing: word) { return Words.matchCase(restored, to: text) }
         if pairs != nil, memory.count(of: lower) == 0, let split = beforeName(word, context: context) { return split }
         let named = word.text.contains(where: \.isUppercase) && word.previous != ""
-        if memory.count(of: lower) == 0, !named, let split = missedSpaces(word, context: context, isFinished: pairs != nil),
-            split.odds >= Self.splitLogOdds
-        {
+        let split = memory.count(of: lower) == 0 && !named ? missedSpaces(word, context: context, isFinished: pairs != nil) : nil
+        // Ours: made of two whole words, it is no slip of a third either.
+        if split?.isOneWord == true { return nil }
+        if let split, split.odds >= Self.splitLogOdds {
             return !hyphened && pairs != nil
                 ? withHyphen(split.words, of: word, context: context).map { Words.matchCase($0, to: text) } ?? split.words : split.words
         }
@@ -1017,7 +1018,7 @@ extension Corrector {
     /// The split and its log odds over the likeliest reading of the run as one word, a word nobody has typed included;
     /// none when it reads a typo, since only a run of words each spelled out is clearly a missed space, whether the space
     /// was missed or hit as a key touching the space bar.
-    func missedSpaces(_ typed: TypedWord, context: String? = nil, isFinished: Bool = false) -> (words: String, odds: Double)? {
+    func missedSpaces(_ typed: TypedWord, context: String? = nil, isFinished: Bool = false) -> (words: String, odds: Double, isOneWord: Bool)? {
         let letters = Array(typed.text)
         let spaced = letters.contains(" ")
         guard let lexicon, letters.count >= 3, grid.index(of: " ") != nil, spaced || !isKnown(typed),
@@ -1137,10 +1138,27 @@ extension Corrector {
                     && spelledOut(words.dropFirst(), at: next + 1)
         }
         guard spelledOut(best.words[...], at: 0) else {
-            return (Words.matchCase(words, to: Substring(typed.text)), -.infinity)
+            return (Words.matchCase(words, to: Substring(typed.text)), -.infinity, false)
         }
-        let one = alone.map(scored) ?? -.infinity
-        return (Words.matchCase(words, to: Substring(typed.text)), score - one)
+        let odds = score - (alone.map(scored) ?? -.infinity)
+        // Ours: a word made of two whole ones, which no list has. It stays as it was typed.
+        let isOneWord = !spaced && !numbered && best.words.joined().count(where: { $0 != "'" }) == plain.count && !mayHaveLostSpaces(best.words)
+        return (Words.matchCase(words, to: Substring(typed.text)), isOneWord ? -.infinity : odds, isOneWord && odds >= Self.splitLogOdds)
+    }
+
+    /// Ours: whether these may be words that lost the space between them, with no tap that was the space. That nearly always happens beside a small
+    /// word that is everywhere ("whowant"), or in what is often said ("bunaziua"). Two rarer words make a name, or a word that no list has
+    /// ("placecards"): those are only offered.
+    func mayHaveLostSpaces(_ words: [String]) -> Bool {
+        guard let pairs, words.count > 1 else { return true }
+        let usual = memory.languageShares(of: pairs.languages)
+        let words = words.map { Words.plain($0).lowercased() }
+        let alone = pairs.next(after: [], usual: usual)
+        func odds(_ word: String, _ next: WordPairs.Next) -> Double { next.probability(of: word).map(Math.log) ?? -.infinity }
+        return zip(words, words.dropFirst()).allSatisfy { first, second in
+            max(odds(first, alone), odds(second, alone)) >= Self.tuning["splitCommon"]
+                || odds(second, pairs.next(after: [first], usual: usual)) >= Self.tuning["splitOften"]
+        }
     }
 
     /// The words of a run with a key that's no part of a word where a space belonged ("great@day", "teh#best"), each
@@ -1262,7 +1280,7 @@ extension Corrector {
     nonisolated(unsafe) static var tuning = Tuning()
     struct Tuning {
         var slips = Slips(missing: -4.5, extra: -5, swapped: -5.5)
-        var values: [String: Double] = ["reach": 3.5, "unknown": 1.5, "border": 6, "borderEdit": 3, "known": 1, "knownEdit": 1, "named": namedLogOdds, "bounce": 0.15, "smallName": 1, "sentence": 3, "sentenceTyped": 0, "sentenceAccent": 1, "sentenceKeepsApostrophes": 1, "sentenceHyphens": 1, "habit": 10, "hyphenLeftOut": -1.2, "hyphen": 1, "hyphenKnown": 4, "hyphenLater": 2, "spelledOut": 0.7, "digitShort": -11, "digitLong": -12, "shift": 14, "shiftSwitching": 0.02, "halves": 1, "strayDelete": 1, "strayDeleteKnown": 6]
+        var values: [String: Double] = ["reach": 3.5, "unknown": 1.5, "border": 6, "borderEdit": 3, "known": 1, "knownEdit": 1, "named": namedLogOdds, "bounce": 0.15, "smallName": 1, "sentence": 3, "sentenceTyped": 0, "sentenceAccent": 1, "sentenceKeepsApostrophes": 1, "sentenceHyphens": 1, "habit": 10, "hyphenLeftOut": -1.2, "hyphen": 1, "hyphenKnown": 4, "hyphenLater": 2, "spelledOut": 0.7, "splitCommon": -7.3, "splitOften": -6, "digitShort": -11, "digitLong": -12, "shift": 14, "shiftSwitching": 0.02, "halves": 1, "strayDelete": 1, "strayDeleteKnown": 6]
         subscript(_ name: String) -> Double { values[name]! }
     }
     /// How much likelier a split must be than the run read as one word for the space to apply it, rather than only offer it.
